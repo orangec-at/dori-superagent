@@ -211,6 +211,7 @@ describe("dori merge and the checkout's origin", () => {
       if (argv[1] === "view") return { code: 0, stdout: JSON.stringify({ headRefOid: head }) };
       if (argv[1] === "checks") return { code: 0, stdout: JSON.stringify([{ name: "test", bucket: "pass" }]) };
       if (argv[1] === "merge") return { code: 0, stdout: "" };
+      if (argv[0] === "api") return { code: 0, stdout: JSON.stringify({ total_count: 0, workflow_runs: [] }) };
       return { code: 1, stdout: "" };
     };
     d.store.saveReceipt({ pr: "o/r#5", sha: head, verdict: "CLEAR", model: "m", at: d.now(), summary: "" });

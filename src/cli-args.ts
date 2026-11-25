@@ -41,7 +41,8 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               [TIMER <id>] T to the lead once (a repeating one moves to its next time)
   dori timer list [--all] | cancel <id>       pending timers (--all: done and cancelled too) / retire one
   dori review <owner/repo#N> [--model M]      fresh omo reviewer at the exact head -> receipt
-  dori merge <owner/repo#N> [--dry-run]       CLEAR receipt at head + green checks -> squash merge
+  dori merge <owner/repo#N> [--dry-run]       CLEAR receipt at head + green checks and pull_request workflows
+                                              (refused while workflow status cannot be verified)
   dori done <key>                             lead closes a READY lane
   dori self-update [--check] [--now]          prove origin's default branch in a throwaway worktree (install,
                                               typecheck, tests), then fast-forward this checkout and restart the duty
