@@ -182,7 +182,7 @@ Each duty pass reads the bottom of every working or waiting lane's pane and reco
 
 ### Merge needs a CLEAR receipt at the exact head and green checks
 
-`dori merge` reads the PR's head SHA with `gh`, then requires a receipt for that SHA in `~/.dori/receipts/` with verdict `CLEAR`. Only `dori review` writes receipts: it runs a fresh non-interactive omo on `prompts/review.md` pinned to that SHA, and when the reviewer prints no `VERDICT:` line, no receipt is written.
+`dori merge` reads the PR's head SHA with `gh`, then requires a receipt for that SHA in `~/.dori/receipts/` with verdict `CLEAR`. Only `dori review` writes receipts: it runs a fresh non-interactive omo on `prompts/review.md` pinned to that SHA, and when the reviewer prints no column-zero `VERDICT: CLEAR` or `VERDICT: BLOCK` line (a trailing reason is allowed) and no whole-line emphasised form such as `**VERDICT: CLEAR**`, no receipt is written. Bullets, blockquotes and indented code never count, and a plain and an emphasised verdict that disagree write no receipt.
 
 Then `gh pr checks` must return at least one check, every check must be `pass` or `skipping`, and at least one must be `pass`. An empty check list is refused with "an empty check list is never green". A push after the review changes the head SHA, so the receipt no longer matches and `dori review` has to run again.
 
@@ -190,7 +190,7 @@ A repo with no CI at all can opt in by name: `"merge": { "allowNoChecks": ["owne
 
 ### Hooks for your own tooling
 
-`$DORI_HOME/config.json` may name argv templates under `hooks`: `onReady`, `onReport`, `onLost`, `onLeadRotation` and `onLeadRateLimited` run in the background when those events happen (with `{key}`, `{text}` and `{evidence}` filled in per argument; `onLeadRateLimited` gets the chat messages the lead's model provider refused with a rate limit, once each, taken from what the inbox delivered, with `{key}` = `lead` and `{evidence}` the lead's pane), and `reviewCommand` replaces the built-in reviewer as long as it prints the same `VERDICT:` line. `DORI_PROMPTS_DIR` points the harness at your own copies of the prompts.
+`$DORI_HOME/config.json` may name argv templates under `hooks`: `onReady`, `onReport`, `onLost`, `onLeadRotation` and `onLeadRateLimited` run in the background when those events happen (with `{key}`, `{text}` and `{evidence}` filled in per argument; `onLeadRateLimited` gets the chat messages the lead's model provider refused with a rate limit, once each, taken from what the inbox delivered, with `{key}` = `lead` and `{evidence}` the lead's pane), and `reviewCommand` replaces the built-in reviewer as long as it prints the same column-zero `VERDICT: CLEAR` or `VERDICT: BLOCK` line (a trailing reason is allowed) or the whole-line emphasised form. `DORI_PROMPTS_DIR` points the harness at your own copies of the prompts.
 
 ## Dori mode in depth
 
