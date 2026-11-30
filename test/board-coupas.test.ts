@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readCoupas } from "../src/board-coupas.ts";
-import { dayOrder, linkIn } from "../src/board-coupas-html.ts";
+import { dayOrder } from "../src/board-coupas-html.ts";
 import { HOST, LOGIN, PHONE, post, start, tailnet, tokenOf } from "./board-setup.ts";
 
 const FIXTURE = readFileSync(join(import.meta.dir, "fixtures", "coupas-posts.json"), "utf8");
@@ -60,31 +60,46 @@ test("the tab shows the cards today first, the text escaped, and every copy box 
     f.posts[2]!.body,
     "\n  앞뒤 공백과 줄바꿈 </textarea><script>alert(1)</script>  \n\n",
   ]);
-  // No reply: only the body box. No video: no download link and no AI label line.
+  // No reply: only the body box and no reply. No video: no player, no download link and no AI label line.
   expect(boxes(html, "2026-11-13-1230-cable-tidy")).toEqual([f.posts[1]!.body]);
-  const cable = html.slice(html.indexOf('id="cp-2026-11-13-1230-cable-tidy"'));
-  expect(cable.slice(0, cable.indexOf("</article>"))).not.toContain("영상 받기");
-  expect(html).toContain('href="/coupas/video?id=2026-11-13-1900-drain-strainer" download>영상 받기</a>');
-  expect(html).toContain("AI 정보 라벨을 켜 주세요.");
+  const cable = cardOf(html, "2026-11-13-1230-cable-tidy");
+  expect(copies(cable)).toEqual(["본문 복사"]);
+  for (const gone of ["<video", "다운로드", "작성자", "AI 정보"]) expect(cable).not.toContain(gone);
+  // A Threads post: the account line, the body as written, the video in place with its download, the author's reply.
+  const drain = cardOf(html, "2026-11-13-1900-drain-strainer");
+  expect(drain).toContain("<b>nowon_horse</b><time>11-13 19:00</time>");
+  expect(drain).toContain(`<p class="thb">${f.posts[0]!.body}</p>`);
+  const player =
+    '<video controls playsinline preload="metadata" src="/coupas/video?id=2026-11-13-1900-drain-strainer"></video>';
+  expect(drain).toContain(
+    `${player}<a class="cpbtn" href="/coupas/video?id=2026-11-13-1900-drain-strainer" download>다운로드</a>`,
+  );
+  expect(drain).toContain('<b>nowon_horse</b><span class="thme">작성자</span>');
+  expect(drain.indexOf("<video")).toBeLessThan(drain.indexOf("작성자"));
+  expect(copies(drain)).toEqual(["본문 복사", "답글 복사"]);
+  expect(drain).toContain("AI 정보 라벨을 켜 주세요.");
   expect(html).toContain('<div class="cpd">');
 });
+
+/** One card's html, from its anchor to its end. */
+const cardOf = (html: string, id: string): string => {
+  const from = html.indexOf(`id="cp-${id}"`);
+  return html.slice(from, html.indexOf("</article>", from));
+};
+/** The copy buttons in a piece of the page, by their names. */
+const copies = (html: string): string[] => [...html.matchAll(/data-copy aria-label="([^"]+)"/g)].map((m) => m[1]!);
 
 /** The upload table's lines in page order: each line's post id and classes. */
 const rows = (html: string): string[][] =>
   [...html.matchAll(/<div class="cpbr([^"]*)" data-post="([^"]+)">/g)].map((m) => [m[2]!, m[1]!.trim()]);
-/** What each copy box of one upload-table line holds, as the browser reads it. */
-const lineBoxes = (html: string, id: string): string[] => {
-  const from = html.indexOf(`data-post="${id}"><span class="cpbt">`);
-  const line = html.slice(from, html.indexOf('<div class="cpbr', from + 1));
-  return [...line.matchAll(/<textarea[^>]*>([\s\S]*?)<\/textarea>/g)].map((m) => unesc(m[1]!).replace(/^\n/, ""));
-};
 
-test("the upload table sits above the cards, a line per post by date and time, with its link, texts, video and check", async () => {
+test("the upload table sits folded above the cards, a line per post by date and time, with only its check", async () => {
   const s = start();
   postsIn(s.home);
   const html = await page(s.url);
   const list = html.slice(0, html.indexOf('<main class="pane">'));
   expect(list.indexOf('<section class="cpb"')).toBeLessThan(list.indexOf('<section class="cpx"'));
+  expect(list).toContain('<section class="cpb" aria-label="업로드 표"><details class="cpbo"><summary>');
   expect(rows(list)).toEqual([
     ["2026-11-12-1900-sponge", "late"],
     ["2026-11-13-1230-cable-tidy", "today"],
@@ -92,20 +107,13 @@ test("the upload table sits above the cards, a line per post by date and time, w
     ["2026-11-14-2130-lunch-box", ""],
   ]);
   expect(list).toContain('<span class="cpl">밀림</span>');
-  expect(list).toContain("업로드 표 <span>밀림 1</span>");
-  const f = JSON.parse(FIXTURE) as Fixture;
-  // Link, body, first reply; a post without a product or reply has only its body to copy.
-  expect(lineBoxes(list, "2026-11-13-1900-drain-strainer")).toEqual([
-    "https://link.coupang.com/a/example1",
-    f.posts[0]!.body,
-    f.posts[0]!.reply,
-  ]);
-  expect(lineBoxes(list, "2026-11-13-1230-cable-tidy")).toEqual([f.posts[1]!.body]);
-  expect(lineBoxes(list, "2026-11-14-2130-lunch-box")[0]).toBe("https://link.coupang.com/a/example2");
-  expect(list).toContain('<a class="cpbtn" href="/coupas/video?id=2026-11-13-1900-drain-strainer" download>영상</a>');
+  expect(list).toContain("업로드 표 · 4개 <span>밀림 1</span>");
+  // The copying and the video are the cards' now: the table keeps no copy button and no download.
+  const table = list.slice(list.indexOf('<section class="cpb"'), list.indexOf('<section class="cpx"'));
+  expect(copies(table)).toEqual([]);
+  expect(table).not.toContain("download");
+  expect(copies(list)).toEqual(["본문 복사", "본문 복사", "답글 복사", "본문 복사", "답글 복사", "본문 복사"]);
   expect(list).toContain('value="posted" aria-label="선 정리 클립 올렸음">올림</button>');
-  expect(linkIn("보기(https://link.coupang.com/a/x1), 끝")).toBe("https://link.coupang.com/a/x1");
-  expect(linkIn("https://www.coupang.com/vp/1")).toBe("");
 
   // The check is the card's POST /coupas: posted shows ✓ and when, undo takes it back; an all-up past day folds.
   const csrf = await tokenOf(s.url);
