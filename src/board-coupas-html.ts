@@ -22,7 +22,7 @@ export const COUPAS_STYLE = `.cpc{background:var(--panel);border:1px solid var(-
 .cpl{font-size:12px;font-weight:600;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--needs) 18%,transparent);color:var(--needs)}
 .cpbf fieldset{border:0;margin:0;padding:0}.cpck{min-height:44px;min-width:64px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bubble);color:var(--text);font:inherit;font-size:13.5px}
 .cpck.on{color:var(--green);font-weight:600;border-color:color-mix(in srgb,var(--green) 50%,transparent)}.cpck small{font-weight:400;font-size:11.5px}
-.cpbc{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cpbc .cpf{margin:0;position:relative;min-width:0}.cpbc .cpbtn{min-height:44px;padding:6px;font-size:13.5px}
+.cpbc{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cpbc.img{grid-template-columns:repeat(5,minmax(0,1fr))}.cpbc .cpf{margin:0;position:relative;min-width:0}.cpbc .cpbtn{min-height:44px;padding:6px;font-size:13.5px}
 .cpbc .cpt{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;pointer-events:none;resize:none}
 .cpbc button[data-copy]{position:relative;width:100%;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:6px 4px;overflow:hidden;font-size:13.5px}
 .cpbc .cpok{position:absolute;top:100%;left:0;z-index:1;font-size:11.5px;white-space:nowrap;background:var(--panel);border-radius:6px;padding:1px 4px}.cpbr .fnote{grid-column:1/-1;margin:0}
@@ -74,7 +74,8 @@ const copyCell = (label: string, short: string, text: string): string =>
 const NO_CELL = `<span></span>`;
 
 /**
- * One post's line in the upload table: when, title, the copy buttons, its video and the upload check, which is the
+ * One post's line in the upload table: when, title, the copy buttons, its video, its picture (a fifth cell only when
+ * posts.json names one) and the upload check, which is the
  * card's POST /coupas (`posted`, then `undo`) as it is. `today` marks it; a past post not yet up is 밀림.
  */
 function row(p: CoupasPost, done: Posted | undefined, token: string | null, today: string): string {
@@ -87,9 +88,10 @@ function row(p: CoupasPost, done: Posted | undefined, token: string | null, toda
     `<div class="cpbr${p.date === today ? " today" : ""}${late ? " late" : ""}${done ? " done" : ""}" data-post="${esc(p.id)}">` +
     `<span class="cpbt"><time>${esc(p.date.slice(5))} ${esc(p.time)}</time>${late ? `<span class="cpl">밀림</span>` : ""}<b>${esc(p.title)}</b></span>` +
     form("/coupas", token, `<input type="hidden" name="id" value="${esc(p.id)}">${check}`, "cpbf") +
-    `<div class="cpbc">${link ? copyCell("링크", "링크", link) : NO_CELL}${copyCell("글", "글", p.body)}` +
+    `<div class="cpbc${p.image ? " img" : ""}">${link ? copyCell("링크", "링크", link) : NO_CELL}${copyCell("글", "글", p.body)}` +
     `${p.reply ? copyCell("첫 답글", "답글", p.reply) : NO_CELL}` +
-    `${p.video ? `<a class="cpbtn" href="${esc(`/coupas/video?id=${encodeURIComponent(p.id)}`)}" download>영상</a>` : NO_CELL}</div></div>`
+    `${p.video ? `<a class="cpbtn" href="${esc(`/coupas/video?id=${encodeURIComponent(p.id)}`)}" download>영상</a>` : NO_CELL}` +
+    `${p.image ? `<a class="cpbtn" href="${esc(`/coupas/image?id=${encodeURIComponent(p.id)}`)}" download>그림</a>` : ""}</div></div>`
   );
 }
 

@@ -17,6 +17,7 @@ export type CoupasPost = {
   body: string;
   reply: string;
   video: string;
+  image: string;
   aiLabel: boolean;
 };
 export type Posted = { postedAt: string; url: string };
@@ -31,8 +32,14 @@ type Out = {
 
 const URL_MAX = 500;
 const NEEDED = ["id", "date", "time", "title", "body"] as const;
-const OPTIONAL = ["product", "reply", "video"] as const;
+const OPTIONAL = ["product", "reply", "video", "image"] as const;
 const VIDEO_TYPES: Record<string, string> = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" };
+const IMAGE_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
 
 const dir = (home: string): string => join(home, "coupas-copy");
 const str = (v: unknown): v is string => typeof v === "string";
@@ -56,6 +63,7 @@ function postOf(v: unknown): CoupasPost | null {
     body: s("body"),
     reply: s("reply"),
     video: s("video"),
+    image: s("image"),
     aiLabel: p["aiLabel"] === true,
   };
 }
@@ -127,11 +135,37 @@ export function coupasPost(home: string, now: number, form: URLSearchParams, o: 
  * GET /coupas/video?id=<id>: the video posts.json names for that post, found by id only. It is served only when its
  * real path (symlinks resolved) is a video file inside DORI_HOME/out/bido-video; anything else is 404.
  */
-export function coupasVideo(home: string, id: string, headers: Record<string, string>): Response {
+function coupasVideo(home: string, id: string, headers: Record<string, string>): Response {
   const video = readPosts(home)?.posts.find((p) => p.id === id)?.video ?? "";
-  const base = realOrNull(join(home, "out", "bido-video"));
-  const real = video !== "" && isAbsolute(video) ? realOrNull(video) : null;
-  const type = real ? VIDEO_TYPES[extname(real).toLowerCase()] : undefined;
+  return served(id, video, join(home, "out", "bido-video"), VIDEO_TYPES, headers);
+}
+
+/**
+ * GET /coupas/image?id=<id>: the picture posts.json names for that post, found by id only, by the video's rules: its
+ * real path must be a png, jpg or webp file inside DORI_HOME; anything else is 404.
+ */
+function coupasImage(home: string, id: string, headers: Record<string, string>): Response {
+  const image = readPosts(home)?.posts.find((p) => p.id === id)?.image ?? "";
+  return served(id, image, home, IMAGE_TYPES, headers);
+}
+
+/** The board's file downloads by path: GET /coupas/video and GET /coupas/image. */
+export const COUPAS_FILES: Record<string, (home: string, id: string, headers: Record<string, string>) => Response> = {
+  "/coupas/video": coupasVideo,
+  "/coupas/image": coupasImage,
+};
+
+/** `file` as a download named after the post, when its real path is a file of one of `types` inside `inside`. */
+function served(
+  id: string,
+  file: string,
+  inside: string,
+  types: Record<string, string>,
+  headers: Record<string, string>,
+): Response {
+  const base = realOrNull(inside);
+  const real = file !== "" && isAbsolute(file) ? realOrNull(file) : null;
+  const type = real ? types[extname(real).toLowerCase()] : undefined;
   const ok = base && real && type && inHome(base, real) && statSync(real, { throwIfNoEntry: false })?.isFile();
   if (!ok || !real || !type)
     return new Response("not found\n", {

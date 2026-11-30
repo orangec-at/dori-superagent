@@ -7,7 +7,7 @@ import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
 import { chanPost } from "./board-chan.ts";
-import { coupasPost, coupasVideo } from "./board-coupas.ts";
+import { COUPAS_FILES, coupasPost } from "./board-coupas.ts";
 import { readLinks } from "./board-links-file.ts";
 import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
@@ -239,8 +239,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
           ? reject("read", w.code, w.why, 403)
           : Response.json(api(store, o.now(), o), { headers: SECURITY_HEADERS });
       }
-      if (url.pathname === "/coupas/video")
-        return coupasVideo(store.root, url.searchParams.get("id") ?? "", SECURITY_HEADERS);
+      const file = COUPAS_FILES[url.pathname];
+      if (file) return file(store.root, url.searchParams.get("id") ?? "", SECURITY_HEADERS);
       if (url.pathname.startsWith("/avatar/")) return avatarResponse(store.root, url.pathname.slice("/avatar/".length));
       if (url.pathname === "/manifest.webmanifest")
         return Response.json(MANIFEST, { headers: { "content-type": "application/manifest+json" } });
