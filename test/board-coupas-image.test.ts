@@ -21,19 +21,17 @@ const fileIn = (home: string, rel: string, bytes: string): string => {
 };
 const page = async (url: string): Promise<string> => (await fetch(`${url}/?tab=coupas`, { headers: tailnet() })).text();
 
-test("a post without an image: its upload-table line is as before, four cells and no picture button", async () => {
+test("a post without an image: no picture and no picture download anywhere", async () => {
   const s = start();
   postsIn(s.home);
   const html = await page(s.url);
   const list = html.slice(0, html.indexOf('<main class="pane">'));
   expect(list).not.toContain("/coupas/image");
-  expect(list).not.toContain("그림</a>");
-  expect(list).not.toContain('class="cpbc img"');
-  expect([...list.matchAll(/<div class="cpbc">/g)].length).toBe(4);
+  expect(list).not.toContain("<img");
   expect((await fetch(`${s.url}/coupas/image?id=2026-11-13-1230-cable-tidy`, { headers: tailnet() })).status).toBe(404);
 });
 
-test("a post with an image: a picture button on its line, served by id with the type its extension names", async () => {
+test("a post with an image: the card shows it with a download beside it, served by id with the type its extension names", async () => {
   const s = start();
   const png = fileIn(s.home, "out/muse/cable.png", "png-bytes");
   const jpg = fileIn(s.home, "out/muse/sponge.JPG", "jpg-bytes");
@@ -45,13 +43,13 @@ test("a post with an image: a picture button on its line, served by id with the 
   });
   const html = await page(s.url);
   const list = html.slice(0, html.indexOf('<main class="pane">'));
-  const from = list.indexOf('data-post="2026-11-13-1230-cable-tidy"');
-  const line = list.slice(from, list.indexOf('<div class="cpbr', from + 1));
-  expect(line).toContain('<div class="cpbc img">');
-  expect(line).toContain('<a class="cpbtn" href="/coupas/image?id=2026-11-13-1230-cable-tidy" download>그림</a>');
-  // The line with a video but no image keeps its four cells.
-  const drain = list.slice(list.indexOf('data-post="2026-11-13-1900-drain-strainer"'));
-  expect(drain.slice(0, drain.indexOf('<div class="cpbr', 1))).not.toContain("/coupas/image");
+  const cardOf = (id: string): string =>
+    list.slice(list.indexOf(`id="cp-${id}"`), list.indexOf("</article>", list.indexOf(`id="cp-${id}"`)));
+  expect(cardOf("2026-11-13-1230-cable-tidy")).toContain(
+    '<div class="thm"><img src="/coupas/image?id=2026-11-13-1230-cable-tidy" alt="" loading="lazy"><a class="cpbtn" href="/coupas/image?id=2026-11-13-1230-cable-tidy" download>다운로드</a></div>',
+  );
+  // The card with a video but no image shows no picture.
+  expect(cardOf("2026-11-13-1900-drain-strainer")).not.toContain("/coupas/image");
   for (const [id, type, name, bytes] of [
     ["2026-11-13-1230-cable-tidy", "image/png", "2026-11-13-1230-cable-tidy.png", "png-bytes"],
     ["2026-11-12-1900-sponge", "image/jpeg", "2026-11-12-1900-sponge.jpg", "jpg-bytes"],
