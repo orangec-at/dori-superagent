@@ -49,7 +49,10 @@ export class World {
   onHookKill: (() => void) | undefined;
   /** number of upcoming `pane send-keys` calls that fail (exit 1) */
   keyFails = 0;
-  gh: (argv: readonly string[]) => { code: number; stdout: string; stderr?: string } = () => ({ code: 1, stdout: "" });
+  gh: (argv: readonly string[]) => { code: number; stdout: string; stderr?: string } = () => ({
+    code: 1,
+    stdout: "",
+  });
   usage: TelemetryEvent[] = [];
   dutyCounts: DutyCounts[] = [];
   touches = 0;
