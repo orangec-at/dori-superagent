@@ -1,39 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+import { GW, lastAudit, museEnv, REPLY, run, useMuseHome } from "./muse-gw-harness";
 
-// scripts/muse/muse-gw and dori-muse-reply run against a throwaway HOME; `dori` and `dori-notify` are stubs there.
-const GW = join(import.meta.dir, "..", "scripts", "muse", "muse-gw");
-const REPLY = join(import.meta.dir, "..", "scripts", "muse", "dori-muse-reply");
 const WAITING = "(waiting up to";
-
-let home = "";
-const env = () => ({ HOME: home, PATH: process.env["PATH"] ?? "/usr/bin:/bin" });
-
-function stub(path: string, body: string) {
-  writeFileSync(path, `#!/bin/sh\n${body}\n`);
-  chmodSync(path, 0o755);
-}
-
-beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "muse-gw-"));
-  mkdirSync(join(home, ".dori", "muse"), { recursive: true });
-  mkdirSync(join(home, ".dori", "bin"), { recursive: true });
-  mkdirSync(join(home, ".local", "bin"), { recursive: true });
-  stub(join(home, ".dori", "bin", "dori-notify"), "exit 0");
-  stub(join(home, ".local", "bin", "dori"), 'echo "SENT m1"');
-});
-afterEach(() => rmSync(home, { recursive: true, force: true }));
+useMuseHome();
 
 const gw = (...args: string[]) =>
-  Bun.spawn(["python3", GW, ...args], { env: env(), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-
-async function run(cmd: string[]) {
-  const p = Bun.spawn(cmd, { env: env(), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
-  return { out, err, code };
-}
+  Bun.spawn(["python3", GW, ...args], { env: museEnv(), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
 const reply = (text: string) => run(["python3", REPLY, text]);
 
 /** Resolves once the waiter has checked the inbox, found nothing new and started waiting (it says so on stderr). */
@@ -48,13 +20,6 @@ async function untilWaiting(p: ReturnType<typeof gw>) {
   }
   reader.releaseLock();
 }
-
-const lastAudit = () => {
-  const lines = readFileSync(join(home, ".dori", "muse", "audit.jsonl"), "utf8")
-    .trim()
-    .split("\n");
-  return JSON.parse(lines.at(-1)!) as { cmd: string[]; outcome: string };
-};
 
 describe("muse-gw inbox --wait", () => {
   test("returns as soon as dori-muse-reply adds a reply during the wait, and audits the wait", async () => {
