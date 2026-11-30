@@ -8,10 +8,13 @@ Nothing is passed to a shell: the string is split with shlex and only these comm
   ask <bot> <text>      ask one hermes bot from ~/.dori/agents.json (dori delegate) and print its answer
   inbox [--all]         print replies the lead left for Muse since the last read (--all: every reply)
   inbox --wait <secs>   same, but if nothing is new yet, wait up to <secs> (1-55) and return as soon as a reply lands
+  image <post-id> <url> attach a Muse image (https on muse.ai or *.fbcdn.net) to a coupas post that has no video
+                        and no image yet; prints the ATTACHED line and tells the lead
+  coupas need-images    coupas posts still waiting for an image (no video, no image, not posted), by date (read-only)
   help
 Every call is appended to ~/.dori/muse/audit.jsonl.
 """
-import fcntl, json, os, shlex, subprocess, sys, time
+import fcntl, json, os, re, shlex, subprocess, sys, time, urllib.parse
 
 HOME = os.path.expanduser("~")
 DORI_HOME = os.path.join(HOME, ".dori")
@@ -23,6 +26,12 @@ SENDS_PER_HOUR = 20
 ASK_TIMEOUT = 300
 WAIT_MAX = 55  # under the SSH and Muse tool timeouts
 WAIT_POLL = 0.5
+COUPAS = os.path.join(DORI_HOME, "coupas-copy")
+ATTACH = os.path.join(DORI_HOME, "bin", "coupas-image-attach")
+ATTACH_TIMEOUT = 120
+POST_ID = re.compile(r"[a-z0-9-]{1,60}")
+MAX_URL = 2000
+IMAGE_HOSTS = ("muse.ai", "fbcdn.net")  # each one and its subdomains; Muse's file links and Meta's CDN
 
 
 class Refused(Exception):
@@ -92,6 +101,65 @@ def ask(parts):
     code, out = dori(["delegate", bot, "--text", f"[Muse 질문] {text}", "--timeout", str(ASK_TIMEOUT)], ASK_TIMEOUT + 30)
     print(out)
     return f"asked {bot} exit {code}"
+
+
+def load_json(path, default):
+    return json.load(open(path)) if os.path.exists(path) else default
+
+
+def image_url(url):
+    if len(url) > MAX_URL or any(c.isspace() or not c.isprintable() for c in url):
+        raise Refused("url has spaces or control characters, or is too long")
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https":
+        raise Refused("url must be https")
+    host = (u.hostname or "").lower()
+    if u.username is not None or u.password is not None or \
+            not any(host == h or host.endswith("." + h) for h in IMAGE_HOSTS):
+        raise Refused(f"url host must be one of {', '.join(IMAGE_HOSTS)} or a subdomain")
+    return url
+
+
+def image(parts):
+    if len(parts) != 2:
+        raise Refused("usage: image <post-id> <https-url>")
+    pid, url = parts[0], image_url(parts[1])
+    if not POST_ID.fullmatch(pid):
+        raise Refused("post id must be 1-60 of a-z, 0-9 and -")
+    post = next((p for p in load_json(os.path.join(COUPAS, "posts.json"), {"posts": []})["posts"] if p["id"] == pid), None)
+    if post is None:
+        raise Refused(f"no post {pid}")
+    if post.get("video"):
+        raise Refused(f"{pid} is a video post")
+    if post.get("image"):
+        raise Refused(f"{pid} already has an image")
+    r = subprocess.run([ATTACH, pid, url], env=ENV, capture_output=True, text=True, timeout=ATTACH_TIMEOUT,
+                       stdin=subprocess.DEVNULL)
+    lines = (r.stdout + r.stderr).strip().splitlines()
+    line = lines[-1] if lines else f"exit {r.returncode}"
+    if r.returncode != 0 or not line.startswith("ATTACHED "):
+        raise Refused(line.removeprefix("REFUSED "))
+    print(line)
+    code, out = dori(["send", "lead", "--text", f"[Muse] 그림 붙임 {pid}"])
+    if code not in (0, 3):
+        print(f"(attached, but telling the lead failed: {out[-200:]})")
+        return f"attached {pid}; lead not told"
+    return f"attached {pid}"
+
+
+def coupas(parts):
+    if parts != ["need-images"]:
+        raise Refused("usage: coupas need-images")
+    posted = load_json(os.path.join(COUPAS, "posted.json"), {})
+    posts = load_json(os.path.join(COUPAS, "posts.json"), {"posts": []})["posts"]
+    need = sorted((p for p in posts if not p.get("video") and not p.get("image") and p["id"] not in posted),
+                  key=lambda p: (p.get("date", ""), p.get("time", "")))
+    for p in need:
+        first = (p.get("body") or "").strip().split("\n")[0][:40]
+        print(f"{p['id']} | {p.get('date', '')} {p.get('time', '')} | {first}")
+    if not need:
+        print("(no posts need an image)")
+    return f"need-images {len(need)}"
 
 
 def read_seen():
@@ -164,6 +232,8 @@ def main():
             elif cmd == "send": outcome = send(rest)
             elif cmd == "ask": outcome = ask(rest)
             elif cmd == "inbox": outcome = inbox(rest, waited)
+            elif cmd == "image": outcome = image(rest)
+            elif cmd == "coupas": outcome = coupas(rest)
             elif cmd in ("help", "-h", "--help"): print(__doc__); outcome = "help"
             else: raise Refused(f"unknown command {cmd!r}; run help")
         except Refused as e:
