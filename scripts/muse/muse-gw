@@ -8,10 +8,13 @@ Nothing is passed to a shell: the string is split with shlex and only these comm
   ask <bot> <text>      ask one hermes bot from ~/.dori/agents.json (dori delegate) and print its answer
   inbox [--all]         print replies the lead left for Muse since the last read (--all: every reply)
   inbox --wait <secs>   same, but if nothing is new yet, wait up to <secs> (1-55) and return as soon as a reply lands
+  image <post-id> <url> attach a Muse image (https on muse.ai or *.fbcdn.net) to a coupas post that has no video
+                        and no image yet; prints the ATTACHED line and tells the lead
+  coupas need-images    coupas posts still waiting for an image (no video, no image, not posted), by date (read-only)
   help
 Every call is appended to ~/.dori/muse/audit.jsonl.
 """
-import fcntl, json, os, shlex, subprocess, sys, time
+import fcntl, json, os, re, shlex, subprocess, sys, time, urllib.parse
 
 HOME = os.path.expanduser("~")
 DORI_HOME = os.path.join(HOME, ".dori")
@@ -23,6 +26,31 @@ SENDS_PER_HOUR = 20
 ASK_TIMEOUT = 300
 WAIT_MAX = 55  # under the SSH and Muse tool timeouts
 WAIT_POLL = 0.5
+COUPAS = os.path.join(DORI_HOME, "coupas-copy")
+ATTACH = os.path.join(DORI_HOME, "bin", "coupas-image-attach")
+ATTACH_TIMEOUT = 120
+IMAGES_PER_HOUR = 20  # every attempt counts, refused ones too: each may start a 15MB download
+POST_ID = re.compile(r"[a-z0-9-]{1,60}")
+MAX_URL = 2000
+IMAGE_HOSTS = ("muse.ai", "fbcdn.net")  # each one and its subdomains; Muse's file links and Meta's CDN
+# coupas-image-attach downloads with urllib.request.urlopen, which follows redirects. It runs under this guard so
+# every redirect hop must pass the same image_url() check (argv: this file, the attach script, its arguments).
+REDIRECT_GUARD = r"""
+import importlib.machinery, importlib.util, runpy, sys, urllib.request
+loader = importlib.machinery.SourceFileLoader("muse_gw", sys.argv[1])
+gw = importlib.util.module_from_spec(importlib.util.spec_from_loader("muse_gw", loader))
+loader.exec_module(gw)
+class Guard(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            gw.image_url(newurl)
+        except gw.Refused as e:
+            sys.exit(f"REFUSED redirect: {e}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+urllib.request.install_opener(urllib.request.build_opener(Guard))
+sys.argv = sys.argv[2:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 
 
 class Refused(Exception):
@@ -62,18 +90,22 @@ def state():
     return "ok"
 
 
-def send(parts):
-    text = text_of(parts)
+def calls_last_hour(cmd, outcome_prefix=""):
     log = os.path.join(BOX, "audit.jsonl")
     hour_ago = time.time() - 3600
     recent = 0
     if os.path.exists(log):
         for line in open(log):
             e = json.loads(line)
-            if e["cmd"] == ["send"] and e["outcome"].startswith("sent") and \
+            if e["cmd"] == [cmd] and e["outcome"].startswith(outcome_prefix) and \
                     time.mktime(time.strptime(e["at"][:19], "%Y-%m-%dT%H:%M:%S")) > hour_ago:
                 recent += 1
-    if recent >= SENDS_PER_HOUR:
+    return recent
+
+
+def send(parts):
+    text = text_of(parts)
+    if calls_last_hour("send", "sent") >= SENDS_PER_HOUR:
         raise Refused(f"{SENDS_PER_HOUR} requests in the last hour; try later")
     code, out = dori(["send", "lead", "--text", f"[Muse] {text}"])
     if code not in (0, 3):
@@ -92,6 +124,67 @@ def ask(parts):
     code, out = dori(["delegate", bot, "--text", f"[Muse 질문] {text}", "--timeout", str(ASK_TIMEOUT)], ASK_TIMEOUT + 30)
     print(out)
     return f"asked {bot} exit {code}"
+
+
+def load_json(path, default):
+    return json.load(open(path)) if os.path.exists(path) else default
+
+
+def image_url(url):
+    if len(url) > MAX_URL or any(c.isspace() or not c.isprintable() for c in url):
+        raise Refused("url has spaces or control characters, or is too long")
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https":
+        raise Refused("url must be https")
+    host = (u.hostname or "").lower()
+    if u.username is not None or u.password is not None or \
+            not any(host == h or host.endswith("." + h) for h in IMAGE_HOSTS):
+        raise Refused(f"url host must be one of {', '.join(IMAGE_HOSTS)} or a subdomain")
+    return url
+
+
+def image(parts):
+    if calls_last_hour("image") >= IMAGES_PER_HOUR:
+        raise Refused(f"{IMAGES_PER_HOUR} image attempts in the last hour; try later")
+    if len(parts) != 2:
+        raise Refused("usage: image <post-id> <https-url>")
+    pid, url = parts[0], image_url(parts[1])
+    if not POST_ID.fullmatch(pid):
+        raise Refused("post id must be 1-60 of a-z, 0-9 and -")
+    post = next((p for p in load_json(os.path.join(COUPAS, "posts.json"), {"posts": []})["posts"] if p["id"] == pid), None)
+    if post is None:
+        raise Refused(f"no post {pid}")
+    if post.get("video"):
+        raise Refused(f"{pid} is a video post")
+    if post.get("image"):
+        raise Refused(f"{pid} already has an image")
+    r = subprocess.run([sys.executable, "-I", "-c", REDIRECT_GUARD, os.path.abspath(__file__), ATTACH, pid, url],
+                       env=ENV, capture_output=True, text=True, timeout=ATTACH_TIMEOUT, stdin=subprocess.DEVNULL)
+    attached = [l for l in r.stdout.splitlines() if l.startswith("ATTACHED ")]
+    if r.returncode != 0 or not attached:
+        lines = (r.stderr.strip() or r.stdout.strip()).splitlines()
+        raise Refused((lines[-1] if lines else f"attach exited {r.returncode}").removeprefix("REFUSED "))
+    print(attached[-1])
+    code, out = dori(["send", "lead", "--text", f"[Muse] 그림 붙임 {pid}"])
+    if code not in (0, 3):
+        print(f"(attached, but telling the lead failed: {out[-200:]})")
+        return f"attached {pid}; lead not told"
+    return f"attached {pid}"
+
+
+def coupas(parts):
+    if parts != ["need-images"]:
+        raise Refused("usage: coupas need-images")
+    posted = load_json(os.path.join(COUPAS, "posted.json"), {})
+    posts = load_json(os.path.join(COUPAS, "posts.json"), {"posts": []})["posts"]
+    need = sorted((p for p in posts if not p.get("video") and not p.get("image") and p["id"] not in posted),
+                  key=lambda p: (p.get("date", ""), p.get("time", "")))
+    for p in need:
+        first = (p.get("body") or "").strip().split("\n")[0][:40]
+        print(f"{p['id']} | {p.get('date', '')} {p.get('time', '')} | {first}")
+    if not need:
+        print("(no posts need an image)")
+    return f"need-images {len(need)}"
 
 
 def read_seen():
@@ -164,6 +257,8 @@ def main():
             elif cmd == "send": outcome = send(rest)
             elif cmd == "ask": outcome = ask(rest)
             elif cmd == "inbox": outcome = inbox(rest, waited)
+            elif cmd == "image": outcome = image(rest)
+            elif cmd == "coupas": outcome = coupas(rest)
             elif cmd in ("help", "-h", "--help"): print(__doc__); outcome = "help"
             else: raise Refused(f"unknown command {cmd!r}; run help")
         except Refused as e:
