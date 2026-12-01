@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, join } from "node:path";
 import { type Agent, isSshHost, loadAgents } from "./agents.ts";
-import { BOT_CHANNELS, LEAD, leadChannels, ruleThreads, unlistedProfile } from "./board-links-channels.ts";
+import { BOT_CHANNELS, grokActor, LEAD, leadChannels, ruleThreads, unlistedProfile } from "./board-links-channels.ts";
 import { HERMES_SCAN, hermesScript, OMO_SCRIPT, parseHermes, parseHermesScan, parseOmo } from "./board-links-read.ts";
 import type { Exec, ExecOptions } from "./runtime/exec.ts";
 import { isOn, leadState, loadLeads, type StandingLead } from "./standing.ts";
@@ -193,6 +193,7 @@ async function collect(run: Run, store: Store, o: CollectOptions, expired: () =>
       ),
     ),
     ...agents.map(async (a): Promise<LinkActor> => {
+      if (a.grok) return grokActor(a, computerOf(a.host, local));
       const h = parseHermes(await run(a.host, hermesScript(a.profile)));
       return {
         id: `bot:${a.name}`,
@@ -212,7 +213,9 @@ async function collect(run: Run, store: Store, o: CollectOptions, expired: () =>
     ...[...new Set(["", ...agents.map((a) => a.host)])].map(async (host): Promise<LinkActor[]> => {
       const scan = parseHermesScan(await run(host, HERMES_SCAN));
       const computer = computerOf(host, local);
-      const known = new Set(agents.filter((a) => computerOf(a.host, local) === computer).map((a) => a.profile));
+      const known = new Set(
+        agents.filter((a) => !a.grok && computerOf(a.host, local) === computer).map((a) => a.profile),
+      );
       return (scan?.profiles ?? [])
         .filter((p) => !known.has(p.name))
         .map((p) => unlistedProfile(p.name, p.read, computer, scan!.gateway));

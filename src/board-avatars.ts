@@ -1,7 +1,7 @@
 import { mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { type Agent, loadAgents } from "./agents.ts";
-import type { Exec } from "./runtime/exec.ts";
+import { type Exec, onHost } from "./runtime/exec.ts";
 
 /**
  * Bot pictures on the board. The board shows agents.json `avatar` (a path inside DORI_HOME, relative to it or absolute),
@@ -98,9 +98,6 @@ export function avatarResponse(home: string, segment: string): Response {
   });
 }
 
-const onHost = (exec: Exec, a: Agent, cmd: string) =>
-  a.host === "" ? exec("sh", ["-c", cmd]) : exec("ssh", [a.host, cmd]);
-
 /**
  * The bot's Discord account picture. The token is read and used on the bot's own machine (GET /users/@me only) and
  * reaches curl on stdin (`-H @-`), never its argv; only the public picture id comes back, and the picture itself is a
@@ -109,7 +106,7 @@ const onHost = (exec: Exec, a: Agent, cmd: string) =>
 async function discordPicture(exec: Exec, a: Agent, get: typeof fetch): Promise<Uint8Array | null> {
   const env = `$HOME/.hermes/profiles/${a.profile}/.env`;
   const cmd = `t=$(grep -m1 '^DISCORD_BOT_TOKEN=' "${env}" 2>/dev/null | cut -d= -f2- | tr -d "\\"'"); [ -n "$t" ] && printf 'Authorization: Bot %s\\n' "$t" | curl -fsS -m 10 -H @- https://discord.com/api/v10/users/@me`;
-  const r = await onHost(exec, a, cmd).catch(() => null);
+  const r = await onHost(exec, a.host, cmd).catch(() => null);
   if (!r || r.code !== 0) return null;
   let me: { id?: unknown; avatar?: unknown };
   try {
@@ -124,7 +121,9 @@ async function discordPicture(exec: Exec, a: Agent, get: typeof fetch): Promise<
 
 /** The hermes profile's assets/avatar.png, read on the bot's machine. */
 async function profilePicture(exec: Exec, a: Agent): Promise<Uint8Array | null> {
-  const r = await onHost(exec, a, `base64 < "$HOME/.hermes/profiles/${a.profile}/assets/avatar.png"`).catch(() => null);
+  const r = await onHost(exec, a.host, `base64 < "$HOME/.hermes/profiles/${a.profile}/assets/avatar.png"`).catch(
+    () => null,
+  );
   return r && r.code === 0 && r.stdout.trim() ? new Uint8Array(Buffer.from(r.stdout, "base64")) : null;
 }
 
@@ -138,6 +137,11 @@ export async function syncAvatars(
   mkdirSync(dir(home), { recursive: true });
   const lines: string[] = [];
   for (const a of agents) {
+    // A Grok Bot has no hermes profile to read a picture from: agents.json `avatar` is its only picture.
+    if (a.grok) {
+      lines.push(`NO_AVATAR ${a.name}`);
+      continue;
+    }
     const discord = await discordPicture(exec, a, get);
     const picture = discord ?? (await profilePicture(exec, a));
     if (!picture || picture.length > MAX_BYTES) {

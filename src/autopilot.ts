@@ -86,10 +86,10 @@ export const spawnDelegate =
 
 const assignedKeys = (home: string): Set<string> => assignmentState(readAssignments(home)).held;
 
-/** The bots agents.json names; none when it cannot be read (nothing is handed out then). */
+/** agents.json's bots but Grok Bots (only a person or the lead calls those); none when unreadable (no hand-outs). */
 function botNames(home: string): string[] | undefined {
   try {
-    return loadAgents(home).map((a) => a.name);
+    return loadAgents(home).flatMap((a) => (a.grok ? [] : [a.name]));
   } catch {
     return undefined;
   }

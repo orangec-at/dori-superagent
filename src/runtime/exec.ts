@@ -30,6 +30,10 @@ export const spawnExec: Exec = async (cmd, argv, options) => {
   return { code, stdout, stderr };
 };
 
+/** Runs a shell command on a machine: `sh -c` here (empty host), one ssh command (the remote shell parses it) there. */
+export const onHost = (exec: Exec, host: string, cmd: string, options?: ExecOptions): Promise<ExecResult> =>
+  host === "" ? exec("sh", ["-c", cmd], options) : exec("ssh", [host, cmd], options);
+
 /** A runtime CLI call that exited non-zero; the message carries the tool, its argv and the tool's own reason. */
 export class ToolError extends Error {
   constructor(

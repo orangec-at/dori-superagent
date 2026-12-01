@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { LinkActor, LinkChannel } from "./board-links.ts";
+import type { Agent } from "./agents.ts";
 import type { HermesRead } from "./board-links-read.ts";
 import { boardRepo } from "./loop-board.ts";
 import type { StandingLead } from "./standing.ts";
@@ -44,6 +45,21 @@ const profileSource = (name: string): string =>
   name === "default" ? "hermes 기본 프로필 ~/.hermes config.yaml" : `hermes 프로필 ${name} config.yaml`;
 
 /** A hermes profile agents.json does not list: a Slack relay when it holds a Slack bot token, else a bot nobody delegates to. */
+/** A Grok Bot from agents.json: xAI's Grok Bot app, handed work by the lead through its routine's webhook. */
+export const grokActor = (a: Agent, computer: string): LinkActor => ({
+  id: `bot:${a.name}`,
+  kind: "bot",
+  label: /^([^(:]+)\(/.exec(a.description)?.[1]?.trim() || a.name,
+  computer,
+  cli: "Grok Bot",
+  provider: "xai",
+  model: "grok",
+  source: "agents.json kind grokbot",
+  from: ["lead"],
+  via: "dori delegate (webhook)",
+  channels: [],
+});
+
 export function unlistedProfile(name: string, h: HermesRead, computer: string, gateway: boolean): LinkActor {
   const base = { computer, cli: "hermes", provider: h.provider, model: h.model, source: profileSource(name), from: [] };
   const service = name === "default" && gateway ? "hermes-gateway.service" : null;
