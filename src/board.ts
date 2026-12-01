@@ -21,13 +21,14 @@ import { boardVersions } from "./board-version.ts";
 import { viewOf } from "./board-list-html.ts";
 import { MANIFEST } from "./board-manifest.ts";
 import { boardState } from "./board-state.ts";
-import { staticResponse } from "./board-static.ts";
+import { SECURITY_HEADERS, staticResponse, text } from "./board-static.ts";
 import { rows } from "./board-status.ts";
 import { threadOf } from "./board-thread.ts";
 import { type ChannelSource, pageSources } from "./channel-source.ts";
 import { failureDetail } from "./delivery.ts";
 import { PaneGone, Refusal } from "./refusal.ts";
 import type { Store } from "./store.ts";
+import type { VaultSource } from "./vault-index.ts";
 
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets"] as const;
@@ -46,6 +47,8 @@ export type BoardOptions = {
   sources?: ChannelSource[];
   /** The 사무실 tab's readers: without `lead` the lead's seat is 상태 모름, without `remotes` no other computer shows. */
   office?: OfficeReaders;
+  /** The vault the 옵시디언 tab shows to a writer (dori board keeps its index fresh); without it the tab says so. */
+  vault?: VaultSource;
 };
 
 /** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
@@ -53,18 +56,6 @@ const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => u
   "/api/board": boardState,
   "/api/live": (store, now, o) => liveState(store, now, o.office?.gateway),
 };
-
-const SECURITY_HEADERS = {
-  "content-security-policy":
-    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-  "x-content-type-options": "nosniff",
-  // no-referrer would make the browser send `Origin: null` on the board's own form posts, failing the same-origin check.
-  "referrer-policy": "same-origin",
-  "cache-control": "no-store",
-};
-
-const text = (body: string, status: number): Response =>
-  new Response(`${body}\n`, { status, headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
 
 /**
  * Serves the phone board. Reads are open to anyone who reaches the loopback port (tailscale serve limits that to the
@@ -224,7 +215,12 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
           links: view.tab === "map" ? readLinks(store.root) : null,
           live: await tabLive(view.tab, store, now, o.office),
           timelines: view.tab === "timeline" ? readTimelines(store.root) : null,
-          ...tabReads(store.root, view),
+          ...tabReads(store.root, view, {
+            source: o.vault ?? null,
+            params: url.searchParams,
+            allowed: !("code" in w),
+            now,
+          }),
           channels: pageSources(sources, !("code" in w)),
           ...(flash ? { flash } : {}),
         });

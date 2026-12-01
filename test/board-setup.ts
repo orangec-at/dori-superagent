@@ -10,6 +10,7 @@ import { serveBoard } from "../src/board.ts";
 import type { BoardConfig } from "../src/board-config.ts";
 import type { ChannelCopy, ChannelSource } from "../src/channel-source.ts";
 import { Store } from "../src/store.ts";
+import type { VaultSource } from "../src/vault-index.ts";
 
 export const NOW = Date.UTC(2026, 10, 13, 1, 0, 0);
 export const LOGIN = "operator@example.com";
@@ -40,6 +41,7 @@ export function start(
     discord?: ChannelCopy;
     sources?: ChannelSource[];
     office?: OfficeReaders;
+    vault?: VaultSource;
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "dori-board-"));
@@ -70,6 +72,7 @@ export function start(
     log: (l) => logs.push(l),
     ...(o.fetchCerts ? { fetchCerts: o.fetchCerts } : {}),
     ...(o.office ? { office: o.office } : {}),
+    ...(o.vault ? { vault: o.vault } : {}),
     sources: [...(o.discord ? [{ id: "discord", label: "Discord", ...o.discord }] : []), ...(o.sources ?? [])],
   });
   servers.push(server);

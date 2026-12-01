@@ -19,6 +19,7 @@ import { send } from "./inbox.ts";
 import { Refusal } from "./refusal.ts";
 import { slackCall, slackReply, slackReplyPath } from "./slack-api.ts";
 import { slackSync } from "./slack-sync.ts";
+import { DEFAULT_VAULT, VAULT_EVERY_MS, vaultSource } from "./vault-index.ts";
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -151,7 +152,12 @@ export function runBoard(d: Deps, a: Args): Promise<number> {
   const gateway = gatewayReader(d.exec, () => agentsOrNone(d.store.root), log);
   void gateway.tick();
   setInterval(() => void gateway.tick(), GATEWAY_EVERY_MS);
+  // The 옵시디언 tab's index is built here at start and checked for changed notes on a timer, never on a page load.
+  const vault = vaultSource(DEFAULT_VAULT, undefined, log);
+  void vault.refresh();
+  setInterval(() => void vault.refresh(), VAULT_EVERY_MS);
   const server = serveBoard(d.store, {
+    vault,
     sources,
     host: one(a, "host") ?? "127.0.0.1",
     port,
