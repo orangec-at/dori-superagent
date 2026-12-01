@@ -1,6 +1,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+/** The headers on every page and answer of the board's own (the icons and bundles above carry their own). */
+export const SECURITY_HEADERS = {
+  "content-security-policy":
+    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  // no-referrer would make the browser send `Origin: null` on the board's own form posts, failing the same-origin check.
+  "referrer-policy": "same-origin",
+  "cache-control": "no-store",
+};
+
+export const text = (body: string, status: number): Response =>
+  new Response(`${body}\n`, { status, headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
+
 const STATIC: Record<string, [string, string]> = {
   "/icon-180.png": ["icon-180.png", "image/png"],
   "/icon-192.png": ["icon-192.png", "image/png"],
