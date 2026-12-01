@@ -60,5 +60,25 @@ export function boardAuth(config: BoardConfig, o: { now: () => number; fetchCert
     return { id: `tailnet:${login}`, origin: `https://${host}` };
   }
 
-  return { knownHost, writer };
+  /**
+   * Who may read the vault (the 옵시디언 tab), a wider check than `writer`: a valid Cloudflare Access token for an allowed
+   * email, or an allowed tailnet login at a tailnet Host from any device. Never loopback: a process on this machine
+   * could send any login header.
+   */
+  async function reader(req: Request): Promise<{ id: string } | Denied> {
+    const jwt = req.headers.get(ACCESS_HEADER);
+    if (jwt !== null && verify) {
+      const r = await verify(jwt);
+      if ("reason" in r) return { code: `access:${r.reason}`, why: `forbidden: Cloudflare Access ${r.reason}` };
+      return { id: `access:${r.email}` };
+    }
+    const login = allowedLogin(req);
+    if (!login) return { code: "login", why: "forbidden: not an allowed tailnet login" };
+    const hostname = hostnameOf(req);
+    if (LOOPBACK_HOSTS.has(hostname) || !knownHost(hostname))
+      return { code: "loopback", why: "forbidden: open the board through tailscale serve" };
+    return { id: `tailnet:${login}` };
+  }
+
+  return { knownHost, writer, reader };
 }

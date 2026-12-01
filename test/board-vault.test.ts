@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { NO_HISTORY } from "../src/vault-git.ts";
 import { vaultSource } from "../src/vault-index.ts";
-import { start, tailnet } from "./board-setup.ts";
+import { BOT_MACHINE, post, start, tailnet } from "./board-setup.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -32,12 +32,32 @@ const page = async (url: string, query: string, headers: Record<string, string> 
   (await fetch(`${url}/?tab=vault${query}`, { headers })).text();
 
 describe("the 옵시디언 tab", () => {
-  test("is shown only to an allowed login on an allowed device, like the board's writes", async () => {
+  test("is shown to an allowed tailnet login on any device, which still may not write", async () => {
+    const { url, sent, logs } = await ready();
+    const otherDevice = tailnet({ "x-forwarded-for": BOT_MACHINE });
+    const html = await page(url, "", otherDevice);
+    expect(html).toContain('aria-label="폴더 지도, 점 4개"');
+    expect(html).not.toMatch(/name="csrf" value="[0-9a-f]+"/);
+    const decide = await post(url, "/decide", { csrf: "0".repeat(64), id: "vg-analytics", choice: "A" }, otherDevice);
+    expect(decide.status).toBe(403);
+    const request = await post(url, "/request", { csrf: "0".repeat(64), text: "x" }, otherDevice);
+    expect(request.status).toBe(403);
+    expect(sent).toEqual([]);
+    expect(logs.filter((l) => l.includes(" 403 ")).map((l) => l.split(" ").at(-1))).toEqual(["node", "node"]);
+  });
+
+  test("is locked without a login header, for a login not allowed, and on loopback", async () => {
     const { url } = await ready();
-    const stranger = await page(url, "", tailnet({ "x-forwarded-for": "100.64.0.99" }));
-    expect(stranger).toContain("허용된 계정·기기로 열어야 vault 를 볼 수 있어요.");
-    expect(stranger).not.toContain("Life Note");
-    expect(await page(url, "", {})).not.toContain("Life Note");
+    const refused: [string, Record<string, string>][] = [
+      ["no headers", {}],
+      ["no login", tailnet({ "tailscale-user-login": "" })],
+      ["other login", tailnet({ "tailscale-user-login": "someone@example.com" })],
+      ["loopback", tailnet({ host: "127.0.0.1:8446" })],
+    ];
+    for (const [why, headers] of refused) {
+      const html = await page(url, "", headers);
+      expect([why, html.includes("재일 님 tailnet 계정"), html.includes("Life Note")]).toEqual([why, true, false]);
+    }
   });
 
   test("says so when the board has no vault", async () => {
