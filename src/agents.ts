@@ -1,12 +1,20 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { shq } from "./delivery.ts";
+import { grokPollMs, grokRun } from "./grokbot.ts";
 import { Refusal } from "./refusal.ts";
 import type { Exec, ExecResult } from "./runtime/exec.ts";
 import { KEY_RE } from "./store-types.ts";
 
 /**
- * A bot dori can hand work to: a hermes profile on this machine (empty host) or on another one reached over ssh.
+ * Where a Grok Bot's webhook key file and answer folder are on its host (`~/...` or absolute). The key file holds
+ * GROK_WEBHOOK_URL= and GROK_WEBHOOK_KEY= lines and is only ever read on that host.
+ */
+export type GrokConfig = { readonly env: string; readonly outbox: string };
+
+/**
+ * A bot dori can hand work to: a hermes profile on this machine (empty host) or on another one reached over ssh, or
+ * a Grok Bot (agents.json `"kind": "grokbot"`, then `grok` is set) reached through its routine's webhook.
  * `DORI_HOME/agents.json` lists them; `roles.json` stays for the pane roles (lead, duty).
  */
 export type Agent = {
@@ -17,6 +25,7 @@ export type Agent = {
   readonly description: string;
   /** A picture for the board: a path, absolute, `~/…` or relative to DORI_HOME (see board-avatars.ts). */
   readonly avatar?: string;
+  readonly grok?: GrokConfig;
 };
 
 const WORD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -24,6 +33,8 @@ const WORD = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const HOST = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*@)?[A-Za-z0-9][A-Za-z0-9._-]*$/;
 /** True for a `[user@]host` ssh may be given; anything else (an option, a space, a quote) must never reach ssh. */
 export const isSshHost = (host: string): boolean => HOST.test(host);
+// A path on the bot's host: `~/...` or absolute, plain characters only, no `..`.
+const HOST_PATH = /^(?:~\/|\/)(?!.*\.\.)[A-Za-z0-9._/-]+$/;
 
 export const agentsPath = (home: string): string => join(home, "agents.json");
 
@@ -54,12 +65,32 @@ export function loadAgents(home: string): Agent[] {
     };
     if (e["avatar"] !== undefined && typeof e["avatar"] !== "string")
       throw new Refusal(`${path} entry ${i}: avatar must be a string`);
+    const kind = e["kind"] ?? "hermes";
+    if (kind !== "hermes" && kind !== "grokbot")
+      throw new Refusal(`${path} entry ${i}: kind must be hermes or grokbot`);
     if (!WORD.test(agent.name)) throw new Refusal(`${path} entry ${i}: name must match ${WORD}`);
-    if (!WORD.test(agent.profile)) throw new Refusal(`${path} entry ${i}: profile must match ${WORD}`);
+    if (!(kind === "grokbot" && agent.profile === "") && !WORD.test(agent.profile))
+      throw new Refusal(`${path} entry ${i}: profile must match ${WORD}`);
     if (agent.host !== "" && !HOST.test(agent.host))
       throw new Refusal(`${path} entry ${i}: host must be empty (this machine) or [user@]host`);
-    return typeof e["avatar"] === "string" && e["avatar"] !== "" ? { ...agent, avatar: e["avatar"] } : agent;
+    const withAvatar =
+      typeof e["avatar"] === "string" && e["avatar"] !== "" ? { ...agent, avatar: e["avatar"] } : agent;
+    return kind === "grokbot"
+      ? { ...withAvatar, grok: grokConfig(e["grok"], agent.name, `${path} entry ${i}`) }
+      : withAvatar;
   });
+}
+
+/** A Grok Bot's paths: `grok.env` (default ~/.dori-grok/<name>.env) and `grok.outbox` (default ~/.dori-grok/outbox). */
+function grokConfig(raw: unknown, name: string, where: string): GrokConfig {
+  const g = (raw ?? {}) as Record<string, unknown>;
+  const path = (k: string, fallback: string): string => {
+    const v = g[k] ?? fallback;
+    if (typeof v !== "string" || !HOST_PATH.test(v))
+      throw new Refusal(`${where}: grok.${k} must be ~/... or an absolute path (letters, digits, . _ - /)`);
+    return v.replace(/\/+$/, "");
+  };
+  return { env: path("env", `~/.dori-grok/${name}.env`), outbox: path("outbox", "~/.dori-grok/outbox") };
 }
 
 /**
@@ -83,6 +114,18 @@ export type DelegateOptions = {
   readonly mission?: string;
 };
 
+/** One run on the agent, as a promise of its result, and how to stop it when it runs out of time. */
+export type AgentRun = { readonly run: Promise<ExecResult>; readonly stop: () => void };
+
+function hermesRun(exec: Exec, agent: Agent, text: string): AgentRun {
+  const { cmd, argv } = delegateCommand(agent, text);
+  let proc: { kill(): void } | undefined;
+  const run = exec(cmd, argv, { onSpawn: (p) => (proc = p) }).catch(
+    (e: unknown): ExecResult => ({ code: -1, stdout: "", stderr: `could not run ${cmd}: ${String(e)}` }),
+  );
+  return { run, stop: () => proc?.kill() };
+}
+
 /** Runs the instruction on the named agent, waits at most timeoutMs, and appends one line to delegations.jsonl. */
 export async function delegate(exec: Exec, name: string, text: string, o: DelegateOptions): Promise<Delegation> {
   const agents = loadAgents(o.home);
@@ -93,7 +136,6 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
     );
   if (!text.trim()) throw new Refusal("the instruction is empty: give --text or pipe it on stdin");
   if (o.mission !== undefined && !KEY_RE.test(o.mission)) throw new Refusal(`--mission must match ${KEY_RE}`);
-  const { cmd, argv } = delegateCommand(agent, text);
   const at = o.now();
   // The start, for the board's 에이전트 tab: the delegations.jsonl line with the same at and agent below ends it.
   const start = { at: new Date(at).toISOString(), agent: name, text: text.slice(0, 200) };
@@ -101,17 +143,16 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
     join(o.home, "delegate-runs.jsonl"),
     `${JSON.stringify({ ...start, until: new Date(at + o.timeoutMs).toISOString() })}\n`,
   );
-  let proc: { kill(): void } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const run = exec(cmd, argv, { onSpawn: (p) => (proc = p) }).catch(
-    (e: unknown): ExecResult => ({ code: -1, stdout: "", stderr: `could not run ${cmd}: ${String(e)}` }),
-  );
+  const { run, stop } = agent.grok
+    ? grokRun(exec, agent.host, agent.grok, text, at, grokPollMs())
+    : hermesRun(exec, agent, text);
   const expired = new Promise<"timeout">((r) => (timer = setTimeout(() => r("timeout"), o.timeoutMs)));
   const result = await Promise.race([run, expired]);
   clearTimeout(timer);
   let d: Delegation;
   if (result === "timeout") {
-    proc?.kill();
+    stop();
     d = { outcome: "timeout", code: null, output: `no answer within ${o.timeoutMs / 1000}s` };
   } else {
     const output = result.code === 0 ? result.stdout : (result.stderr || result.stdout).trim() || "no output";
@@ -133,4 +174,4 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
 export const DELEGATE_EXIT: Record<DelegateOutcome, number> = { ok: 0, failed: 1, timeout: 124 };
 
 export const agentLine = (a: Agent): string =>
-  `${a.name} ${a.host || "local"} ${a.profile} ${a.role || "-"}${a.description ? ` - ${a.description}` : ""}`;
+  `${a.name} ${a.host || "local"} ${a.grok ? "grokbot" : a.profile} ${a.role || "-"}${a.description ? ` - ${a.description}` : ""}`;
