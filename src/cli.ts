@@ -17,17 +17,16 @@ import { inboxList, releaseHeld, sendToShell } from "./inbox-held.ts";
 import { Refusal } from "./refusal.ts";
 import { runMigrate } from "./migrate.ts";
 import { serveDashboard } from "./serve.ts";
-import { runBoardCommand, runLinks } from "./cli-board.ts";
+import { runBoardCommand } from "./cli-board.ts";
 import { refuseForStanding, runLead } from "./cli-lead.ts";
 import { ReplyError, reply } from "./reply.ts";
 import { refText } from "./refs.ts";
-import { agentLine, agentsPath, DELEGATE_EXIT, delegate, loadAgents } from "./agents.ts";
-import { syncAvatars } from "./board-avatars.ts";
+import { runAgents, runDelegate, runGrok } from "./cli-agents.ts";
 import { ConfigError as RuntimeConfigError, RuntimeChoiceError } from "./runtime/select.ts";
 import { parseRef } from "./runtime/types.ts";
 import type { Role } from "./store-types.ts";
 const COMMANDS = new Set(
-  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate self-update lead ask board doc timer".split(
+  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer".split(
     " ",
   ),
 );
@@ -194,31 +193,12 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
       console.log(`REPLIED ${address}`);
       return 0;
     }
-    case "agents": {
-      if (x === "map") return runLinks(d);
-      const agents = loadAgents(d.store.root);
-      if (x === "avatars") for (const line of await syncAvatars(d.exec, d.store.root, agents)) console.log(line);
-      if (x === "avatars") return 0;
-      if (agents.length === 0) console.log(`NO_AGENTS ${agentsPath(d.store.root)}`);
-      for (const agent of agents) console.log(agentLine(agent));
-      return 0;
-    }
-    case "delegate": {
-      const name = need(x, "agent name");
-      const seconds = Number(one(a, "timeout") ?? "600");
-      if (!(seconds > 0)) throw new Refusal("--timeout must be a positive number of seconds");
-      const text = await textOf(a);
-      const mission = one(a, "mission");
-      const r = await delegate(d.exec, name, text, {
-        home: d.store.root,
-        timeoutMs: seconds * 1000,
-        now: d.now,
-        ...(mission !== undefined ? { mission } : {}),
-      });
-      if (r.outcome === "ok") process.stdout.write(r.output);
-      else console.error(`DELEGATE_${r.outcome.toUpperCase()} ${name}: ${r.output}`);
-      return DELEGATE_EXIT[r.outcome];
-    }
+    case "agents":
+      return runAgents(d, x);
+    case "delegate":
+      return runDelegate(d, a, x);
+    case "grok":
+      return runGrok(d, a, x);
     default:
       console.log(USAGE);
       return cmd === undefined || cmd === "help" ? 0 : 64;

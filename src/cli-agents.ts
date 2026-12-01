@@ -1,0 +1,99 @@
+import { dirname } from "node:path";
+import { agentLine, agentsPath, DELEGATE_EXIT, type Delegation, delegate, loadAgents } from "./agents.ts";
+import { syncAvatars } from "./board-avatars.ts";
+import { runLinks } from "./cli-board.ts";
+import { type Args, need, one, textOf } from "./cli-args.ts";
+import { hostPath } from "./grokbot.ts";
+import type { Deps } from "./harness.ts";
+import { Refusal } from "./refusal.ts";
+import { onHost } from "./runtime/exec.ts";
+
+/** `dori agents [map|avatars]`: the bots agents.json lists, the board's 연결 tab, or their pictures. */
+export async function runAgents(d: Deps, x: string | undefined): Promise<number> {
+  if (x === "map") return runLinks(d);
+  const agents = loadAgents(d.store.root);
+  if (x === "avatars") for (const line of await syncAvatars(d.exec, d.store.root, agents)) console.log(line);
+  if (x === "avatars") return 0;
+  if (agents.length === 0) console.log(`NO_AGENTS ${agentsPath(d.store.root)}`);
+  for (const agent of agents) console.log(agentLine(agent));
+  return 0;
+}
+
+const timeoutMs = (a: Args): number => {
+  const seconds = Number(one(a, "timeout") ?? "600");
+  if (!(seconds > 0)) throw new Refusal("--timeout must be a positive number of seconds");
+  return seconds * 1000;
+};
+
+/** Prints an answer to stdout or `DELEGATE_<OUTCOME> <name>: <why>` to stderr; returns the exit code. */
+function printDelegation(name: string, r: Delegation): number {
+  if (r.outcome === "ok") process.stdout.write(r.output);
+  else console.error(`DELEGATE_${r.outcome.toUpperCase()} ${name}: ${r.output}`);
+  return DELEGATE_EXIT[r.outcome];
+}
+
+/** `dori delegate <name> --text T [--timeout S] [--mission ID]`. */
+export async function runDelegate(d: Deps, a: Args, x: string | undefined): Promise<number> {
+  const name = need(x, "agent name");
+  const ms = timeoutMs(a);
+  const text = await textOf(a);
+  const mission = one(a, "mission");
+  const r = await delegate(d.exec, name, text, {
+    home: d.store.root,
+    timeoutMs: ms,
+    now: d.now,
+    ...(mission !== undefined ? { mission } : {}),
+  });
+  return printDelegation(name, r);
+}
+
+/** What the primary Grok Bot is asked to do to make a new one. */
+export const grokCreateText = (name: string, job: string, env: string): string =>
+  [
+    `새 Grok Bot 만들기: 이름 ${name}`,
+    `맡을 일: ${job}`,
+    "승인 경계: 게시·전송·구매·삭제는 초안까지만 하고 사람에게 넘긴다.",
+    `이 새 봇에도 웹훅 트리거 루틴을 만들고, 그 URL과 키를 이 컴퓨터(Your computer)의 ${env} 에 GROK_WEBHOOK_URL=... 과 GROK_WEBHOOK_KEY=... 두 줄로 써라. 키는 그 파일 밖 어디에도 쓰지 마라.`,
+    "끝나면 만든 봇의 이름과 루틴 이름을 reply_path 에 써라.",
+  ].join("\n");
+
+/**
+ * `dori grok create <name> --job J`: the first Grok Bot in agents.json is asked, through its webhook, to make a new bot
+ * with its own webhook routine whose key it writes beside its own key file. When the answer comes and that key file
+ * exists, the agents.json entry for the new bot is printed (`AGENT_ENTRY {...}`); agents.json itself is never edited.
+ */
+export async function runGrok(d: Deps, a: Args, x: string | undefined): Promise<number> {
+  if (x !== "create") throw new Refusal("usage: dori grok create <name> --job J [--timeout S]");
+  const name = need(a.pos[2], "new bot name");
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))
+    throw new Refusal("the new bot's name must be letters, digits, . _ -");
+  const job = need(one(a, "job"), "--job");
+  const agents = loadAgents(d.store.root);
+  if (agents.some((b) => b.name === name)) throw new Refusal(`${name} is already in ${agentsPath(d.store.root)}`);
+  const primary = agents.find((b) => b.grok !== undefined);
+  if (primary?.grok === undefined) throw new Refusal(`no Grok Bot (kind grokbot) in ${agentsPath(d.store.root)}`);
+  const env = `${dirname(primary.grok.env)}/${name}.env`;
+  const r = await delegate(d.exec, primary.name, grokCreateText(name, job, env), {
+    home: d.store.root,
+    timeoutMs: timeoutMs(a),
+    now: d.now,
+  });
+  const code = printDelegation(primary.name, r);
+  if (code !== 0) return code;
+  const made = await onHost(d.exec, primary.host, `[ -f ${hostPath(env)} ]`).catch(() => ({ code: -1 }));
+  if (made.code !== 0) {
+    console.error(`GROK_ENV_MISSING ${name}: ${env} not on ${primary.host || "this machine"} yet`);
+    return 1;
+  }
+  const entry = {
+    name,
+    kind: "grokbot",
+    host: primary.host,
+    profile: "",
+    role: "",
+    description: job.slice(0, 200),
+    grok: { env, outbox: primary.grok.outbox },
+  };
+  console.log(`AGENT_ENTRY ${JSON.stringify(entry)}`);
+  return 0;
+}

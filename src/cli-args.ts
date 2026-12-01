@@ -99,8 +99,14 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               (the hourly loop also refreshes it each run, within 60s)
   dori delegate <name> --text T [--timeout S] run hermes -p <profile> chat -Q -q T on that bot (ssh when it has a host)
                                               and print its answer; DELEGATE_FAILED exit 1, DELEGATE_TIMEOUT exit 124
-                                              (default 600s); every run is logged to DORI_HOME/delegations.jsonl
+                                              (default 600s); every run is logged to DORI_HOME/delegations.jsonl.
+                                              A Grok Bot (kind grokbot): POST to its webhook on its host, then print
+                                              the answer file it writes (moved to outbox/done/); non-200 fails at once
                 [--mission ID]                tag the run with a mission id the board groups its work under
+  dori grok create <name> --job J [--timeout S]
+                                              ask the first Grok Bot to make a new bot with its own webhook routine;
+                                              once ~/.dori-grok/<name>.env exists, print AGENT_ENTRY <agents.json entry>
+                                              (agents.json is not edited); GROK_ENV_MISSING exit 1
 
 --text may be omitted to read the message from stdin.
 send, report and ready exit 3 and print HELD <target> when the delivery may or may not have reached the pane:
