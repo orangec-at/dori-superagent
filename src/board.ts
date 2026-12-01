@@ -47,7 +47,7 @@ export type BoardOptions = {
   sources?: ChannelSource[];
   /** The 사무실 tab's readers: without `lead` the lead's seat is 상태 모름, without `remotes` no other computer shows. */
   office?: OfficeReaders;
-  /** The vault the 옵시디언 tab shows to a writer (dori board keeps its index fresh); without it the tab says so. */
+  /** The vault the 옵시디언 tab shows to a reader (board-auth.ts; dori board keeps its index fresh); without it the tab says so. */
   vault?: VaultSource;
 };
 
@@ -218,7 +218,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
           ...tabReads(store.root, view, {
             source: o.vault ?? null,
             params: url.searchParams,
-            allowed: !("code" in w),
+            allowed: view.tab === "vault" && !("code" in (await auth.reader(req))),
             now,
           }),
           channels: pageSources(sources, !("code" in w)),
