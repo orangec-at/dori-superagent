@@ -96,9 +96,11 @@ function recent(ix: VaultIndex, list: VaultCommit[], q: string): string {
 }
 
 /** The list pane's body: the numbers, the search and its results, then (a phone) the graph and note, the folder, the recent changes. */
+const LOCKED = "재일 님 tailnet 계정(또는 Cloudflare Access 허용 메일)으로 열어야 vault 를 볼 수 있어요.";
+
 export function vaultTab(v: VaultView): string {
   if (v.kind === "off") return `<p class="note">이 보드에는 옵시디언 vault 가 연결되어 있지 않아요.</p>`;
-  if (v.kind === "locked") return `<p class="note">허용된 계정·기기로 열어야 vault 를 볼 수 있어요.</p>`;
+  if (v.kind === "locked") return `<p class="note">${LOCKED}</p>`;
   if (v.kind === "wait")
     return `<p class="note">${v.error ? `vault 를 읽지 못했어요: ${esc(v.error)}` : "vault 색인을 만드는 중이에요. 잠시 뒤 새로 고쳐 주세요."}</p>`;
   const s = v.stats;
@@ -132,5 +134,5 @@ export function vaultTab(v: VaultView): string {
 export function vaultPane(v: VaultView): string {
   return v.kind === "ready"
     ? `<div class="vd${v.note === null ? "" : " two"}">${graph(v)}${panel(v)}</div>`
-    : `<p class="note">${v.kind === "locked" ? "허용된 계정·기기로 열어야 vault 를 볼 수 있어요." : "vault 를 아직 볼 수 없어요."}</p>`;
+    : `<p class="note">${v.kind === "locked" ? LOCKED : "vault 를 아직 볼 수 없어요."}</p>`;
 }

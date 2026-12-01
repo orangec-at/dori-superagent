@@ -1,5 +1,10 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { accessVerifier, type CertFetch } from "../src/board-access.ts";
+import { NO_HISTORY } from "../src/vault-git.ts";
+import { vaultSource } from "../src/vault-index.ts";
 import type { AccessConfig } from "../src/board-config.ts";
 import { CONFIG, NOW, post, start, tailnet } from "./board-setup.ts";
 
@@ -34,6 +39,11 @@ const claims = (over: Record<string, unknown> = {}) => ({
   exp: NOW / 1000 + 600,
   iat: NOW / 1000 - 10,
   ...over,
+});
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
 });
 
 /** A JWKS endpoint serving `keys`, counting how often it is read. */
@@ -158,4 +168,20 @@ test("through the tunnel a valid Access token writes from the configured origin;
     await (await fetch(`${url}/`, { headers: tailnet() })).text(),
   );
   expect(tailnetCsrf?.[1]).not.toBe(csrf);
+});
+
+test("through the tunnel a valid Access token opens the 옵시디언 tab; a bad one keeps it locked", async () => {
+  const k = await keyPair("k1");
+  const root = mkdtempSync(join(tmpdir(), "dori-vault-"));
+  roots.push(root);
+  writeFileSync(join(root, "Home.md"), "# 홈");
+  const vault = vaultSource(root, async () => NO_HISTORY);
+  await vault.refresh();
+  const { url } = start({ config: { ...CONFIG, access: ACCESS }, fetchCerts: async () => ({ keys: [k.jwk] }), vault });
+  const tab = async (jwt: string) =>
+    (await fetch(`${url}/?tab=vault`, { headers: { host: "localhost", "cf-access-jwt-assertion": jwt } })).text();
+  expect(await tab(await k.sign(claims()))).toContain('aria-label="폴더 지도, 점 1개"');
+  const locked = await tab(await k.sign(claims({ email: "x@example.com" })));
+  expect(locked).toContain("재일 님 tailnet 계정");
+  expect(locked).not.toContain("폴더 지도");
 });

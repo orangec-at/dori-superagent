@@ -2,8 +2,8 @@ import { folderMap, folderNotes, type Graph, noteGraph, searchNotes, vaultStats 
 import type { VaultIndex, VaultSource } from "./vault-index.ts";
 
 /**
- * What the 옵시디언 tab shows. `off`: the board runs without a vault; `locked`: the viewer is not an allowed login on
- * an allowed device (the vault's titles and text are shown only to them); `wait`: the first index is being built or
+ * What the 옵시디언 tab shows. `off`: the board runs without a vault; `locked`: the viewer passed neither board-auth.ts's
+ * reader checks (an allowed tailnet login on any device, or a valid Access token; the vault is shown only to them); `wait`: the first index is being built or
  * failed. Otherwise the search `q` and its results, the open note `n` (null: none; `missing`: `n` is not a note), the
  * open folder `f` and its notes, and the graph: around the open note, else the folder map.
  */
@@ -28,7 +28,7 @@ const Q_MAX = 200;
 /** The folder map of an index, drawn once per index (the index is replaced, never changed, when the vault changes). */
 const maps = new WeakMap<VaultIndex, Graph>();
 
-/** The tab's view for the page's `q`, `n` and `f`; `allowed`: the viewer passed the board's writer checks. */
+/** The tab's view for the page's `q`, `n` and `f`; `allowed`: the viewer passed the board's reader checks. */
 export function vaultView(
   source: VaultSource | null,
   params: URLSearchParams,
