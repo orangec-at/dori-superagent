@@ -52,13 +52,21 @@ function answered(
 
 /**
  * Lines held from every ordinary hand-out (another owner's idle turn, a stall): assigned and not released, resting on a
- * limit, blocked by an unanswered ask, or answered and not handed out yet, which go only through `firstLines` so the
- * answer reaches the bot.
+ * limit, blocked by an unanswered ask, or due to go first (`firstLines`) and not handed out yet, so the answer or the
+ * resumed work reaches its bot. A line `firstLines` cannot hand out (a `[pr]` line, no bot to take it) is not held
+ * once its ask is answered: it goes back to the ordinary hand-outs.
  */
-export function heldKeys(home: string, list: readonly Assignment[], now: number): Set<string> {
-  const all = asks(home);
-  const { held, latest } = assignmentState(list, now);
-  return new Set([...held, ...waitingKeys(all), ...answered(all, latest).map((x) => x.key)]);
+export function heldKeys(
+  home: string,
+  roadmaps: readonly Roadmap[],
+  list: readonly Assignment[],
+  now: number,
+  bots: readonly string[],
+): Set<string> {
+  const firsts = firstLines(home, roadmaps, list, now, bots).map((f) =>
+    assignmentKey({ project: f.r.project, task: f.t.id }),
+  );
+  return new Set([...assignmentState(list, now).held, ...waitingKeys(asks(home)), ...firsts]);
 }
 
 /** Bots resting on a rate or usage limit: a task's newest line is their rate-limit release, before its resumeAt. */
@@ -80,15 +88,16 @@ export type FirstLine = {
 
 /**
  * Lines that go first: a delegation whose limit was reset (`resume`, handed out without waiting for idle hours), then
- * lines whose blocking ask was answered after their last hand-out (`answered`), to the bot that had it (else its
- * task's bot). Done, person-only, `[pr]`, completed and finally failed lines never come back this way, and neither does
- * a line another open ask still blocks.
+ * lines whose blocking ask was answered after their last hand-out (`answered`), to the bot that had it, or the line's
+ * own bot when that one is no longer among `bots`. Done, person-only, `[pr]`, completed and finally failed lines never
+ * come back this way, and neither does a line another open ask still blocks.
  */
 export function firstLines(
   home: string,
   roadmaps: readonly Roadmap[],
   list: readonly Assignment[],
   now: number,
+  bots: readonly string[],
 ): FirstLine[] {
   const { latest } = assignmentState(list, now);
   const all = asks(home);
@@ -100,18 +109,20 @@ export function firstLines(
     }
     return undefined;
   };
+  const known = (b: string | undefined): string | undefined => (b !== undefined && bots.includes(b) ? b : undefined);
+  const botFor = (line: { r: Roadmap; t: RoadmapTask }, had: string | undefined): string | undefined =>
+    known(had) ?? known(taskBot(line.r, line.t));
   const out: FirstLine[] = [];
   for (const [key, a] of latest) {
     const line = open(key);
     const reset = a.kind === "release" && a.failure === "ratelimit" && !a.final && a.resumeAt !== undefined;
-    if (line && reset && a.resumeAt! <= now && a.bot && !waiting.has(key))
-      out.push({ ...line, bot: a.bot, reason: "resume", note: "사용 한도가 풀려 다시 맡김." });
+    const bot = line && reset && a.resumeAt! <= now && !waiting.has(key) ? botFor(line, a.bot) : undefined;
+    if (line && bot) out.push({ ...line, bot, reason: "resume", note: "사용 한도가 풀려 다시 맡김." });
   }
   for (const { ask, key, last } of answered(all, latest)) {
     const line = open(key);
-    if (line === undefined) continue;
-    const bot = last?.bot ?? taskBot(line.r, line.t);
-    if (bot === undefined) continue;
+    const bot = line === undefined ? undefined : botFor(line, last?.bot);
+    if (line === undefined || bot === undefined) continue;
     const chosen = ask.options.find((o) => o.key === ask.answer)?.text;
     const note =
       ask.answer === undefined

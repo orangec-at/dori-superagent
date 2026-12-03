@@ -10,6 +10,8 @@ export type Failure = { readonly kind: FailureKind; readonly resumeAt?: number }
 
 /** Pauses before each retry of a transient failure: at most three retries, each pause longer. */
 export const RETRY_DELAYS_MS = [30_000, 60_000, 120_000] as const;
+/** Only a transient failure this soon after its start is retried: one in connecting, before the bot did any work. */
+export const RETRY_WITHIN_MS = 60_000;
 /** When a limit names no reset time, the run is resumed this long after it. */
 export const DEFAULT_RESUME_MS = 3_600_000;
 const MAX_RESUME_MS = 7 * 24 * 3_600_000;

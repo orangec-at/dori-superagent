@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { shq } from "./delivery.ts";
-import { classifyFailure, type Failure, type FailureKind, RETRY_DELAYS_MS } from "./failure.ts";
+import { classifyFailure, type Failure, type FailureKind, RETRY_DELAYS_MS, RETRY_WITHIN_MS } from "./failure.ts";
 import { grokPollMs, grokRun } from "./grokbot.ts";
 import { Refusal } from "./refusal.ts";
 import type { Exec, ExecResult } from "./runtime/exec.ts";
@@ -165,9 +165,12 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
     `${JSON.stringify({ ...start, until: new Date(at + o.timeoutMs).toISOString() })}\n`,
   );
   const deadline = at + o.timeoutMs;
-  const once = () => runOnce(exec, agent, text, at, Math.max(deadline - o.now(), 0), o.timeoutMs);
-  // Only an error the agent wrote to stderr is sorted: a failed run's stdout is the bot's own words, which may say
-  // anything ("added rate limiting").
+  const once = async (): Promise<Run & { quick: boolean }> => {
+    const from = o.now();
+    const r = await runOnce(exec, agent, text, at, Math.max(deadline - from, 0), o.timeoutMs);
+    return { ...r, quick: o.now() - from < RETRY_WITHIN_MS };
+  };
+  // Only stderr is sorted: a failed run's stdout is the bot's own words, which may say anything ("added rate limit").
   const failureOf = (r: Run): Failure | undefined =>
     r.d.outcome === "ok"
       ? undefined
@@ -179,9 +182,11 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
   let run = await once();
   let attempts = 1;
   for (const pause of RETRY_DELAYS_MS) {
-    // A retry runs the whole instruction again, so only a hermes run that never got going (nothing on stdout) is
-    // retried; never a Grok Bot's, whose request id and answer file would repeat.
-    if (agent.grok || run.spoke || run.d.outcome !== "failed" || failureOf(run)?.kind !== "transient") break;
+    // A retry runs the whole instruction again, so only a hermes run that never got going is retried: it failed within
+    // RETRY_WITHIN_MS with nothing on stdout (`chat -Q` prints only the final answer, so a run cut off mid-work is
+    // silent too, but not quick). Never a Grok Bot's, whose request id and answer file would repeat.
+    const started = run.spoke || !run.quick;
+    if (agent.grok || started || run.d.outcome !== "failed" || failureOf(run)?.kind !== "transient") break;
     if (o.now() + pause >= deadline) break;
     await (o.wait ?? sleep)(pause);
     const next = await once();
@@ -207,10 +212,7 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
   return d;
 }
 
-/**
- * One run on the agent. `spoke`: the agent wrote something to stdout, so it may have started the work. `fromStderr`: a
- * failure's output is its stderr.
- */
+/** `spoke`: the agent wrote to stdout, so it may have started the work; `fromStderr`: a failure's output is stderr. */
 type Run = { readonly d: Delegation; readonly spoke: boolean; readonly fromStderr: boolean };
 
 /** One run on the agent, killed when it outlives `ms`; a timeout says the whole delegation's `timeoutMs`. */

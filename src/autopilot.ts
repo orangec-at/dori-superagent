@@ -83,7 +83,8 @@ export const spawnDelegate =
     startDelegate(d, bot, text, mission);
   };
 
-const assignedKeys = (home: string, now: number): Set<string> => heldKeys(home, readAssignments(home), now);
+const assignedKeys = (home: string, roadmaps: readonly Roadmap[], now: number): Set<string> =>
+  heldKeys(home, roadmaps, readAssignments(home), now, botNames(home) ?? []);
 
 /** agents.json's bots but Grok Bots (only a person or the lead calls those); none when unreadable (no hand-outs). */
 function botNames(home: string): string[] | undefined {
@@ -124,7 +125,7 @@ async function checkStalls(d: Deps, roadmaps: readonly Roadmap[], launch: Launch
     state.activity[r.project] = act;
     const reported = state.stallReportedAt[r.project];
     if (now - act.at < STALL_HOURS * HOUR || (reported !== undefined && now - reported < STALL_HOURS * HOUR)) continue;
-    const t = nextTask(r, assignedKeys(home, now));
+    const t = nextTask(r, assignedKeys(home, roadmaps, now));
     const bot = t?.kind === "delegate" ? taskBot(r, t) : undefined;
     if (bot !== undefined && busy.has(bot)) continue;
     const before = readAssignments(home).length;

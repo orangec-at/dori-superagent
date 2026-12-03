@@ -90,7 +90,10 @@ function bots(results: ExecResult[]) {
       .trimEnd()
       .split("\n")
       .map((l) => JSON.parse(l) as Record<string, unknown>);
-  return { exec, opts, waits, log, calls: () => calls };
+  const advance = (ms: number) => {
+    clock += ms;
+  };
+  return { exec, opts, waits, log, advance, calls: () => calls };
 }
 
 const fail = (stderr: string): ExecResult => ({ code: 1, stdout: "", stderr });
@@ -151,4 +154,14 @@ test("a rate limit and a failure that needs fixing are never retried; the limit'
   const broken = bots([fail("ImportError: cannot import name 'chat'")]);
   expect((await delegate(broken.exec, "endo", "x", broken.opts())).kind).toBe("fatal");
   expect([broken.calls(), broken.waits]).toEqual([1, []]);
+});
+
+test("a transient failure after minutes of silent work (chat -Q prints only the answer) is not retried", async () => {
+  const b = bots([fail("Gateway disconnected")]);
+  const slow: Exec = async (cmd, argv, options) => {
+    b.advance(5 * 60_000);
+    return b.exec(cmd, argv, options);
+  };
+  const r = await delegate(slow, "endo", "x", b.opts());
+  expect([r.kind, r.attempts, b.calls(), b.waits]).toEqual(["transient", undefined, 1, []]);
 });

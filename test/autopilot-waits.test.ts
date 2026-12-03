@@ -3,9 +3,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { askAdd, askClose, markSent, parseOptions } from "../src/asks.ts";
 import { autopilotTick, IDLE_CHECK_MS } from "../src/autopilot.ts";
-import { readAssignments } from "../src/autopilot-store.ts";
-import { heldKeys } from "../src/autopilot-waits.ts";
-import { taskId } from "../src/roadmap.ts";
+import { readAssignments, recordAssignment } from "../src/autopilot-store.ts";
+import { firstLines, heldKeys } from "../src/autopilot-waits.ts";
+import { loadRoadmaps, taskId } from "../src/roadmap.ts";
 import { HOUR, NOON_KST, setup } from "./autopilot-setup.ts";
 import { AUTOPILOT_ENV, pinEnv } from "./env-pin.ts";
 
@@ -92,7 +92,11 @@ describe("autopilot: a bot waiting on a person's answer gets other work, and the
     askAdd(home, "q-shorts", { question: "톤은?", options, blocks: `coupas:${SHORTS}`, now: NOON_KST + 2000 });
     markSent(home, "q-shorts", "B", NOON_KST + HOUR);
     ran(NOON_KST + HOUR, "상태 확인", "ok");
-    expect(heldKeys(home, readAssignments(home), NOON_KST + HOUR).has(`coupas:${SHORTS}`)).toBe(true);
+    expect(
+      heldKeys(home, loadRoadmaps(home), readAssignments(home), NOON_KST + HOUR, ["hongbungi", "bido"]).has(
+        `coupas:${SHORTS}`,
+      ),
+    ).toBe(true);
 
     w.clock = NOON_KST + 2 * HOUR + 10 * 60_000;
     await tick();
@@ -193,5 +197,33 @@ describe("autopilot: failures are handled by kind", () => {
     ran(w.clock + 1000, again.text, "failed", { kind: "transient", output: "Gateway disconnected" });
     w.clock += IDLE_CHECK_MS;
     expect((await tick())[0]).toContain("-> 2번 실패해 멈춤");
+  });
+});
+
+describe("autopilot: only lines that can go first are held for it", () => {
+  test("a [pr] line is free once its ask is answered; a gone bot's line goes to its own bot; a reset line waits for its bot", async () => {
+    const both = `# 쿠파스\n- 담당: hongbungi, bido\n\n## 다음 할 일\n- [ ] [pr] 큐 스크립트 검사\n- [ ] 쇼츠 대본 초안\n- [ ] 반응 기록 표 정리\n`;
+    const { home, w, options } = world(both, ["hongbungi", "bido"]);
+    const PR = taskId("coupas", "큐 스크립트 검사");
+    const TABLE = taskId("coupas", "반응 기록 표 정리");
+    const bots = ["hongbungi", "bido"];
+    const held = () => heldKeys(home, loadRoadmaps(home), readAssignments(home), w.clock, bots);
+    askAdd(home, "q-pr", { question: "검사 기준?", options, blocks: `coupas:${PR}`, now: w.clock });
+    expect(held().has(`coupas:${PR}`)).toBe(true);
+    markSent(home, "q-pr", "A", w.clock + 1);
+    expect(held().has(`coupas:${PR}`)).toBe(false);
+
+    const base = { project: "coupas", text: "", reason: "idle" as const };
+    recordAssignment(home, { ...base, at: w.clock, task: SHORTS, kind: "delegate", bot: "gone" });
+    askAdd(home, "q-shorts", { question: "톤은?", options, blocks: `coupas:${SHORTS}`, now: w.clock });
+    markSent(home, "q-shorts", "A", w.clock + 2);
+    const firsts = () => firstLines(home, loadRoadmaps(home), readAssignments(home), w.clock, bots);
+    expect(firsts().map((f) => [f.t.id, f.bot, f.reason])).toEqual([[SHORTS, "hongbungi", "answered"]]);
+
+    const release = { ...base, task: TABLE, kind: "release" as const, failure: "ratelimit" as const, bot: "bido" };
+    recordAssignment(home, { ...release, at: w.clock, resumeAt: w.clock + 3 });
+    w.clock += 10;
+    expect(held().has(`coupas:${TABLE}`)).toBe(true);
+    expect(firsts().find((f) => f.t.id === TABLE)).toMatchObject({ bot: "bido", reason: "resume" });
   });
 });

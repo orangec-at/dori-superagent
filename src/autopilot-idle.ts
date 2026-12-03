@@ -58,9 +58,9 @@ export function assignIdle(
   const reports: string[] = [];
   const activity = botActivity(delegateRuns(home), now);
   const list = readAssignments(home);
-  const held = heldKeys(home, list, now);
+  const held = heldKeys(home, roadmaps, list, now, names);
   const paused = pausedBots(list, now);
-  const firsts = firstLines(home, roadmaps, list, now);
+  const firsts = firstLines(home, roadmaps, list, now, names);
   const handed = new Set<string>();
   const lastHanded = new Map<string, number>();
   for (const a of list)
