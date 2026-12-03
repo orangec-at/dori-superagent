@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { linuxPower, macPower, parseLinux, parseMac } from "../src/machines.ts";
+import { cpuName, linuxSpec, macSpec, specLine } from "../src/machines-spec.ts";
 
 /** What LINUX_SCRIPT printed on the ubuntu laptop (ADP1 + BAT1, plugged in, full). */
 const UBUNTU = `@@UPTIME
@@ -13,6 +14,13 @@ MemTotal:        8044396 kB
 MemAvailable:    5314896 kB
 @@DISK
 /dev/sda2        121969296 101059016  14668440      88% /
+@@MODEL
+SAMSUNG ELECTRONICS CO., LTD.
+910S3L/911S3L
+@@CPU
+model name	: Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz
+@@OS
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
 @@PS
 POWER_SUPPLY_NAME=ADP1
 POWER_SUPPLY_TYPE=Mains
@@ -57,9 +65,37 @@ test("the battery's time: to empty on battery (energy or charge counters), to fu
   expect(linuxPower([])).toBeNull();
 });
 
+test("a linux computer's hardware: DMI vendor and model, the CPU's short name, cores, memory, disk, the OS", () => {
+  const spec = linuxSpec(UBUNTU)!;
+  expect(spec).toEqual({
+    model: "SAMSUNG 910S3L/911S3L",
+    cpu: "i5-6200U",
+    cores: 4,
+    memBytes: 8044396 * 1024,
+    diskBytes: 121969296 * 1024,
+    os: "Ubuntu 24.04.5 LTS",
+  });
+  expect(specLine(spec)).toBe("SAMSUNG 910S3L/911S3L · i5-6200U 4코어 · 8GB · 디스크 116GB · Ubuntu 24.04.5 LTS");
+  // A vendor already in the product name is not said twice; Fedora's edition and "Linux" are dropped.
+  const fedora = linuxSpec(
+    `@@MODEL\nApple Inc.\nMacBookPro16,1\n@@OS\nPRETTY_NAME="Fedora Linux 44 (Workstation Edition)"\n`,
+  );
+  expect(fedora).toMatchObject({ model: "Apple MacBookPro16,1", os: "Fedora 44" });
+  expect(linuxSpec("@@MODEL\nLG Electronics\nLG 15UD470-GX50K\n")?.model).toBe("LG 15UD470-GX50K");
+});
+
+test("CPU names: the marketing words and the clock go, the model stays", () => {
+  expect(cpuName("Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz")).toBe("i9-9880H");
+  expect(cpuName("AMD Ryzen 7 5800U with Radeon Graphics")).toBe("AMD Ryzen 7 5800U");
+  expect(cpuName("Apple M2 Pro")).toBe("Apple M2 Pro");
+  expect(cpuName("Intel(R) Celeron(R) N4020 CPU @ 1.10GHz")).toBe("Celeron N4020");
+});
+
 test("a broken or partial answer reads as unknown values, never as numbers it did not print", () => {
   const r = parseLinux("@@LOAD\nbusy\n@@MEM\n@@DISK\n");
   expect(r).toEqual({ uptimeS: null, load: null, cpus: null, memPct: null, diskPct: null, power: null });
+  expect(linuxSpec("@@LOAD\nbusy\n@@MEM\n@@DISK\n@@MODEL\n@@CPU\n@@OS\n")).toBeNull();
+  expect(macSpec("@@LOAD\nbusy\n")).toBeNull();
 });
 
 /** What MAC_SCRIPT printed on the Mac mini (no battery, on AC). */
@@ -83,6 +119,12 @@ Pages occupied by compressor:            195964.
 /dev/disk3s5   965595304 512000000 211067504    71%    /System/Volumes/Data
 @@PMSET
 Now drawing from 'AC Power'
+@@MODEL
+Mac14,12
+@@CPU
+Apple M2 Pro
+@@OS
+15.7.4
 `;
 
 test("a Mac reading: uptime from the boot time, vm_stat pages for memory, the data volume, pmset for power", () => {
@@ -94,6 +136,19 @@ test("a Mac reading: uptime from the boot time, vm_stat pages for memory, the da
     diskPct: 71,
     power: { ac: true, pct: null, charging: false, minutes: null },
   });
+});
+
+test("a Mac's hardware: hw.model, the CPU brand, hw.memsize, the data volume in 512-byte blocks, sw_vers", () => {
+  const spec = macSpec(MINI)!;
+  expect(spec).toEqual({
+    model: "Mac14,12",
+    cpu: "Apple M2 Pro",
+    cores: 10,
+    memBytes: 17179869184,
+    diskBytes: 965595304 * 512,
+    os: "macOS 15.7.4",
+  });
+  expect(specLine(spec)).toBe("Mac14,12 · Apple M2 Pro 10코어 · 16GB · 디스크 460GB · macOS 15.7.4");
 });
 
 test("pmset on a MacBook: on battery with time left, charging, and no estimate yet", () => {

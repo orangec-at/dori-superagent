@@ -4,12 +4,20 @@ import { join } from "node:path";
 /**
  * The computers the 머신 tab shows, from DORI_HOME/board.json `machines`: `list`, one entry per computer — `name`,
  * `kind` (linux: /proc and /sys/class/power_supply; mac: sysctl, vm_stat and pmset; ping: only whether
- * `tailscale ping <ping>` answers), `ssh` (the ssh target; absent: this computer), `battery` (a laptop) — and
+ * `tailscale ping <ping>` answers), `ssh` (the ssh target; absent: this computer), `battery` (a laptop), `spec`
+ * (the hardware written by hand, shown only while nothing was read: a ping entry has no ssh) — and
  * `alertTo`, the Discord channel the power alerts go to (absent: no alerts). The office tab's `office.remotes` is a
  * separate list; this one never changes it.
  */
 export type MachineKind = "linux" | "mac" | "ping";
-export type Machine = { name: string; kind: MachineKind; ssh: string | null; ping: string | null; battery: boolean };
+export type Machine = {
+  name: string;
+  kind: MachineKind;
+  ssh: string | null;
+  ping: string | null;
+  battery: boolean;
+  spec: string | null;
+};
 export type MachinesConfig = { list: Machine[]; alertTo: string | null };
 
 /** Battery and charger: `ac` the charger has power (null: unknown), `minutes` to empty on battery or to full charging. */
@@ -26,6 +34,7 @@ export type Reading = {
 const NAME = /^[^\n<>]{1,40}$/;
 const HOST = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/;
 const CHANNEL = /^\d{5,30}$/;
+const SPEC = /^[^\n]{1,120}$/;
 
 const str = (v: unknown, ok: RegExp): string | null => (typeof v === "string" && ok.test(v.trim()) ? v.trim() : null);
 
@@ -46,7 +55,7 @@ export function machinesConfig(home: string): MachinesConfig {
     const kind: MachineKind = v?.["kind"] === "mac" || v?.["kind"] === "ping" ? v["kind"] : "linux";
     const ping = str(v?.["ping"], HOST);
     if (!name || (kind === "ping" && !ping)) return [];
-    return [{ name, kind, ssh: str(v["ssh"], HOST), ping, battery: v["battery"] === true }];
+    return [{ name, kind, ssh: str(v["ssh"], HOST), ping, battery: v["battery"] === true, spec: str(v["spec"], SPEC) }];
   });
   return { list, alertTo: str(raw.alertTo, CHANNEL) };
 }
@@ -58,6 +67,9 @@ export const LINUX_SCRIPT = [
   "echo @@CPUS; nproc",
   "echo @@MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo",
   "echo @@DISK; df -P / | tail -n 1",
+  "echo @@MODEL; cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null",
+  "echo @@CPU; grep -m 1 '^model name' /proc/cpuinfo",
+  "echo @@OS; grep '^PRETTY_NAME=' /etc/os-release",
   'for d in /sys/class/power_supply/*; do [ -r "$d/uevent" ] && { echo @@PS; cat "$d/uevent"; }; done',
 ].join("\n");
 
@@ -70,10 +82,13 @@ export const MAC_SCRIPT = [
   "echo @@VM; vm_stat",
   "echo @@DISK; (df -P /System/Volumes/Data 2>/dev/null || df -P /) | tail -n 1",
   "echo @@PMSET; pmset -g ps",
+  "echo @@MODEL; sysctl -n hw.model",
+  "echo @@CPU; sysctl -n machdep.cpu.brand_string",
+  "echo @@OS; sw_vers -productVersion",
 ].join("\n");
 
 /** The parts of a script's output by marker; a marker that came twice keeps every part. */
-const parts = (stdout: string): [string, string][] =>
+export const parts = (stdout: string): [string, string][] =>
   stdout
     .split(/^@@/m)
     .slice(1)
@@ -81,8 +96,8 @@ const parts = (stdout: string): [string, string][] =>
       const nl = p.indexOf("\n");
       return [(nl < 0 ? p : p.slice(0, nl)).trim(), nl < 0 ? "" : p.slice(nl + 1).trim()];
     });
-const part = (all: [string, string][], key: string): string | null => all.find(([k]) => k === key)?.[1] ?? null;
-const num = (s: string | null | undefined): number | null => {
+export const part = (all: [string, string][], key: string): string | null => all.find(([k]) => k === key)?.[1] ?? null;
+export const num = (s: string | null | undefined): number | null => {
   const n = s === null || s === undefined ? Number.NaN : Number.parseFloat(s);
   return Number.isFinite(n) ? n : null;
 };
@@ -93,7 +108,6 @@ const loadOf = (s: string | null): [number, number, number] | null => {
 };
 /** `df -P` line: the capacity column. */
 const diskOf = (s: string | null): number | null => num(/\s(\d+)%\s/.exec(`${s ?? ""} `)?.[1]);
-
 /** One /sys/class/power_supply uevent as its POWER_SUPPLY_ keys. */
 const uevent = (text: string): Record<string, string> =>
   Object.fromEntries(
