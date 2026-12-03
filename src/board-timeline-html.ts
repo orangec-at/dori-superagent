@@ -2,12 +2,12 @@ import { esc } from "./board-thread-html.ts";
 import { ownerCounts, type Timeline, type TimelineItem, type TimelineState } from "./board-timeline.ts";
 
 /** The 일정 tab: a phone gets the list with a short stage path; a desktop also gets the wide grid with stage cells. */
-export const TIMELINE_STYLE = `.tlp,.tlt,.tlm{display:block;font-size:13px;overflow-wrap:anywhere}.tlp,.tlm{color:var(--muted)}.tlp b,.tlm b{color:var(--text)}
-.tlo b{color:var(--text);font-weight:600}.tld{width:100%;max-width:1280px;margin:0 auto;padding:16px}.tld .sec{margin:6px 0 2px;font-size:16px;color:var(--text)}
+export const TIMELINE_STYLE = `.tlp,.tlt,.tlm{display:block;font-size:var(--fs-sm);overflow-wrap:anywhere}.tlp,.tlm{color:var(--muted)}.tlp b,.tlm b{color:var(--text)}
+.tlo b{color:var(--text);font-weight:600}.tld{width:100%;max-width:1280px;margin:0 auto;padding:16px}.tld .sec{margin:6px 0 2px;font-size:var(--fs-lg);color:var(--text)}
 .tld .note,.tld .agsum{margin:4px 0;padding:0}.tlg{margin:10px 0 24px;border-top:1px solid var(--line)}
-.tlr{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(330px,2.4fr) minmax(180px,2fr) 84px 64px;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:13.5px;overflow-wrap:anywhere}
-.tlr.tlh{color:var(--muted);font-size:12px;padding:6px 4px}.tlr small{display:block;color:var(--muted);font-size:12px}.tlr .ast{margin-left:6px}
-.tlc{display:flex;gap:3px}.tlc i{flex:1;min-width:0;font-style:normal;font-size:11.5px;text-align:center;padding:3px 2px;border-radius:6px;background:var(--on);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlr{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(330px,2.4fr) minmax(180px,2fr) 84px 64px;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:var(--fs-sm);overflow-wrap:anywhere}
+.tlr.tlh{color:var(--muted);font-size:var(--fs-xs);padding:6px 4px}.tlr small{display:block;color:var(--muted);font-size:var(--fs-xs)}.tlr .ast{margin-left:6px}
+.tlc{display:flex;gap:3px}.tlc i{flex:1;min-width:0;font-style:normal;font-size:var(--fs-xs);text-align:center;padding:3px 2px;border-radius:var(--r-xs);background:var(--on);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tlc i.done{background:color-mix(in srgb,var(--blue) 24%,transparent);color:var(--text)}.tlc i.now{background:var(--blue);color:var(--bg);font-weight:700}
 @media (max-width:1180px){.tlr{grid-template-columns:1fr;gap:4px}.tlr.tlh{display:none}}`;
 

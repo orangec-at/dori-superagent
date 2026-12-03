@@ -3,12 +3,12 @@ import { avatar } from "./board-mission-html.ts";
 import { ago, esc } from "./board-thread-html.ts";
 
 /** The 에이전트 tab: a row per agent that unfolds to its details; activity a day old or older is dimmed. */
-export const AGENTS_STYLE = `.ag{border-radius:10px}.ag>summary{list-style:none;cursor:pointer}.ag>summary::-webkit-details-marker{display:none}
-.ag[open]>summary{background:var(--on)}.ag.old>summary{opacity:.5}.ag .rs.sub{font-size:12px}
-.ast{font-size:11.5px;font-weight:700;padding:0 8px;border-radius:999px;white-space:nowrap}.a-working{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}
+export const AGENTS_STYLE = `.ag{border-radius:var(--r-sm)}.ag>summary{list-style:none;cursor:pointer}.ag>summary::-webkit-details-marker{display:none}
+.ag[open]>summary{background:var(--on)}.ag.old>summary{opacity:.5}.ag .rs.sub{font-size:var(--fs-xs)}
+.ast{font-size:var(--fs-xs);font-weight:700;padding:0 8px;border-radius:var(--r-pill);white-space:nowrap}.a-working{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}
 .a-waiting{background:var(--on);color:var(--muted)}.a-silent{background:color-mix(in srgb,var(--red) 20%,transparent);color:var(--red)}.a-none{background:var(--on);color:var(--idle)}
-.agd{margin:2px 10px 10px 46px;font-size:13px;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}.agd p{margin:0;white-space:pre-wrap}
-.agd .lks{display:flex;flex-wrap:wrap;gap:4px 10px}.agsum{padding:0 10px 4px;font-size:13px;color:var(--muted)}`;
+.agd{margin:2px 10px 10px 46px;font-size:var(--fs-sm);display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}.agd p{margin:0;white-space:pre-wrap}
+.agd .lks{display:flex;flex-wrap:wrap;gap:4px 10px}.agsum{padding:0 10px 4px;font-size:var(--fs-sm);color:var(--muted)}`;
 
 const GROUPS: [AgentActivity["kind"][], string][] = [
   [["lead"], "리드"],

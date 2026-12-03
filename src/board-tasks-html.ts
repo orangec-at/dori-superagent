@@ -18,21 +18,21 @@ import { ago, esc, form } from "./board-thread-html.ts";
  * (one under another on a phone) with filter chips. A writer also gets forms that change the backlog through POST
  * /backlog: add a task, change an open item's priority, answer its decision or drop it.
  */
-export const TASKS_STYLE = `.ovf{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:13.5px}.ovf div{display:flex;gap:6px}.ovf dt{color:var(--muted)}.ovf dd{margin:0}
+export const TASKS_STYLE = `.ovf{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:var(--fs-sm)}.ovf div{display:flex;gap:6px}.ovf dt{color:var(--muted)}.ovf dd{margin:0}
 .ovf .late{color:var(--red)}.pmss{display:flex;flex-direction:column;gap:8px;padding:0 6px}.pms{display:flex;flex-direction:column;gap:2px}.pms-h{display:flex;gap:8px;align-items:baseline}
-.pms-h b{flex:1;min-width:0;font-size:14px}.pms progress{width:100%;height:8px;accent-color:var(--green)}.kc details summary{cursor:pointer;color:var(--muted);font-size:13px;padding:2px 4px}
+.pms-h b{flex:1;min-width:0;font-size:var(--fs-sm)}.pms progress{width:100%;height:8px;accent-color:var(--green)}.kc details summary{cursor:pointer;color:var(--muted);font-size:var(--fs-sm);padding:2px 4px}
 .kc details[open]{display:flex;flex-direction:column;gap:6px}
 .app.pj .pjd{max-width:1280px}.kb{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
-.kc{background:var(--list);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.kc h4{margin:2px 4px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
-.tk{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.kc{background:var(--list);border:1px solid var(--line);border-radius:var(--r);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kc h4{margin:2px 4px;font-size:var(--fs-sm);color:var(--muted);display:flex;justify-content:space-between}
+.tk{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--sh-1);padding:7px 9px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk.blk{border-color:color-mix(in srgb,var(--red) 60%,transparent)}.tk.mine{border-color:color-mix(in srgb,var(--needs) 60%,transparent)}
-.tk b{font-weight:600;font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.tk a{color:inherit}.tk .meta{display:flex;gap:6px;flex-wrap:wrap}
-.tk .q{font-size:13px;color:var(--needs);font-weight:500;margin:0}.tk .fl{color:var(--red);font-weight:600}
+.tk b{font-weight:600;font-size:var(--fs-sm);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.tk a{color:inherit}.tk .meta{display:flex;gap:6px;flex-wrap:wrap}
+.tk .q{font-size:var(--fs-sm);color:var(--needs);font-weight:500;margin:0}.tk .fl{color:var(--red);font-weight:600}
 .tka{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tka form{display:contents}.tka fieldset{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.tka select,.tka input,.tka textarea,.add input,.add select,.add textarea{font:inherit;font-size:13px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
-.tka button,.add button{min-height:32px;padding:4px 10px;font-size:13px}.tka details{width:100%}.tka textarea,.add textarea,.add input[name=title]{width:100%}
-.add summary{cursor:pointer;color:var(--link);font-size:13.5px;padding:2px 4px}.add fieldset{display:flex;flex-direction:column;gap:6px;padding-top:6px}
+.tka select,.tka input,.tka textarea,.add input,.add select,.add textarea{font:inherit;font-size:var(--fs-sm);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 8px}
+.tka button,.add button{min-height:32px;padding:4px 10px;font-size:var(--fs-sm)}.tka details{width:100%}.tka textarea,.add textarea,.add input[name=title]{width:100%}
+.add summary{cursor:pointer;color:var(--link);font-size:var(--fs-sm);padding:2px 4px}.add fieldset{display:flex;flex-direction:column;gap:6px;padding-top:6px}
 @media (min-width:768px){.kb{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (min-width:1280px){.kb{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
 
 const PRIORITIES = [1, 2, 3, 4, 5, 6, 7, 8, 9];

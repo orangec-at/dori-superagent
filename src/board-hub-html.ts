@@ -15,20 +15,20 @@ import type { ProjectGroup } from "./board-state.ts";
 import { ago, esc, prLabel } from "./board-thread-html.ts";
 
 /** The project page's status card, its 7-day timeline and its PRs by state; and the badge a project row carries. */
-export const HUB_STYLE = `.hub{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-.hb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hb-p{margin:0;font-weight:600;font-size:16px;line-height:1.4}
-.bdg{font-size:12px;font-weight:700;padding:1px 9px;border-radius:999px;white-space:nowrap}
+export const HUB_STYLE = `.hub{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.hb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hb-p{margin:0;font-weight:600;font-size:var(--fs-lg);line-height:1.4}
+.bdg{font-size:var(--fs-xs);font-weight:700;padding:1px 9px;border-radius:var(--r-pill);white-space:nowrap}
 .b-blocked{background:color-mix(in srgb,var(--red) 22%,transparent);color:var(--red)}.b-turn{background:color-mix(in srgb,var(--needs) 20%,transparent);color:var(--needs)}
 .b-active{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}.b-rest{background:var(--on);color:var(--muted)}
-.hub h4{margin:4px 0 0;font-size:13px;color:var(--muted)}.hub h4.needs{color:var(--needs)}
-.dec{display:block;padding:7px 10px;border-radius:10px;color:var(--text);background:color-mix(in srgb,var(--needs) 10%,transparent);border:1px solid color-mix(in srgb,var(--needs) 40%,transparent)}
+.hub h4{margin:4px 0 0;font-size:var(--fs-sm);color:var(--muted)}.hub h4.needs{color:var(--needs)}
+.dec{display:block;padding:7px 10px;border-radius:var(--r-sm);color:var(--text);background:color-mix(in srgb,var(--needs) 10%,transparent);border:1px solid color-mix(in srgb,var(--needs) 40%,transparent)}
 .dec .meta{display:block}.nx{margin:0;padding-left:20px}.nx li{overflow-wrap:anywhere}
-.mts{display:flex;flex-wrap:wrap;gap:6px}.mt{background:var(--bg);border-radius:10px;padding:5px 10px;display:flex;flex-direction:column;min-width:0}
-.mt b{font-size:15px}.mt b.unk{color:var(--muted);font-weight:500}
-.ptl{list-style:none;margin:0;padding:0 6px}.ptl li{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:13.5px;min-width:0}
-.ptl .ti{flex:none;width:20px;text-align:center}.ptl .tt{flex:none;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.mts{display:flex;flex-wrap:wrap;gap:6px}.mt{background:var(--bg);border-radius:var(--r-sm);padding:5px 10px;display:flex;flex-direction:column;min-width:0}
+.mt b{font-size:var(--fs-md)}.mt b.unk{color:var(--muted);font-weight:500}
+.ptl{list-style:none;margin:0;padding:0 6px}.ptl li{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:var(--fs-sm);min-width:0}
+.ptl .ti{flex:none;width:20px;text-align:center}.ptl .tt{flex:none;color:var(--muted);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
 .ptl .tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptl a.tx{color:inherit;text-decoration:underline dotted}.k-ready .ti,.k-merged .ti{color:var(--green)}.k-lost .ti{color:var(--red)}
-.st{font-size:11.5px;padding:0 7px;border-radius:999px;white-space:nowrap}.st-OPEN{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}
+.st{font-size:var(--fs-xs);padding:0 7px;border-radius:var(--r-pill);white-space:nowrap}.st-OPEN{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}
 .st-MERGED{background:color-mix(in srgb,var(--green) 20%,transparent);color:var(--green)}.st-CLOSED,.st-x{background:var(--on);color:var(--muted)}
 .pjm .st{margin-right:4px}.pjd ul.pjm{margin:2px 0;padding-left:20px}`;
 

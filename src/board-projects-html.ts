@@ -18,12 +18,11 @@ import { type Channel, type ChannelMessage, type ChannelView, chanLabel } from "
  * the project its text names, else its channel's.
  */
 export const PROJECTS_STYLE = `.pjm{display:flex;flex-direction:column;gap:2px}.pjd .sec{margin:18px 0 4px}.pjd .row{padding:7px 6px}
-.chan{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--panel);color:var(--muted);font-weight:700}
-.tag{font-size:12px;padding:0 7px;border-radius:999px;background:var(--panel);color:var(--muted);white-space:nowrap}.dmsg .who{font-weight:600;font-size:13px;padding:0}
-.dmsg .meta{margin-left:6px}.tabs{overflow-x:auto;scrollbar-width:none}.tab{white-space:nowrap;flex:1 0 auto;padding:7px 8px}
-.unr{flex:none;min-width:18px;padding:0 6px;border-radius:999px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;text-align:center}.unr[hidden]{display:none}
-.pjn{margin:12px 0 4px}.pjm a{color:inherit}.row.sub{padding-left:26px}.row.sub .chan{width:24px;height:24px;font-size:13px}
-@media (min-width:768px){.tabs{flex-wrap:wrap}}
+.chan{flex:none;width:30px;height:30px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--panel);color:var(--muted);font-weight:700}
+.tag{font-size:var(--fs-xs);padding:0 7px;border-radius:var(--r-pill);background:var(--panel);color:var(--muted);white-space:nowrap}.dmsg .who{font-weight:600;font-size:var(--fs-sm);padding:0}
+.dmsg .meta{margin-left:6px}
+.unr{flex:none;min-width:18px;padding:0 6px;border-radius:var(--r-pill);background:#e5484d;color:#fff;font-size:var(--fs-xs);font-weight:700;text-align:center}.unr[hidden]{display:none}
+.pjn{margin:12px 0 4px}.pjm a{color:inherit}.row.sub{padding-left:26px}.row.sub .chan{width:24px;height:24px;font-size:var(--fs-sm)}
 @media (min-width:1024px){.app.pj{grid-template-columns:320px minmax(0,1fr)}}${HUB_STYLE}${TASKS_STYLE}`;
 
 const RECENT_TALK = 6;

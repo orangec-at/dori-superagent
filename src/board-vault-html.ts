@@ -10,16 +10,16 @@ import { noPreview } from "./vault-index.ts";
  * note, the open folder's notes, the recent changes. A desktop gets the graph and the open note in the wide pane.
  */
 export const VAULT_STYLE = `.vst{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 4px 10px}
-.vst div{background:var(--panel);border-radius:10px;padding:6px 8px;min-width:0}.vst b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.vst span{color:var(--muted);font-size:12px}
-.vq{display:flex;gap:6px;margin:0 4px 10px}.vq input[type=search]{flex:1;min-width:0;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
-.vg{margin:0 0 10px}.vsv{display:block;width:100%;height:auto;max-height:82vh;background:var(--panel);border-radius:14px;touch-action:manipulation}
+.vst div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--sh-1);padding:6px 8px;min-width:0}.vst b{display:block;font-size:var(--fs-lg);font-variant-numeric:tabular-nums}.vst span{color:var(--muted);font-size:var(--fs-xs)}
+.vq{display:flex;gap:6px;margin:0 4px 10px}.vq input[type=search]{flex:1;min-width:0;min-height:44px;padding:8px 12px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+.vg{margin:0 0 10px}.vsv{display:block;width:100%;height:auto;max-height:82vh;background:var(--panel);border-radius:var(--r);touch-action:manipulation}
 .vsv .ve{stroke:var(--muted);stroke-opacity:.32}.vsv .vt{stroke:var(--muted);stroke-opacity:.25;stroke-dasharray:4 6}.vsv .vh{fill:transparent}
 .vsv .vn{stroke:var(--bg);stroke-width:2}.vsv .vn.r2{opacity:.6}.vsv .vn.r0,.vsv .vn.on{stroke:var(--text);stroke-width:4}.vsv a:hover .vn{stroke:var(--text)}
 .vsv .vl{fill:var(--text);font-size:21px;text-anchor:middle;paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round;pointer-events:none}.vsv .vl.b{font-size:27px;font-weight:600}
-.vcap{color:var(--muted);font-size:12.5px;margin:6px 6px 0}.vp{background:var(--panel);border-radius:14px;padding:12px 14px;margin:0 0 12px;min-width:0;overflow-wrap:anywhere}
-.vp h3{margin:0 0 4px;font-size:17px}.vpath{margin:0 0 2px;color:var(--muted);font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.vp details{margin:8px 0 0}.vp summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
-.vp ul{margin:4px 0 0;padding-left:18px;font-size:14px}.vp li{margin:3px 0}.vpre{margin:10px 0 0;padding:10px 12px;background:var(--bg);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:60vh;overflow:auto}
-.vrc{margin:0 4px 8px;padding:8px 10px;border-radius:10px;background:var(--panel)}.vrc p{margin:0 0 4px;font-size:13px;color:var(--muted)}.vrc p b{color:var(--text);font-weight:600}.vrc ul{margin:0;padding-left:18px;font-size:14px}.vrc li{margin:2px 0;overflow-wrap:anywhere}
+.vcap{color:var(--muted);font-size:var(--fs-xs);margin:6px 6px 0}.vp{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);padding:12px 14px;margin:0 0 12px;min-width:0;overflow-wrap:anywhere}
+.vp h3{margin:0 0 4px;font-size:var(--fs-lg)}.vpath{margin:0 0 2px;color:var(--muted);font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}.vp details{margin:8px 0 0}.vp summary{cursor:pointer;font-weight:600;font-size:var(--fs-sm);min-height:32px}
+.vp ul{margin:4px 0 0;padding-left:18px;font-size:var(--fs-sm)}.vp li{margin:3px 0}.vpre{margin:10px 0 0;padding:10px 12px;background:var(--bg);border-radius:var(--r-sm);white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;max-height:60vh;overflow:auto}
+.vrc{margin:0 4px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);box-shadow:var(--sh-1)}.vrc p{margin:0 0 4px;font-size:var(--fs-sm);color:var(--muted)}.vrc p b{color:var(--text);font-weight:600}.vrc ul{margin:0;padding-left:18px;font-size:var(--fs-sm)}.vrc li{margin:2px 0;overflow-wrap:anywhere}
 .vd{display:grid;gap:12px;padding:14px;align-items:start}@media (min-width:1200px){.vd.two{grid-template-columns:minmax(0,1fr) 340px}.vd .vp{position:sticky;top:14px;max-height:calc(100dvh - 28px);overflow:auto}}
 @media (min-width:768px){.list .vx{display:none}}`;
 
