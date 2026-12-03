@@ -18,6 +18,7 @@ import { Refusal } from "./refusal.ts";
 import { runMigrate } from "./migrate.ts";
 import { serveDashboard } from "./serve.ts";
 import { runBoardCommand } from "./cli-board.ts";
+import { runHandoff, runWatchdog } from "./cli-watch.ts";
 import { refuseForStanding, runLead } from "./cli-lead.ts";
 import { ReplyError, reply } from "./reply.ts";
 import { refText } from "./refs.ts";
@@ -26,7 +27,7 @@ import { ConfigError as RuntimeConfigError, RuntimeChoiceError } from "./runtime
 import { parseRef } from "./runtime/types.ts";
 import type { Role } from "./store-types.ts";
 const COMMANDS = new Set(
-  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer".split(
+  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog".split(
     " ",
   ),
 );
@@ -141,6 +142,10 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
       return runBudget(d, a, x);
     case "timer":
       return runTimer(d, a, x);
+    case "handoff":
+      return runHandoff(d, a, x);
+    case "watchdog":
+      return runWatchdog(d, x);
     case "review": {
       const r = await review(d, need(x, "PR"), one(a, "model"));
       console.log(`REVIEW ${x} head=${r.sha} verdict=${r.verdict}`);
