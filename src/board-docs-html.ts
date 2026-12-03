@@ -8,7 +8,7 @@ import { inline, renderMd } from "./docs-md.ts";
  * 17px text at line height 1.75 in a 42rem measure, Korean kept whole per word, a long link broken anywhere. A wide table
  * scrolls in its own box under a header row that stays; callouts are tinted by kind; a picture shrinks to the column
  * and opens full size on a tap; light and dark follow the system, and print drops the board around the article. A
- * mermaid diagram keeps its natural size and scrolls sideways in its own box, so a wide one never breaks the page.
+ * mermaid diagram fits the column whole; a wide one opens at its own size on a tap and scrolls sideways in its box.
  */
 export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .md{width:100%;max-width:calc(42rem + 40px);margin:0 auto;padding:22px 20px 80px;font-size:17px;line-height:1.75;word-break:keep-all;overflow-wrap:break-word}
@@ -25,6 +25,7 @@ export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .md code{font:.86em/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,var(--text) 8%,transparent);padding:.12em .38em;border-radius:var(--r-xs);overflow-wrap:anywhere}
 .md pre{overflow-x:auto;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);word-break:normal}.md pre code{padding:0;background:none;font-size:13.5px;line-height:1.6;white-space:pre;overflow-wrap:normal}
 .md pre.mermaid{font:13.5px/1.6 var(--mono);white-space:pre;overscroll-behavior-x:contain}.md pre.mermaid.drawn{white-space:normal;line-height:1.4}.md pre.mermaid svg{display:block;margin:0 auto;height:auto}
+.md pre.mermaid.zoom{cursor:zoom-in}.md pre.mermaid.full{cursor:zoom-out}.md pre.mermaid.full svg{width:var(--w);max-width:none!important}
 .md .mmd-err{margin:-.8em 0 1.15em;font-size:13px;color:var(--muted)}
 .md .tbl{overflow:auto;max-height:min(75vh,640px);border:1px solid var(--line);border-radius:var(--r);overscroll-behavior-x:contain}
 .md table{border-collapse:separate;border-spacing:0;min-width:100%;font-size:14.5px;line-height:1.5;font-variant-numeric:tabular-nums}
