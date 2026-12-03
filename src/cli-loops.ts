@@ -4,6 +4,7 @@ import { autopilotStatus } from "./autopilot.ts";
 import { startAfter } from "./autostart.ts";
 import { dutyTick } from "./duty.ts";
 import type { Deps } from "./harness.ts";
+import { beat } from "./heartbeat.ts";
 import { Refusal } from "./refusal.ts";
 import { HOUR, type LoopOpts, loopTick, msUntilNext, summary } from "./loop.ts";
 import { acquire, release } from "./loop-lock.ts";
@@ -48,6 +49,7 @@ export async function runDuty(d: Deps, a: Args, x: string | undefined, newTerm: 
     for (;;) {
       for (const e of await dutyTick(d))
         console.log(`DUTY ${[e.lane ?? e.pane, e.action].filter(Boolean).join(" ")}${e.detail ? `: ${e.detail}` : ""}`);
+      beat(d.store.root, "duty", d.now());
       if (one(a, "once")) break;
       if (term.stopped()) {
         console.log("DUTY STOPPED by SIGTERM after this pass");
@@ -151,6 +153,8 @@ async function loopPasses(
       console.error(`LOOP ERROR ${e instanceof Error ? e.message : String(e)}`);
       if (one(a, "once")) return 1;
     }
+    // A pass that failed or skipped still went round: the watchdog looks for a loop that stopped going round.
+    beat(d.store.root, "loop", d.now());
     // Only after a pass that ran: a stopped loop, one that lost the lock, and a one-off --once run start nothing. Nor
     // does a loop that got SIGTERM: that is usually a self-update restarting it, which a new run would only race.
     if (ran && !one(a, "once") && term.stopped()) console.log("SELF_UPDATE_OFF the loop got SIGTERM; it is exiting");
