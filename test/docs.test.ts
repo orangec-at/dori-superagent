@@ -126,6 +126,10 @@ test("the board's 문서 tab lists the documents, filters by project and opens o
   expect(open).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   expect(open).not.toContain("<script>alert(1)");
   expect(open).toContain('<div class="tbl"><table>');
+  expect(open).toContain(
+    '<header class="dhead"><h1>보드 &lt;문서&gt;</h1><p class="dsum">한 줄</p><p class="dmeta"><span>',
+  );
+  expect(open).toContain("<span>dori</span></p></header>");
   // A dead link opened on a phone shows the notice (the pane, not the list) with the way back.
   const gone = await page("?tab=docs&d=2026-01-01-nope");
   expect(gone).toContain('<body class="has-c">');
@@ -146,5 +150,7 @@ test("an open document starts at its title: board.js scrolls an open record to i
   const open = await (await fetch(`${s.url}/?tab=docs&d=${id}`, { headers: tailnet() })).text();
   expect(open).toContain('<body class="has-c">');
   expect(open).toContain('<div class="doc">');
+  expect(open).toContain('<header class="dhead"><h1>긴 문서</h1>');
+  expect(open.match(/<h1>/g)).toHaveLength(1);
   expect(await (await fetch(`${s.url}/?c=lead`, { headers: tailnet() })).text()).not.toContain('class="doc"');
 });
