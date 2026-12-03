@@ -59,3 +59,17 @@ test("a pipe table sits in a scroll box with its alignment; a table right after 
   expect(out).toContain('<td style="text-align:left">a | b</td><td style="text-align:right"><strong>1</strong></td>');
   expect(out).toContain('<td style="text-align:left">c</td><td style="text-align:right"></td>');
 });
+
+test("callouts: [!결정] [!요약] [!주의] [!참고] draw a tinted box with an optional title; any other [!…] stays a quote", () => {
+  expect(html("> [!결정] 이번 주에 고를 것\n> 1. A로 간다\n> 2. **B**는 미룬다")).toBe(
+    '<aside class="callout c-decide"><p class="ct"><b>결정</b> 이번 주에 고를 것</p><ol><li>A로 간다</li><li><strong>B</strong>는 미룬다</li></ol></aside>',
+  );
+  expect(html("> [!요약]\n> 세 줄")).toBe(
+    '<aside class="callout c-sum"><p class="ct"><b>요약</b></p><p>세 줄</p></aside>',
+  );
+  expect(html("> [!주의] <b>x</b>")).toBe(
+    '<aside class="callout c-warn"><p class="ct"><b>주의</b> &lt;b&gt;x&lt;/b&gt;</p></aside>',
+  );
+  expect(html("> [!참고]\n> 근거")).toContain('class="callout c-note"');
+  expect(html("> [!NOTE]\n> 그대로")).toBe("<blockquote><p>[!NOTE]\n그대로</p></blockquote>");
+});
