@@ -2,42 +2,64 @@
 // status.json and assignments.jsonl as they are (docs/autopilot.md).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { FailureKind } from "./failure.ts";
 
 /**
  * One line of assignments.jsonl. `delegate` / `backlog`: roadmap work handed to a bot or to the backlog (a lane, then
  * a PR). `release`: that delegation failed (`outcome`), so the task may be handed out again; with `final` it failed
  * too often and stays held until a person edits the roadmap. `completed`: the delegation ended ok with its outputs
- * there, and its roadmap line was checked off; the task stays held.
+ * there, and its roadmap line was checked off; the task stays held. A release's `failure` is the kind of failure
+ * (failure.ts): `ratelimit` releases carry `resumeAt`, hold the task and its bot until then, and never count toward
+ * the two failures; `fatal` ones are `final` at once. `reason` `answered`: the line went first to its bot because the
+ * ask it waited on was answered; `resume`: because its limit was reset.
  */
 export type Assignment = {
   readonly at: number;
   readonly project: string;
   readonly task: string;
   readonly text: string;
-  readonly reason: "idle" | "stall";
+  readonly reason: "idle" | "stall" | "answered" | "resume";
   readonly kind: "delegate" | "backlog" | "release" | "completed";
   readonly bot?: string;
   readonly item?: string;
   readonly outcome?: string;
   readonly final?: boolean;
+  readonly failure?: FailureKind;
+  readonly resumeAt?: number;
 };
 
 export const assignmentKey = (a: { project: string; task: string }): string => `${a.project}:${a.task}`;
 
-/** Each task's newest line, and how many times it was released. A task is held unless its newest line is a release. */
-export function assignmentState(list: readonly Assignment[]): {
+/**
+ * Each task's newest line, how many times it was released (rate limits not counted), and how many rate-limit releases
+ * it had in a row (`limits`; any other release or a completion starts the count again). A task is held unless its
+ * newest line is a release that is neither final nor waiting for a limit's reset after `now`.
+ */
+export function assignmentState(
+  list: readonly Assignment[],
+  now: number,
+): {
   latest: Map<string, Assignment>;
   releases: Map<string, number>;
+  limits: Map<string, number>;
   held: Set<string>;
 } {
   const latest = new Map<string, Assignment>();
   const releases = new Map<string, number>();
+  const limits = new Map<string, number>();
   for (const a of list) {
-    latest.set(assignmentKey(a), a);
-    if (a.kind === "release") releases.set(assignmentKey(a), (releases.get(assignmentKey(a)) ?? 0) + 1);
+    const key = assignmentKey(a);
+    latest.set(key, a);
+    if (a.kind === "release" && a.failure === "ratelimit") limits.set(key, (limits.get(key) ?? 0) + 1);
+    else if (a.kind === "release" || a.kind === "completed") limits.delete(key);
+    if (a.kind === "release" && a.failure !== "ratelimit") releases.set(key, (releases.get(key) ?? 0) + 1);
   }
-  const held = new Set([...latest].filter(([, a]) => a.kind !== "release" || a.final).map(([k]) => k));
-  return { latest, releases, held };
+  const held = new Set(
+    [...latest]
+      .filter(([, a]) => a.kind !== "release" || a.final || (a.resumeAt !== undefined && a.resumeAt > now))
+      .map(([k]) => k),
+  );
+  return { latest, releases, limits, held };
 }
 
 export type ProjectActivity = { readonly at: number; readonly source: string };
@@ -114,20 +136,38 @@ export type DelegateRun = {
   readonly endedAt?: number;
 };
 
-/** A finished delegation from delegations.jsonl: who, the first 200 characters of its text, and how it ended. */
+/**
+ * A finished delegation from delegations.jsonl: who, the first 200 characters of its text, how it ended, its output,
+ * and the failure `kind` and limit `resumeAt` that `dori delegate` wrote (absent on older lines).
+ */
 export type DelegateEnd = {
   readonly agent: string;
   readonly text: string;
   readonly at: number;
   readonly outcome: string;
+  readonly output: string;
+  readonly kind?: FailureKind;
+  readonly resumeAt?: number;
 };
 
+const KINDS: readonly unknown[] = ["transient", "ratelimit", "fatal", "unknown"] satisfies FailureKind[];
+
 export const delegateEnds = (home: string): DelegateEnd[] =>
-  jsonLines(join(home, "delegations.jsonl")).flatMap((e) =>
-    typeof e["agent"] === "string" && typeof e["text"] === "string" && !Number.isNaN(ms(e["at"]))
-      ? [{ agent: e["agent"], text: e["text"], at: ms(e["at"]), outcome: String(e["outcome"]) }]
-      : [],
-  );
+  jsonLines(join(home, "delegations.jsonl")).flatMap((e) => {
+    if (typeof e["agent"] !== "string" || typeof e["text"] !== "string" || Number.isNaN(ms(e["at"]))) return [];
+    const resumeAt = ms(e["resumeAt"]);
+    return [
+      {
+        agent: e["agent"],
+        text: e["text"],
+        at: ms(e["at"]),
+        outcome: String(e["outcome"]),
+        output: typeof e["output"] === "string" ? e["output"] : "",
+        ...(KINDS.includes(e["kind"]) ? { kind: e["kind"] as FailureKind } : {}),
+        ...(Number.isNaN(resumeAt) ? {} : { resumeAt }),
+      },
+    ];
+  });
 
 const ms = (v: unknown): number => (typeof v === "string" ? Date.parse(v) : Number.NaN);
 

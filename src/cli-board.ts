@@ -1,3 +1,4 @@
+import { askStats, askStatsLines } from "./ask-stats.ts";
 import { askAdd, askClose, askFor, asks, parseFor, parseOptions } from "./asks.ts";
 import { serveBoard } from "./board.ts";
 import { agentsOrNone } from "./board-avatars.ts";
@@ -66,11 +67,15 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
 }
 
 /**
- * `dori ask <id> --question Q --option A=.. [--recommend A] [--link URL] [--for jaeil|bokyung] [--project P]`,
- * `dori ask close <id>`, `dori ask list`.
+ * `dori ask <id> --question Q --option A=.. [--recommend A] [--link URL] [--for jaeil|bokyung] [--project P]
+ * [--blocks W]`, `dori ask close <id> [--answer A]`, `dori ask list`, `dori ask stats`.
  */
 export function runAsk(d: Deps, a: Args, x: string | undefined): number {
   const home = d.store.root;
+  if (x === "stats") {
+    for (const line of askStatsLines(askStats(asks(home), d.now()))) console.log(line);
+    return 0;
+  }
   if (x === "list") {
     const all = asks(home).filter((k) => k.status === "open");
     if (all.length === 0) console.log("NO_ASKS");
@@ -82,14 +87,15 @@ export function runAsk(d: Deps, a: Args, x: string | undefined): number {
   }
   if (x === "close") {
     const id = need(a.pos[2], "ask id");
-    askClose(home, id, d.now());
-    console.log(`ASK_CLOSED ${id}`);
+    const closed = askClose(home, id, d.now(), one(a, "answer"));
+    console.log(`ASK_CLOSED ${id}${closed.answer !== undefined ? ` answer=${closed.answer}` : ""}`);
     return 0;
   }
   const id = need(x, "ask id");
   const recommend = one(a, "recommend");
   const link = one(a, "link");
   const project = one(a, "project");
+  const blocks = one(a, "blocks");
   const ask = askAdd(home, id, {
     question: need(one(a, "question"), "--question"),
     options: parseOptions(a.flags.get("option") ?? []),
@@ -97,6 +103,7 @@ export function runAsk(d: Deps, a: Args, x: string | undefined): number {
     ...(link !== undefined ? { link } : {}),
     for: parseFor(one(a, "for")),
     ...(project !== undefined ? { project } : {}),
+    ...(blocks !== undefined ? { blocks } : {}),
     now: d.now(),
   });
   console.log(

@@ -77,10 +77,11 @@ test("a delegation that succeeds returns the answer and logs time, agent, text, 
 
 test("a delegation that fails keeps the exit code and the agent's reason; output is cut at 2000 characters", async () => {
   const dir = home();
-  const failing = runner({ code: 255, stdout: "", stderr: `ssh: connect refused ${"y".repeat(3000)}` });
+  const failing = runner({ code: 255, stdout: "", stderr: `ssh: bad config ${"y".repeat(3000)}` });
   const r = await delegate(failing.exec, "hongbungi", "draft", { home: dir, timeoutMs: 60_000, now: () => NOW });
   expect(r.outcome).toBe("failed");
   expect(r.code).toBe(255);
+  expect(r.kind).toBe("unknown");
   const [line] = log(dir);
   expect(line?.["code"]).toBe(255);
   expect(String(line?.["output"]).length).toBe(2000);
@@ -88,7 +89,7 @@ test("a delegation that fails keeps the exit code and the agent's reason; output
     throw new Error("ENOENT");
   };
   const r2 = await delegate(missing, "endo", "x", { home: dir, timeoutMs: 60_000, now: () => NOW });
-  expect(r2).toEqual({ outcome: "failed", code: -1, output: "could not run hermes: Error: ENOENT" });
+  expect(r2).toEqual({ outcome: "failed", code: -1, output: "could not run hermes: Error: ENOENT", kind: "fatal" });
 });
 
 test("a delegation that outlives its timeout is killed and logged as a timeout with no exit code", async () => {
@@ -104,7 +105,7 @@ test("a delegation that outlives its timeout is killed and logged as a timeout w
       });
     });
   const r = await delegate(hangs, "endo", "x", { home: dir, timeoutMs: 5, now: () => NOW });
-  expect(r).toEqual({ outcome: "timeout", code: null, output: "no answer within 0.005s" });
+  expect(r).toEqual({ outcome: "timeout", code: null, output: "no answer within 0.005s", kind: "transient" });
   expect(killed).toBe(true);
   expect(log(dir)[0]).toMatchObject({ outcome: "timeout", code: null });
 });

@@ -71,6 +71,28 @@ The autopilot runs 24 hours a day by default. `DORI_QUIET_HOURS=A-B` sets quiet 
 
 Each delegation's text opens with `[autopilot <project> <task id>]`, so its start and end lines can be found again. On each idle check, a delegation that ended `failed` or `timeout`, started but never recorded an end, or never started within 15 minutes is released (a `release` line in `assignments.jsonl`), and the lead gets `[AUTOPILOT 실패] ...`. A released task can be handed out again. After 2 failures it stays held (`final`) until a person fixes the task or checks it off. Fixing means changing the line's text: the task id is a hash of the text, so the edited line is a new task with no failures. It is handed out like any other task, once its bot has been idle `DORI_IDLE_HOURS`. Every delegation to that bot counts, a health check or one the lead sends by hand included, so pinging the bot after the edit restarts the wait.
 
+### Waiting on a person
+
+A bot whose only open work waits on a person's answer is idle, not busy: busy means a delegation is running, and an ask is not one. It gets its next task like any other idle bot. To say which work an ask blocks, open it with `dori ask <id> ... --blocks '<project>:<task id> <what waits>'` (the task id is the 8-character id in `dori duty autopilot`; any other text is only shown, never acted on). Then:
+
+- while the ask is open and unanswered, that roadmap line is held: no idle or stall hand-out gives it to anyone, so its bot gets another line;
+- once it is answered (the board's answer, `dori ask close <id> --answer A`, or just closed), the line goes first in its bot's next hand-out (the bot that had it, else the line's `@bot` or first owner), once that bot is idle `DORI_IDLE_HOURS`. Until then it stays held from every other hand-out (another owner's idle turn, a stall), so the answer always reaches the bot with it; if that bot is no longer in `agents.json`, the line's own bot takes it. A line that cannot go first (a `[pr]` line, a person-only one, no bot to take it) is simply free again once its ask is answered. A line whose limit was reset is held the same way until its bot takes it. The delegation text ends with `질문 <id>의 답: A (<option text>). 이 답대로 막혔던 이 일을 이어서 해.`, the assignment's `reason` is `answered`, and the lead's line says `<bot> 답 받음 -> ...`. It is handed out once: what counts is when the ask was first answered or closed, so an answer recorded later on a closed ask (`ask close --answer`, for `dori ask stats`) hands nothing out again. A line several asks block waits until every one of them is answered. Done, person-only, `[pr]`, completed and finally failed lines never come back this way.
+
+Asks have no deadline and nothing proceeds on its own when one is not answered.
+
+### Failures by kind
+
+`dori delegate` sorts a failed run (`src/failure.ts`) by the last 5 lines of its stderr, where a failing tool prints its error (a bot's earlier lines may quote anything); a failure with nothing on stderr is the bot's own words and stays `unknown`. It writes the `kind` to its `delegations.jsonl` line, whose `output` keeps a failure's last 2000 characters (an answer's first 2000). An HTTP status counts only with a word that says it is one (`HTTP 401`, `status 429`, `error: 503`), never as a bare number:
+
+| Kind | Matches (output) | `dori delegate` | Autopilot |
+|---|---|---|---|
+| `transient` | Gateway disconnected, connection reset/refused/closed, ECONNRESET, 5xx, overloaded; a timeout | Retried after 30s, 60s and 120s (at most 3 retries, each only if it still fits in `--timeout`); `attempts` is logged. A retry runs the whole instruction again, so only a run that failed within 60s of its start with nothing on stdout is retried (a failure in connecting); one that ran longer may have done work (`chat -Q` prints only the final answer, so a run cut off mid-work is silent too) and goes to the autopilot's 2 failures instead, and a Grok Bot is never retried (its request id and answer file would repeat). A retry that runs out of time keeps the failure before it, so the cause is not lost | Released as before: counts toward the 2 failures |
+| `ratelimit` | rate limit, `HTTP 429`, too many requests, usage limit | Never retried; `resumeAt` is logged: the reset time the message names (an ISO time right after reset/resets/retry/until, `\|<epoch>`, `in 20 minutes` with a unit, `Retry-After: 90`), else 1 hour later | Released with `failure: ratelimit` and `resumeAt`, not counted. The task stays held and its bot gets no work until `resumeAt`; on the first idle check after it, the same line goes to that bot first (`reason` `resume`), without waiting `DORI_IDLE_HOURS`. The lead gets `[AUTOPILOT 한도] ... -> 재시도 안 함, <time>Z에 자동 재개`. After 3 limits in a row on one line it stops (`final`): `[AUTOPILOT 실패] ... (한도 3번 연속: ...) -> 멈춤`, since a fixed error read as a limit must not loop |
+| `fatal` | `HTTP 401`/`403`, unauthorized, expired login or token, ImportError, ModuleNotFoundError, SyntaxError, command not found, ENOENT, unknown option, permission denied, disk full, a Grok Bot's missing key file | Never retried | Released `final` at once: `[AUTOPILOT 실패] ... (고쳐야 풀림: <cause line>) -> 즉시 멈춤: ...` |
+| `unknown` | anything else | Not retried | Released as before: counts toward the 2 failures |
+
+`dori delegate` prints `DELEGATE_KIND <kind> [resumeAt=...] [attempts=N]` after `DELEGATE_FAILED` for a known kind; exit codes are unchanged. Lines written before kinds existed are sorted from their output when the autopilot reads them. Nothing is moved to another (paid) bot or model on a limit.
+
 ### Checking off
 
 A delegation that ended `ok` is not done by that alone. The autopilot checks its roadmap line off only when all of these hold:
@@ -115,7 +137,7 @@ Everything is under `$DORI_HOME/autopilot/`:
 
 | File | Content |
 |---|---|
-| `assignments.jsonl` | One line per hand-out: `at`, `project`, `task` (id), `text`, `reason` (`idle`/`stall`), `kind` (`delegate`/`backlog`), `bot` or `item`. A `release` line (with `outcome`, and `final` after the second failure) marks a failed delegation, and a `completed` line one checked off. A task's newest line is its state. |
+| `assignments.jsonl` | One line per hand-out: `at`, `project`, `task` (id), `text`, `reason` (`idle`/`stall`), `kind` (`delegate`/`backlog`), `bot` or `item`. A `release` line (with `outcome`, `failure` (the kind: `transient`/`ratelimit`/`fatal`/`unknown`), `resumeAt` for a limit, and `final` after the second failure or a `fatal` one) marks a failed delegation, and a `completed` line one checked off. `reason` is `answered` or `resume` for a line that went first (see "Waiting on a person" and "Failures by kind"). A task's newest line is its state. |
 | `status.json` | Written after every check: each roadmap with every task's `assignment`, each project's `activity` and `stallReportedAt`, each bot's `busy` / `lastAt` / `idleMinutes`, and the newest 100 hand-outs. The board's 에이전트 and 프로젝트 tabs read this file as it is. |
 | `state.json` | Check times, stall bookkeeping, `idleReportedAt` (when each idle bot with nothing to do was last reported), and `checkOffFailed` (the check-off failure each delegation last reported, until its line is written). |
 | `stop` | Present: no hand-outs and no stall reports (autostart is separate, see above). |

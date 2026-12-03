@@ -25,10 +25,17 @@ const timeoutMs = (a: Args): number => {
   return seconds * 1000;
 };
 
-/** Prints an answer to stdout or `DELEGATE_<OUTCOME> <name>: <why>` to stderr; returns the exit code. */
+/**
+ * Prints an answer to stdout or `DELEGATE_<OUTCOME> <name>: <why>` to stderr, then for a failed run of a known kind
+ * `DELEGATE_KIND <kind> [resumeAt=<iso>] [attempts=N]`; returns the exit code.
+ */
 function printDelegation(name: string, r: Delegation): number {
   if (r.outcome === "ok") process.stdout.write(r.output);
   else console.error(`DELEGATE_${r.outcome.toUpperCase()} ${name}: ${r.output}`);
+  if (r.outcome === "failed" && r.kind !== undefined && r.kind !== "unknown")
+    console.error(
+      `DELEGATE_KIND ${r.kind}${r.resumeAt !== undefined ? ` resumeAt=${new Date(r.resumeAt).toISOString()}` : ""}${r.attempts ? ` attempts=${r.attempts}` : ""}`,
+    );
   return DELEGATE_EXIT[r.outcome];
 }
 

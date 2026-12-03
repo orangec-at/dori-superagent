@@ -77,3 +77,61 @@ test("markSent records the board's answer only for an open ask and one of its op
   expect(() => markSent(home, "q-one", "A", NOW + 4)).toThrow("no open ask");
   expect(() => askClose(home, "q-none", NOW)).toThrow("no ask");
 });
+
+test("the chosen answer is kept: the board's choice, or ask close --answer, with the time it was chosen", () => {
+  const { d } = setup();
+  const home = d.store.root;
+  const options = parseOptions(["A=yes", "B=no"]);
+  askAdd(home, "q-board", { question: "ship?", options, recommend: "A", now: NOW });
+  markSent(home, "q-board", "B", NOW + 1);
+  expect(askClose(home, "q-board", NOW + 2)).toMatchObject({ status: "closed", answer: "B", answeredAt: NOW + 1 });
+  askAdd(home, "q-slack", { question: "ship?", options, for: "bokyung", now: NOW });
+  expect(askClose(home, "q-slack", NOW + 3, "A")).toMatchObject({
+    answer: "A",
+    answeredAt: NOW + 3,
+    closedAt: NOW + 3,
+  });
+  askAdd(home, "q-late", { question: "ship?", options, now: NOW });
+  askClose(home, "q-late", NOW + 4);
+  expect(readAsk(home, "q-late")?.answer).toBeUndefined();
+  expect(askClose(home, "q-late", NOW + 5, "다음 주에 다시")).toMatchObject({
+    answer: "다음 주에 다시",
+    closedAt: NOW + 4,
+  });
+  expect(() => askClose(home, "q-late", NOW, "a\nb")).toThrow("--answer");
+  expect(() => askAdd(home, "q-x", { question: "q", options, blocks: "a\nb", now: NOW })).toThrow("--blocks");
+});
+
+test("dori ask --blocks keeps the blocked work; ask close --answer and ask stats count open ages and adoption", async () => {
+  const { d, w } = setup();
+  const out: string[] = [];
+  const log = console.log;
+  console.log = (...a: unknown[]) => void out.push(a.join(" "));
+  const ask = (id: string, ...more: string[]) =>
+    main(["ask", id, "--question", "q?", "--option", "A=a", "--option", "B=b", ...more], d);
+  try {
+    w.clock = NOW;
+    await ask("q-old", "--recommend", "A", "--blocks", "coupas:0a1b2c3d 쇼츠 대본");
+    await ask("q-mid", "--recommend", "A");
+    await ask("q-new");
+    await ask("q-done", "--recommend", "B");
+    await ask("q-gone", "--recommend", "B");
+    w.clock = NOW + 4 * 86_400_000;
+    await ask("q-mid", "--recommend", "A");
+    w.clock = NOW + 6 * 86_400_000;
+    await ask("q-new");
+    w.clock = NOW + 8 * 86_400_000;
+    await main(["ask", "close", "q-done", "--answer", "B"], d);
+    await main(["ask", "close", "q-gone"], d);
+    expect(await main(["ask", "stats"], d)).toBe(0);
+  } finally {
+    console.log = log;
+  }
+  expect(readAsk(d.store.root, "q-old")?.blocks).toBe("coupas:0a1b2c3d 쇼츠 대본");
+  expect(out.slice(-4)).toEqual([
+    "ASK_CLOSED q-done answer=B",
+    "ASK_CLOSED q-gone",
+    "ASK_OPEN open=3 <1d=0 1-3d=1 3-7d=1 7d+=1 oldest=8.0d",
+    "ASK_ADOPTION answered=1 recommended=1 adopted=1 rate=100% unrecorded=1",
+  ]);
+});
