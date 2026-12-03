@@ -3,7 +3,7 @@ import { avatar } from "./board-mission-html.ts";
 import { ago, esc } from "./board-thread-html.ts";
 
 /** The 지금 tab: a row per bot, the work's title on its own line so a phone shows it whole. */
-export const LIVE_STYLE = `.lvt{display:block;font-size:14px;overflow-wrap:anywhere}.lv .rs.sub{font-size:12px}
+export const LIVE_STYLE = `.lvt{display:block;font-size:var(--fs-sm);overflow-wrap:anywhere}.lv .rs.sub{font-size:var(--fs-xs)}
 .l-working{background:color-mix(in srgb,var(--blue) 20%,transparent);color:var(--blue)}.l-done{background:color-mix(in srgb,var(--green) 20%,transparent);color:var(--green)}
 .l-failed{background:color-mix(in srgb,var(--red) 20%,transparent);color:var(--red)}.l-idle{background:var(--on);color:var(--muted)}
 .l-unsure{background:color-mix(in srgb,var(--needs) 18%,transparent);color:var(--needs);border:1px dashed}.l-unknown{background:color-mix(in srgb,var(--needs) 18%,transparent);color:var(--needs)}`;
