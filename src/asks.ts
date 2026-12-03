@@ -6,7 +6,10 @@ import { KEY_RE } from "./store-types.ts";
 /**
  * A decision the lead asks the operator on the phone board (`dori ask`). One JSON file per ask in DORI_HOME/asks/,
  * written like the other store records (tmp file + rename). `sent`: the board delivered an answer to the lead; the ask
- * stays open until the lead closes it with `dori ask close`.
+ * stays open until the lead closes it with `dori ask close`. `answer` / `answeredAt`: the choice actually made (the
+ * board's, or `ask close --answer`), so how often the recommendation is taken can be counted (`dori ask stats`).
+ * `blocks`: the one piece of work that waits on the answer; when it opens with `<project>:<task id>`, the autopilot
+ * holds that roadmap line while the ask is open and hands it to its bot first once answered (autopilot-waits.ts).
  */
 export type Ask = {
   id: string;
@@ -22,9 +25,12 @@ export type Ask = {
   createdAt: number;
   closedAt?: number;
   sent?: { choice: string; at: number };
+  blocks?: string;
+  answer?: string;
+  answeredAt?: number;
 };
 
-export const ASK_LIMITS = { question: 500, option: 200, options: 6, link: 500, project: 40 } as const;
+export const ASK_LIMITS = { question: 500, option: 200, options: 6, link: 500, project: 40, blocks: 200 } as const;
 /** The people an ask can wait on. Only jaeil answers on the board; bokyung answers on Slack and the lead closes it. */
 export const ASK_FOR = ["jaeil", "bokyung"] as const;
 export type AskFor = (typeof ASK_FOR)[number];
@@ -39,7 +45,14 @@ export function parseFor(v: string | undefined): AskFor {
 }
 const OPTION_KEY = /^[A-Z0-9]{1,3}$/;
 /** Words `dori ask` reads as subcommands, so an ask can never be named after one. */
-const SUBCOMMANDS = new Set(["close", "list"]);
+const SUBCOMMANDS = new Set(["close", "list", "stats"]);
+
+/** A one-line value of at most `max` characters, or a Refusal naming its flag. */
+function oneLine(v: string, flag: string, max: number): string {
+  const s = v.trim();
+  if (!s || s.length > max || /[\r\n]/.test(s)) throw new Refusal(`${flag} must be 1-${max} characters on one line`);
+  return s;
+}
 
 const dir = (home: string): string => join(home, "asks");
 const file = (home: string, id: string): string => {
@@ -103,6 +116,7 @@ export function askAdd(
     link?: string;
     for?: AskFor;
     project?: string;
+    blocks?: string;
     now: number;
   },
 ): Ask {
@@ -117,9 +131,8 @@ export function askAdd(
     );
   if (o.link !== undefined && (!/^https?:\/\/\S+$/.test(o.link) || o.link.length > ASK_LIMITS.link))
     throw new Refusal("--link must be an http(s) URL");
-  const project = o.project?.trim();
-  if (project !== undefined && (!project || project.length > ASK_LIMITS.project || /[\r\n]/.test(project)))
-    throw new Refusal(`--project must be 1-${ASK_LIMITS.project} characters on one line`);
+  const project = o.project === undefined ? undefined : oneLine(o.project, "--project", ASK_LIMITS.project);
+  const blocks = o.blocks === undefined ? undefined : oneLine(o.blocks, "--blocks", ASK_LIMITS.blocks);
   const ask: Ask = {
     id,
     question,
@@ -128,6 +141,7 @@ export function askAdd(
     ...(o.link !== undefined ? { link: o.link } : {}),
     for: o.for ?? "jaeil",
     ...(project !== undefined ? { project } : {}),
+    ...(blocks !== undefined ? { blocks } : {}),
     status: "open",
     createdAt: o.now,
   };
@@ -135,11 +149,21 @@ export function askAdd(
   return ask;
 }
 
-export function askClose(home: string, id: string, now: number): Ask {
+/**
+ * Closes the ask. `answer` (`--answer`: an option key or a short text) records what was chosen; without it the board's
+ * answer, if any, stays. A closed ask is only changed to record an answer given now.
+ */
+export function askClose(home: string, id: string, now: number, answer?: string): Ask {
   const ask = readAsk(home, id);
   if (!ask) throw new Refusal(`no ask ${id}`);
-  if (ask.status === "closed") return ask;
-  const closed: Ask = { ...ask, status: "closed", closedAt: now };
+  const chosen = answer === undefined ? undefined : oneLine(answer, "--answer", ASK_LIMITS.option);
+  if (ask.status === "closed" && chosen === undefined) return ask;
+  const closed: Ask = {
+    ...ask,
+    status: "closed",
+    closedAt: ask.closedAt ?? now,
+    ...(chosen !== undefined && chosen !== ask.answer ? { answer: chosen, answeredAt: now } : {}),
+  };
   save(home, closed);
   return closed;
 }
@@ -147,7 +171,7 @@ export function askClose(home: string, id: string, now: number): Ask {
 /** Marks the answer the board delivered. Refused for an unknown or closed ask, or a choice that is not an option. */
 export function markSent(home: string, id: string, choice: string, now: number): Ask {
   const ask = openAsk(home, id, choice);
-  const sent: Ask = { ...ask, sent: { choice, at: now } };
+  const sent: Ask = { ...ask, sent: { choice, at: now }, answer: choice, answeredAt: now };
   save(home, sent);
   return sent;
 }

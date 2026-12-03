@@ -31,7 +31,7 @@ test("dori delegate to a Grok Bot exits 0 with the answer, 1 on a non-200, 124 o
   expect([ok.code, ok.out, mac !== ""]).toEqual([0, ["answer\n"], true]);
   setHook(() => new Response("", { status: 401 }));
   const bad = await dori(["delegate", "grok-main", "--text", "hi"]);
-  expect([bad.code, bad.out]).toEqual([1, ["DELEGATE_FAILED grok-main: webhook HTTP 401"]]);
+  expect([bad.code, bad.out]).toEqual([1, ["DELEGATE_FAILED grok-main: webhook HTTP 401", "DELEGATE_KIND fatal"]]);
   setHook(() => new Response("", { status: 200 }));
   const late = await dori(["delegate", "grok-main", "--text", "hi", "--timeout", "0.05"]);
   expect([late.code, late.out]).toEqual([124, ["DELEGATE_TIMEOUT grok-main: no answer within 0.05s"]]);

@@ -18,6 +18,7 @@ import {
 } from "./autopilot-store.ts";
 import { assignIdle } from "./autopilot-idle.ts";
 import { handOut, lastActivity, nextTask, STALL_HOURS, taskBot } from "./autopilot-stall.ts";
+import { heldKeys, pausedBots } from "./autopilot-waits.ts";
 import { CLI, type Deps } from "./harness.ts";
 import { tellLead } from "./inbox.ts";
 import { loadRoadmaps, type Roadmap } from "./roadmap.ts";
@@ -82,7 +83,7 @@ export const spawnDelegate =
     startDelegate(d, bot, text, mission);
   };
 
-const assignedKeys = (home: string): Set<string> => assignmentState(readAssignments(home)).held;
+const assignedKeys = (home: string, now: number): Set<string> => heldKeys(home, readAssignments(home), now);
 
 /** agents.json's bots but Grok Bots (only a person or the lead calls those); none when unreadable (no hand-outs). */
 function botNames(home: string): string[] | undefined {
@@ -114,7 +115,8 @@ async function checkStalls(d: Deps, roadmaps: readonly Roadmap[], launch: Launch
   // A bot still running a delegation, or handed one within its timeout (this pass's idle hand-outs included), is busy:
   // the stalled project waits for the next check rather than giving it a second delegation at once.
   const busy = new Set([...botActivity(runs, now)].filter(([, a]) => a.busy).map(([bot]) => bot));
-  for (const [, a] of assignmentState(handed).latest)
+  for (const bot of pausedBots(handed, now)) busy.add(bot);
+  for (const [, a] of assignmentState(handed, now).latest)
     if (a.kind === "delegate" && a.bot !== undefined && now - a.at < DELEGATE_TIMEOUT_S * 1000) busy.add(a.bot);
   const acts = await Promise.all(roadmaps.map((r) => lastActivity(d, r, runs, handed)));
   for (const [i, r] of roadmaps.entries()) {
@@ -122,7 +124,7 @@ async function checkStalls(d: Deps, roadmaps: readonly Roadmap[], launch: Launch
     state.activity[r.project] = act;
     const reported = state.stallReportedAt[r.project];
     if (now - act.at < STALL_HOURS * HOUR || (reported !== undefined && now - reported < STALL_HOURS * HOUR)) continue;
-    const t = nextTask(r, assignedKeys(home));
+    const t = nextTask(r, assignedKeys(home, now));
     const bot = t?.kind === "delegate" ? taskBot(r, t) : undefined;
     if (bot !== undefined && busy.has(bot)) continue;
     const before = readAssignments(home).length;
@@ -151,7 +153,7 @@ export function autopilotStatus(d: Deps): Record<string, unknown> {
   const now = d.now();
   const assignments = readAssignments(home);
   const state = readState(home);
-  const handed = assignmentState(assignments).latest;
+  const handed = assignmentState(assignments, now).latest;
   const activity = botActivity(delegateRuns(home), now);
   return {
     at: new Date(now).toISOString(),

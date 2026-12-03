@@ -1,0 +1,102 @@
+// Roadmap lines and bots that wait instead of failing: a line an open ask blocks (`dori ask --blocks project:task`)
+// is held while its bot gets other work, and goes first to that bot once answered; a bot that hit a rate or usage
+// limit rests until the reset, then gets that line first again (docs/autopilot.md, "Waiting").
+import { type Ask, asks } from "./asks.ts";
+import { type Assignment, assignmentKey, assignmentState } from "./autopilot-store.ts";
+import { taskBot } from "./autopilot-stall.ts";
+import type { Roadmap, RoadmapTask } from "./roadmap.ts";
+
+/** The roadmap line an ask's `blocks` opens with: `<project>:<8 hex task id>`, then anything. */
+const REF = /^([^\s:]+):([0-9a-f]{8})(?=\s|$)/;
+
+const blockedKey = (a: Ask): string | undefined => {
+  const m = a.blocks === undefined ? null : REF.exec(a.blocks);
+  return m ? `${m[1]}:${m[2]}` : undefined;
+};
+/**
+ * When the ask stopped blocking: its first answer or its closing, whichever came first. An answer recorded later on a
+ * closed ask (`ask close --answer`, for the counts) does not move it, so it never hands the line out again.
+ */
+const resolvedAt = (a: Ask): number | undefined => {
+  const times = [a.answeredAt, a.status === "closed" ? a.closedAt : undefined].filter((t) => t !== undefined);
+  return times.length ? Math.min(...times) : undefined;
+};
+
+/** Lines an open, unanswered ask blocks. */
+const waitingKeys = (all: readonly Ask[]): Set<string> =>
+  new Set(
+    all.flatMap((a) => {
+      const key = blockedKey(a);
+      return key !== undefined && a.status === "open" && resolvedAt(a) === undefined ? [key] : [];
+    }),
+  );
+
+/** Lines held from every hand-out: assigned and not released, resting on a limit, or blocked by an unanswered ask. */
+export function heldKeys(home: string, list: readonly Assignment[], now: number): Set<string> {
+  return new Set([...assignmentState(list, now).held, ...waitingKeys(asks(home))]);
+}
+
+/** Bots resting on a rate or usage limit: a task's newest line is their rate-limit release, before its resumeAt. */
+export function pausedBots(list: readonly Assignment[], now: number): Set<string> {
+  const out = new Set<string>();
+  for (const a of assignmentState(list, now).latest.values())
+    if (a.kind === "release" && a.failure === "ratelimit" && (a.resumeAt ?? 0) > now && a.bot) out.add(a.bot);
+  return out;
+}
+
+/** A line that goes to `bot` before any other; `note` is added to its delegation text. */
+export type FirstLine = {
+  readonly r: Roadmap;
+  readonly t: RoadmapTask;
+  readonly bot: string;
+  readonly reason: "answered" | "resume";
+  readonly note: string;
+};
+
+/**
+ * Lines that go first: a delegation whose limit was reset (`resume`, handed out without waiting for idle hours), then
+ * lines whose blocking ask was answered after their last hand-out (`answered`), to the bot that had it (else its
+ * task's bot). Done, person-only, `[pr]`, completed and finally failed lines never come back this way, and neither does
+ * a line another open ask still blocks.
+ */
+export function firstLines(
+  home: string,
+  roadmaps: readonly Roadmap[],
+  list: readonly Assignment[],
+  now: number,
+): FirstLine[] {
+  const { latest } = assignmentState(list, now);
+  const all = asks(home);
+  const waiting = waitingKeys(all);
+  const open = (key: string): { r: Roadmap; t: RoadmapTask } | undefined => {
+    for (const r of roadmaps) {
+      const t = r.tasks.find((x) => assignmentKey({ project: r.project, task: x.id }) === key);
+      if (t && !t.done && t.blocked === undefined && t.kind === "delegate") return { r, t };
+    }
+    return undefined;
+  };
+  const out: FirstLine[] = [];
+  for (const [key, a] of latest) {
+    const line = open(key);
+    const reset = a.kind === "release" && a.failure === "ratelimit" && !a.final && a.resumeAt !== undefined;
+    if (line && reset && a.resumeAt! <= now && a.bot && !waiting.has(key))
+      out.push({ ...line, bot: a.bot, reason: "resume", note: "사용 한도가 풀려 다시 맡김." });
+  }
+  for (const ask of all) {
+    const key = blockedKey(ask);
+    const at = resolvedAt(ask);
+    const line = key === undefined || waiting.has(key) ? undefined : open(key);
+    if (line === undefined || at === undefined) continue;
+    const last = latest.get(key!);
+    if (last && (last.at >= at || last.kind === "completed" || (last.kind === "release" && last.final))) continue;
+    const bot = last?.bot ?? taskBot(line.r, line.t);
+    if (bot === undefined) continue;
+    const chosen = ask.options.find((o) => o.key === ask.answer)?.text;
+    const note =
+      ask.answer === undefined
+        ? `질문 ${ask.id}가 닫혔다. 막혔던 이 일을 이어서 해.`
+        : `질문 ${ask.id}의 답: ${ask.answer}${chosen ? ` (${chosen})` : ""}. 이 답대로 막혔던 이 일을 이어서 해.`;
+    out.push({ ...line, bot, reason: "answered", note });
+  }
+  return out;
+}

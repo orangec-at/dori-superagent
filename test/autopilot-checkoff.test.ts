@@ -41,7 +41,7 @@ describe("autopilot: a finished delegation's roadmap line is checked off only wi
     expect(r.lines).toEqual([`[AUTOPILOT 완료] endo rep: 조사 결과를 ${r.out}/a.md에 써줘 -> [x] (${r.out}/a.md)`]);
     const all = readAssignments(r.home);
     expect(all.map((a) => a.kind)).toEqual(["delegate", "completed"]);
-    const { held, releases } = assignmentState(all);
+    const { held, releases } = assignmentState(all, r.w.clock);
     expect(held.has(`rep:${all[0]!.task}`)).toBe(true);
     expect(releases.size).toBe(0);
     r.w.clock += IDLE_CHECK_MS;

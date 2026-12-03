@@ -52,11 +52,11 @@ test("a non-200 webhook fails at once with the status alone; a missing key file 
   const m = machine();
   setHook(() => new Response(`denied for ${KEY}`, { status: 401 }));
   const r = await delegate(m.exec, "grok-main", "x", opts(m.home));
-  expect(r).toEqual({ outcome: "failed", code: 1, output: "webhook HTTP 401" });
+  expect(r).toEqual({ outcome: "failed", code: 1, output: "webhook HTTP 401", kind: "fatal" });
   expect(m.calls).toHaveLength(1);
   const none = machine([{ ...GROK, grok: { env: "~/.dori-grok/none.env" } }]);
   const r2 = await delegate(none.exec, "grok-main", "x", opts(none.home));
-  expect(r2).toEqual({ outcome: "failed", code: 1, output: "no key file ~/.dori-grok/none.env" });
+  expect(r2).toEqual({ outcome: "failed", code: 1, output: "no key file ~/.dori-grok/none.env", kind: "fatal" });
 });
 
 test("the answer is read only once its size is the same on two looks in a row", async () => {
@@ -76,7 +76,7 @@ test("the answer is read only once its size is the same on two looks in a row", 
 test("no answer file within the timeout ends as a timeout, and the request stays answerable later", async () => {
   const m = machine();
   const r = await delegate(m.exec, "grok-main", "x", opts(m.home, 50));
-  expect(r).toEqual({ outcome: "timeout", code: null, output: "no answer within 0.05s" });
+  expect(r).toEqual({ outcome: "timeout", code: null, output: "no answer within 0.05s", kind: "transient" });
   expect(m.calls.length).toBeGreaterThan(1);
 });
 
