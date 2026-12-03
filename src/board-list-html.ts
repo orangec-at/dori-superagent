@@ -23,6 +23,7 @@ export type Tab =
   | "asks"
   | "live"
   | "office"
+  | "machines"
   | "timeline"
   | "coupas"
   | "sheets"
@@ -54,11 +55,11 @@ export type View = {
   /** On the 확인 필요 tab, the project sub tab (null: 전체). */
   proj?: string | null;
 };
-const TABS = "asks live office timeline coupas sheets docs vault agent proj chan mission pr backlog map".split(
+const TABS = "asks live office machines timeline coupas sheets docs vault agent proj chan mission pr backlog map".split(
   " ",
 ) as readonly Tab[];
 /** The tabs whose list body the page renders and passes in (the 프로젝트 and 채널 tabs need the messenger copies). */
-const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "vault"] as const;
+const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "vault", "machines"] as const;
 
 export function viewOf(params: URLSearchParams): View {
   const tab = params.get("tab");
@@ -238,5 +239,5 @@ export function listPane(
                         : workTab(rows, v, now, selected, s.cards, s.avatars);
   const active = s.missions.filter((m) => m.status !== "완료").length;
   const busy = s.agents.filter((a) => a.state === "working").length;
-  return `<nav class="tabs">${tab("work", "작업", 0)}${tab("asks", "확인 필요", s.checks.length)}${tab("live", "지금", 0)}${tab("office", "사무실", 0)}${tab("timeline", "드로우하타 일정", 0)}${tab("agent", "에이전트", busy)}${tab("proj", "프로젝트", 0)}${tab("chan", "채널", 0)}${tab("mission", "미션", active)}${tab("pr", "PR", prCount)}${tab("backlog", "백로그", backlogCount)}${tab("map", "연결", 0)}${tab("coupas", "쿠파스", 0)}${tab("sheets", "시트", 0)}${tab("docs", "문서", 0)}${tab("vault", "옵시디언", 0)}</nav>${body}`;
+  return `<nav class="tabs">${tab("work", "작업", 0)}${tab("asks", "확인 필요", s.checks.length)}${tab("live", "지금", 0)}${tab("office", "사무실", 0)}${tab("timeline", "드로우하타 일정", 0)}${tab("agent", "에이전트", busy)}${tab("proj", "프로젝트", 0)}${tab("chan", "채널", 0)}${tab("mission", "미션", active)}${tab("pr", "PR", prCount)}${tab("backlog", "백로그", backlogCount)}${tab("map", "연결", 0)}${tab("coupas", "쿠파스", 0)}${tab("sheets", "시트", 0)}${tab("docs", "문서", 0)}${tab("vault", "옵시디언", 0)}${tab("machines", "머신", 0)}</nav>${body}`;
 }
