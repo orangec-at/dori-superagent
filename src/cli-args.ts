@@ -40,6 +40,16 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               a follow-up in DORI_HOME/timers.json: once due, the duty loop sends
                                               [TIMER <id>] T to the lead once (a repeating one moves to its next time)
   dori timer list [--all] | cancel <id>       pending timers (--all: done and cancelled too) / retire one
+  dori handoff form                           the one handoff form (lead rotation and lane end): six sections and a
+                                              json block of watches (what must stay alive) and the next 1-3 things
+  dori handoff check FILE                     HANDOFF_BAD per problem with the form, then ALIVE or DEAD per watch
+                                              (pid, systemd user unit, dori timer); exit 1 on either
+  dori handoff save <key> [--file F]          a lane's handoff (F or stdin) to DORI_HOME/handoff/lanes/<key>.md, refused
+                                              unless the form holds
+  dori watchdog                               one run (a systemd user timer runs it, docs/watchdog.md): a [WATCHDOG]
+                                              message to the lead, once per stall, for each loop whose heartbeat in
+                                              DORI_HOME/state/heartbeat/ is older than watchdog.limits (minutes:
+                                              duty 5, loop 120); while duty is stalled it flushes the lead's inbox
   dori review <owner/repo#N> [--model M]      fresh omo reviewer at the exact head -> receipt
   dori merge <owner/repo#N> [--dry-run]       CLEAR receipt at head + green checks and pull_request workflows
                                               (refused while workflow status cannot be verified)
