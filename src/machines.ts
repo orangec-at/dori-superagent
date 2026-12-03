@@ -68,7 +68,7 @@ export const LINUX_SCRIPT = [
   "echo @@MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo",
   "echo @@DISK; df -P / | tail -n 1",
   "echo @@MODEL; cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null",
-  "echo @@CPU; grep -m 1 '^model name' /proc/cpuinfo",
+  "echo @@CPU; grep -E '^(model name|cpu cores)' /proc/cpuinfo | head -n 2",
   "echo @@OS; grep '^PRETTY_NAME=' /etc/os-release",
   'for d in /sys/class/power_supply/*; do [ -r "$d/uevent" ] && { echo @@PS; cat "$d/uevent"; }; done',
 ].join("\n");
@@ -84,6 +84,7 @@ export const MAC_SCRIPT = [
   "echo @@PMSET; pmset -g ps",
   "echo @@MODEL; sysctl -n hw.model",
   "echo @@CPU; sysctl -n machdep.cpu.brand_string",
+  "echo @@CORES; sysctl -n hw.physicalcpu hw.logicalcpu",
   "echo @@OS; sw_vers -productVersion",
 ].join("\n");
 

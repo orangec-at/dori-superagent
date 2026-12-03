@@ -31,7 +31,8 @@ const machine = (over: Partial<MachineState>): MachineState => ({
 const MBP = {
   model: "Apple MacBookPro16,1",
   cpu: "i9-9880H",
-  cores: 16,
+  cores: 8,
+  threads: 16,
   memBytes: 33_337_720_832,
   diskBytes: 569_202_327_552,
   os: "Fedora 44",
@@ -57,7 +58,7 @@ const SAMPLE: MachinesFile = {
       seenAt: at(5),
       why: "exit 255: no route",
       reading: null,
-      spec: { ...MBP, model: "LG <script>", cores: null },
+      spec: { ...MBP, model: "LG <script>", cores: null, threads: null },
       specNote: "never shown: a read spec wins",
     }),
   ],
@@ -83,7 +84,7 @@ test("the 머신 tab: a card per computer with its state, bars, battery words an
   const fedora = cardOf(list, "fedora");
   expect(fedora).toContain('<span class="ast l-done">켜짐</span>');
   expect(fedora).toContain(
-    '</header><p class="mch">Apple MacBookPro16,1 · i9-9880H 16코어 · 32GB · 디스크 530GB · Fedora 44</p>',
+    '</header><p class="mch">Apple MacBookPro16,1 · i9-9880H 8코어 16스레드 · 32GB · 디스크 530GB · Fedora 44</p>',
   );
   // The hardware line already says the cores.
   expect(fedora).toContain('<p class="mcm">확인 1분 전 · 켜진 지 3일</p>');

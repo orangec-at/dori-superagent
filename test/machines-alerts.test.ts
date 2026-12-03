@@ -137,7 +137,7 @@ test("a collection: every computer read side by side, a dead one does not stop t
   ]);
   expect(f.machines[1]!.why).toBe("exit 255: ssh: connect to host bokdora: No route to host");
   expect(f.machines[0]!.reading?.power).toEqual({ ac: true, pct: 80, charging: false, minutes: null });
-  expect(f.machines[0]!.spec).toMatchObject({ cores: 4, memBytes: 102_400, diskBytes: 1024 });
+  expect(f.machines[0]!.spec).toMatchObject({ threads: 4, memBytes: 102_400, diskBytes: 1024 });
   expect(f.machines.map((m) => m.specNote)).toEqual([null, null, "LG 14ZD980 · Omarchy"]);
   expect(f.machines[2]!.spec).toBeNull();
   const ssh = w.calls.find((c) => c.includes("ubuntu"))!;
@@ -181,7 +181,7 @@ test("an unseen computer keeps the hardware it was last read with", async () => 
   await collectMachines(exec, h, machinesConfig(h), at(1));
   w.hosts["ubuntu"] = null;
   const f = await collectMachines(exec, h, machinesConfig(h), at(2));
-  expect(f.machines[0]).toMatchObject({ up: false, reading: null, spec: { cores: 4 } });
+  expect(f.machines[0]).toMatchObject({ up: false, reading: null, spec: { threads: 4 } });
 });
 
 test("without alertTo nothing is sent and nothing is marked", async () => {

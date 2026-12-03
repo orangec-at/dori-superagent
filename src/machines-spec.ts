@@ -1,10 +1,14 @@
 import { num, part, parts } from "./machines.ts";
 
-/** The hardware as read: `model` the vendor's model, `cpu` its short name, total memory and root (data) disk. */
+/**
+ * The hardware as read: `model` the vendor's model, `cpu` its short name, `cores` physical and `threads` logical
+ * CPUs, total memory and root (data) disk.
+ */
 export type Spec = {
   model: string | null;
   cpu: string | null;
   cores: number | null;
+  threads: number | null;
   memBytes: number | null;
   diskBytes: number | null;
   os: string | null;
@@ -31,7 +35,9 @@ const specOf = (s: Spec): Spec | null => (Object.values(s).some((v) => v !== nul
 /** The hardware line of a card and of `dori machines collect`: "Apple MacBookPro16,1 · i9-9880H 16코어 · 32GB · …". */
 export function specLine(s: Spec): string {
   const gb = (b: number, up: boolean): string => `${up ? Math.ceil(b / 2 ** 30) : Math.round(b / 2 ** 30)}GB`;
-  const cpu = [s.cpu, s.cores ? `${s.cores}코어` : null].filter(Boolean).join(" ");
+  const count = s.cores && s.threads && s.threads !== s.cores ? `${s.cores}코어 ${s.threads}스레드` : null;
+  const cores = s.cores ?? s.threads;
+  const cpu = [s.cpu, count ?? (cores ? `${cores}코어` : null)].filter(Boolean).join(" ");
   return [
     s.model,
     cpu || null,
@@ -43,19 +49,24 @@ export function specLine(s: Spec): string {
     .filter(Boolean)
     .join(" · ");
 }
-/** The linux script's hardware: DMI vendor and product, the first CPU's model name, os-release's PRETTY_NAME. */
+/**
+ * The linux script's hardware: DMI vendor and product, the first CPU's model name and `cpu cores` (physical; nproc
+ * counts threads), os-release's PRETTY_NAME.
+ */
 export function linuxSpec(stdout: string): Spec | null {
   const all = parts(stdout);
   const [vendor, product] = (part(all, "MODEL") ?? "").split("\n").map((l) => l.trim());
   const brand = vendor?.split(/\s+/)[0];
   const model = product ? (brand && !product.startsWith(brand) ? `${brand} ${product}` : product) : null;
-  const cpu = /model name\s*:\s*(.+)/.exec(part(all, "CPU") ?? "")?.[1];
+  const cpuinfo = part(all, "CPU") ?? "";
+  const cpu = /model name\s*:\s*(.+)/.exec(cpuinfo)?.[1];
   const pretty = /PRETTY_NAME="?([^"\n]*)"?/.exec(part(all, "OS") ?? "")?.[1];
   const kb = num(/MemTotal:\s+(\d+)/.exec(part(all, "MEM") ?? "")?.[1]);
   return specOf({
     model,
     cpu: cpu ? text(cpuName(cpu)) : null,
-    cores: num(part(all, "CPUS")),
+    cores: num(/cpu cores\s*:\s*(\d+)/.exec(cpuinfo)?.[1]),
+    threads: num(part(all, "CPUS")),
     memBytes: kb === null ? null : kb * 1024,
     diskBytes: diskSize(part(all, "DISK"), 1024),
     // "Fedora Linux 44 (Workstation Edition)" → "Fedora 44".
@@ -68,10 +79,12 @@ export function macSpec(stdout: string): Spec | null {
   const all = parts(stdout);
   const cpu = part(all, "CPU");
   const version = text(part(all, "OS"));
+  const [physical, logical] = (part(all, "CORES") ?? "").split("\n");
   return specOf({
     model: text(part(all, "MODEL")),
     cpu: cpu ? text(cpuName(cpu)) : null,
-    cores: num(part(all, "CPUS")),
+    cores: num(physical),
+    threads: num(logical),
     memBytes: num(part(all, "MEMSIZE")),
     diskBytes: diskSize(part(all, "DISK"), 512),
     os: version ? `macOS ${version}` : null,

@@ -68,7 +68,7 @@ function card(m: MachineState, now: number): string {
   const meta = [
     when,
     ...(r?.uptimeS != null ? [`켜진 지 ${span(r.uptimeS)}`] : []),
-    ...(r?.cpus && !m.spec?.cores ? [`코어 ${r.cpus}`] : []),
+    ...(r?.cpus && !m.spec?.cores && !m.spec?.threads ? [`코어 ${r.cpus}`] : []),
     ...(m.kind === "ping" && m.up ? ["tailscale 로만 확인"] : []),
   ].join(" · ");
   const bars = r

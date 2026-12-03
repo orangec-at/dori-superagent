@@ -19,6 +19,7 @@ SAMSUNG ELECTRONICS CO., LTD.
 910S3L/911S3L
 @@CPU
 model name	: Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz
+cpu cores	: 2
 @@OS
 PRETTY_NAME="Ubuntu 24.04.5 LTS"
 @@PS
@@ -70,18 +71,32 @@ test("a linux computer's hardware: DMI vendor and model, the CPU's short name, c
   expect(spec).toEqual({
     model: "SAMSUNG 910S3L/911S3L",
     cpu: "i5-6200U",
-    cores: 4,
+    cores: 2,
+    threads: 4,
     memBytes: 8044396 * 1024,
     diskBytes: 121969296 * 1024,
     os: "Ubuntu 24.04.5 LTS",
   });
-  expect(specLine(spec)).toBe("SAMSUNG 910S3L/911S3L · i5-6200U 4코어 · 8GB · 디스크 116GB · Ubuntu 24.04.5 LTS");
+  expect(specLine(spec)).toBe(
+    "SAMSUNG 910S3L/911S3L · i5-6200U 2코어 4스레드 · 8GB · 디스크 116GB · Ubuntu 24.04.5 LTS",
+  );
   // A vendor already in the product name is not said twice; Fedora's edition and "Linux" are dropped.
   const fedora = linuxSpec(
     `@@MODEL\nApple Inc.\nMacBookPro16,1\n@@OS\nPRETTY_NAME="Fedora Linux 44 (Workstation Edition)"\n`,
   );
   expect(fedora).toMatchObject({ model: "Apple MacBookPro16,1", os: "Fedora 44" });
   expect(linuxSpec("@@MODEL\nLG Electronics\nLG 15UD470-GX50K\n")?.model).toBe("LG 15UD470-GX50K");
+});
+
+test("cores are physical, threads logical: both when they differ, one count when equal or one is unknown", () => {
+  const fedora = linuxSpec(
+    "@@CPUS\n16\n@@CPU\nmodel name\t: Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz\ncpu cores\t: 8\n",
+  )!;
+  expect(fedora).toMatchObject({ cores: 8, threads: 16 });
+  expect(specLine(fedora)).toBe("i9-9880H 8코어 16스레드");
+  expect(specLine({ ...fedora, threads: 8 })).toBe("i9-9880H 8코어");
+  // No `cpu cores` (some ARM kernels): nproc is all there is.
+  expect(specLine({ ...fedora, cores: null })).toBe("i9-9880H 16코어");
 });
 
 test("CPU names: the marketing words and the clock go, the model stays", () => {
@@ -123,6 +138,9 @@ Now drawing from 'AC Power'
 Mac14,12
 @@CPU
 Apple M2 Pro
+@@CORES
+10
+10
 @@OS
 15.7.4
 `;
@@ -144,6 +162,7 @@ test("a Mac's hardware: hw.model, the CPU brand, hw.memsize, the data volume in 
     model: "Mac14,12",
     cpu: "Apple M2 Pro",
     cores: 10,
+    threads: 10,
     memBytes: 17179869184,
     diskBytes: 965595304 * 512,
     os: "macOS 15.7.4",

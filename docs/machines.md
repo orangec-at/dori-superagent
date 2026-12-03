@@ -14,7 +14,7 @@
     { "name": "ubuntu", "kind": "linux", "ssh": "ubuntu", "battery": true },
     { "name": "bokdora", "kind": "linux", "ssh": "bokdora", "battery": true },
     { "name": "Mac mini", "kind": "mac", "ssh": "mac@mac-macmini" },
-    { "name": "omarchy", "kind": "ping", "ping": "omarchy", "spec": "LG 14ZD980-TX56K · i5-8250U 8코어 · 16GB · 디스크 237GB · Omarchy" }
+    { "name": "omarchy", "kind": "ping", "ping": "omarchy", "spec": "LG 14ZD980-TX56K · i5-8250U 4코어 8스레드 · 16GB · 디스크 237GB · Omarchy" }
   ]
 }
 ```
@@ -27,16 +27,18 @@
 
 ## The hardware line
 
-Under each card's name: model · CPU and cores · memory · disk · OS, for example `Apple MacBookPro16,1 · i9-9880H 16코어 · 32GB · 디스크 530GB · Fedora 44`. It is read with everything else on every run, from the same command (a few small files and sysctls, nothing worth caching), and kept in `machines.json` as `spec`; while a computer is unseen its card keeps the last one read.
+Under each card's name: model · CPU and cores · memory · disk · OS, for example `Apple MacBookPro16,1 · i9-9880H 8코어 16스레드 · 32GB · 디스크 530GB · Fedora 44`. It is read with everything else on every run, from the same command (a few small files and sysctls, nothing worth caching), and kept in `machines.json` as `spec`; while a computer is unseen its card keeps the last one read.
 
 | | linux | mac |
 | --- | --- | --- |
 | model | `/sys/class/dmi/id/sys_vendor` (first word) + `product_name` | `sysctl -n hw.model` |
 | CPU | first `model name` of `/proc/cpuinfo`, shortened (`Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz` → `i9-9880H`) | `sysctl -n machdep.cpu.brand_string` |
-| cores | `nproc` | `sysctl -n hw.ncpu` |
+| cores, threads | `cpu cores` of `/proc/cpuinfo`, `nproc` | `sysctl -n hw.physicalcpu hw.logicalcpu` |
 | memory | `MemTotal`, rounded up to whole GB (the kernel keeps a little) | `sysctl -n hw.memsize` |
 | disk | size of `/` from `df -P` | size of the data volume from `df -P` |
 | OS | `PRETTY_NAME` of `/etc/os-release`, without `Linux` and the edition | `macOS` + `sw_vers -productVersion` |
+
+Cores are physical and threads logical: `8코어 16스레드` when they differ, `4코어` once when they are the same (or only one is known).
 
 `dori machines collect` prints the same line as `spec="…"` on each `MACHINE` line.
 
