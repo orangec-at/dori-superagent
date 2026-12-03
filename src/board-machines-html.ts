@@ -1,14 +1,15 @@
 import type { MachineState, MachinesFile } from "./machines-collect.ts";
 import type { Power } from "./machines.ts";
+import { specLine } from "./machines-spec.ts";
 import { ago, esc } from "./board-thread-html.ts";
 
-/** The 머신 tab: a card per computer, one per line on a phone, a grid on a desktop's pane. */
+/** The 머신 tab: a card per computer, one per line on a phone, a grid on a desktop's pane. `.mc` is the 사무실 tab's. */
 export const MACHINES_STYLE = `.mcs{display:grid;gap:var(--sp-3);grid-template-columns:minmax(0,1fr);padding:0 var(--sp-1)}
 .mcd{width:100%;max-width:1280px;margin:0 auto;padding:var(--sp-4)}.mcd .mcs{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));padding:0}
-.mc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-3) var(--sp-4);box-shadow:var(--sh-1);min-width:0}
-.mc.off{border-color:color-mix(in srgb,var(--needs) 45%,var(--line))}.mc header{display:flex;align-items:baseline;gap:var(--sp-2)}
-.mc header b{font-size:var(--fs-md);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mcm{margin:2px 0 var(--sp-2);color:var(--muted);font-size:var(--fs-sm)}.mcb{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:var(--sp-2);align-items:center;font-size:var(--fs-xs);color:var(--muted);margin:5px 0}
+.mca{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-3) var(--sp-4);box-shadow:var(--sh-1);min-width:0}
+.mca.off{border-color:color-mix(in srgb,var(--needs) 45%,var(--line))}.mca header{display:flex;align-items:baseline;gap:var(--sp-2)}
+.mca header b{font-size:var(--fs-md);font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mch{margin:2px 0 0;font-size:var(--fs-sm);word-break:keep-all;overflow-wrap:anywhere}.mcm{margin:2px 0 var(--sp-2);color:var(--muted);font-size:var(--fs-sm)}.mcb{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:var(--sp-2);align-items:center;font-size:var(--fs-xs);color:var(--muted);margin:5px 0}
 .mcb i{height:8px;border-radius:var(--r-pill);background:var(--on);overflow:hidden}.mcb i::before{content:"";display:block;height:100%;width:var(--v);background:var(--blue);border-radius:inherit}
 .mcb i.hot::before{background:var(--needs)}.mcb i.bad::before{background:var(--red)}.mcb em{font-style:normal;color:var(--text);white-space:nowrap}
 .mcp{margin:var(--sp-2) 0 0;font-size:var(--fs-sm)}.mcp b{font-weight:600}.mcp .low{color:var(--red)}.mcp span{color:var(--muted)}`;
@@ -67,7 +68,7 @@ function card(m: MachineState, now: number): string {
   const meta = [
     when,
     ...(r?.uptimeS != null ? [`켜진 지 ${span(r.uptimeS)}`] : []),
-    ...(r?.cpus ? [`코어 ${r.cpus}`] : []),
+    ...(r?.cpus && !m.spec?.cores && !m.spec?.threads ? [`코어 ${r.cpus}`] : []),
     ...(m.kind === "ping" && m.up ? ["tailscale 로만 확인"] : []),
   ].join(" · ");
   const bars = r
@@ -77,7 +78,9 @@ function card(m: MachineState, now: number): string {
         r.diskPct !== null ? bar("디스크", r.diskPct, `${r.diskPct}%`) : "",
       ].join("")
     : "";
-  return `<article class="mc${m.up ? "" : " off"}" id="mc-${esc(m.name)}"><header><b>${esc(m.name)}</b>${seen}</header><p class="mcm">${esc(meta)}</p>${bars}${m.up ? powerLine(m.battery, r?.power) : ""}</article>`;
+  // What was read wins; board.json's `spec` is only for a computer nothing could be read from (a ping entry).
+  const hw = m.spec ? specLine(m.spec) : (m.specNote ?? "");
+  return `<article class="mca${m.up ? "" : " off"}" id="mc-${esc(m.name)}"><header><b>${esc(m.name)}</b>${seen}</header>${hw ? `<p class="mch">${esc(hw)}</p>` : ""}<p class="mcm">${esc(meta)}</p>${bars}${m.up ? powerLine(m.battery, r?.power) : ""}</article>`;
 }
 
 function cards(f: MachinesFile | null, now: number): string {

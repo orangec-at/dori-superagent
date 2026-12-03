@@ -22,6 +22,8 @@ const laptop = (power: Power | null, up = true, misses = 0): MachineState => ({
   misses,
   why: null,
   reading: up ? { uptimeS: 1, load: [0, 0, 0], cpus: 4, memPct: 1, diskPct: 1, power } : null,
+  spec: null,
+  specNote: null,
 });
 const plugged: Power = { ac: true, pct: 90, charging: true, minutes: null };
 const unplugged = (pct: number): Power => ({ ac: false, pct, charging: false, minutes: 95 });
@@ -81,7 +83,7 @@ function home(): string {
   const list = [
     { name: "ubuntu", kind: "linux", ssh: "ubuntu", battery: true },
     { name: "bokdora", kind: "linux", ssh: "bokdora", battery: true },
-    { name: "omarchy", kind: "ping", ping: "omarchy" },
+    { name: "omarchy", kind: "ping", ping: "omarchy", spec: "LG 14ZD980 · Omarchy" },
     { name: "bad<script>", ssh: "x" },
   ];
   writeFileSync(
@@ -135,6 +137,9 @@ test("a collection: every computer read side by side, a dead one does not stop t
   ]);
   expect(f.machines[1]!.why).toBe("exit 255: ssh: connect to host bokdora: No route to host");
   expect(f.machines[0]!.reading?.power).toEqual({ ac: true, pct: 80, charging: false, minutes: null });
+  expect(f.machines[0]!.spec).toMatchObject({ threads: 4, memBytes: 102_400, diskBytes: 1024 });
+  expect(f.machines.map((m) => m.specNote)).toEqual([null, null, "LG 14ZD980 · Omarchy"]);
+  expect(f.machines[2]!.spec).toBeNull();
   const ssh = w.calls.find((c) => c.includes("ubuntu"))!;
   expect(ssh.slice(0, 9)).toEqual(["timeout", "-k", "2", "22", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]);
   expect(ssh.at(-1)!.startsWith("sh -c '")).toBe(true);
@@ -167,6 +172,16 @@ test("a collection: every computer read side by side, a dead one does not stop t
     bokdora: { gone: false, ac: "on", low: false },
     omarchy: {},
   });
+});
+
+test("an unseen computer keeps the hardware it was last read with", async () => {
+  const h = home();
+  const { w, exec } = world();
+  const at = (n: number) => ({ now: n, alertTo: null, log: () => {} });
+  await collectMachines(exec, h, machinesConfig(h), at(1));
+  w.hosts["ubuntu"] = null;
+  const f = await collectMachines(exec, h, machinesConfig(h), at(2));
+  expect(f.machines[0]).toMatchObject({ up: false, reading: null, spec: { threads: 4 } });
 });
 
 test("without alertTo nothing is sent and nothing is marked", async () => {
