@@ -7,7 +7,8 @@ import { isAssetName } from "./doc-assets.ts";
  * markup made here, so raw HTML in a document shows as text. A link is drawn only for an http(s) URL. An image is drawn
  * only as `![alt](assets/<name>)`, a picture of the document's own (doc-assets.ts), served by the board and opening
  * full size in a new tab; any other image (an outside URL, `..`, an absolute path) shows as its alt text. Each h2 gets
- * an id for the table of contents.
+ * an id for the table of contents. A ```mermaid fence becomes `<pre class="mermaid">` with its source escaped as text;
+ * the board's own mermaid bundle draws it in the page (assets/board/doc-mermaid.js), and a block it cannot draw stays text.
  * A quote whose first line is `[!결정]`, `[!요약]`, `[!주의]` or `[!참고]` (a title may follow) is a callout box; any
  * other `[!…]` stays a plain quote.
  */
@@ -145,7 +146,11 @@ function blocks(lines: string[], toc: TocItem[] | null, pic: Pic): string {
       for (i++; i < lines.length && !close.test(lines[i]!); i++) code.push(lines[i]!);
       i++;
       const lang = fence[2] ? ` class="lang-${esc(fence[2])}"` : "";
-      out.push(`<pre><code${lang}>${esc(code.join("\n"))}</code></pre>`);
+      out.push(
+        fence[2] === "mermaid"
+          ? `<pre class="mermaid">${esc(code.join("\n"))}</pre>`
+          : `<pre><code${lang}>${esc(code.join("\n"))}</code></pre>`,
+      );
       continue;
     }
     const h = HEADING.exec(l);

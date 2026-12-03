@@ -1,2 +1,4 @@
 # bun run build:sheets output (web/sheets.ts): not reviewed by hand.
 assets/board/sheets/** linguist-generated=true -diff
+# Third-party bundles served as they are (assets/board/vendor/README.md).
+assets/board/vendor/** linguist-vendored=true -diff

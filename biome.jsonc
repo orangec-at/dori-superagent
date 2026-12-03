@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/fixtures", "!**/*.md", "!docs/**/*.svg", "!assets/board/sheets"]
+    "includes": ["**", "!**/fixtures", "!**/*.md", "!docs/**/*.svg", "!assets/board/sheets", "!assets/board/vendor"]
   },
   "formatter": {
     "enabled": true,
