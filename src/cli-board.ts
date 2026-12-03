@@ -15,6 +15,7 @@ import { type Args, need, one, USAGE } from "./cli-args.ts";
 import { discordCall, loadDiscordEnv } from "./discord-api.ts";
 import { discordSync, TICK_MS } from "./discord-sync.ts";
 import type { Deps } from "./harness.ts";
+import { readPictures } from "./doc-assets.ts";
 import { addDoc, docUrl, listDocs } from "./docs.ts";
 import { send } from "./inbox.ts";
 import { Refusal } from "./refusal.ts";
@@ -29,8 +30,8 @@ export const runBoardCommand = (d: Deps, a: Args, cmd: "ask" | "board" | "doc", 
   cmd === "ask" ? runAsk(d, a, x) : cmd === "board" ? runBoard(d, a) : runDoc(d, a, x);
 
 /**
- * `dori doc add <file.md> --title T [--project P] [--summary S] [--id ID]` puts a document on the board's 문서 tab and
- * prints `DOC <id> <link>`; `dori doc list` prints one line per document, newest first.
+ * `dori doc add <file.md> --title T [--project P] [--summary S] [--id ID] [--image F ...]` puts a document (and its
+ * pictures) on the board's 문서 tab and prints `DOC <id> <link>`; `dori doc list` prints one line per document, newest first.
  */
 export function runDoc(d: Deps, a: Args, x: string | undefined): number {
   const home = d.store.root;
@@ -50,6 +51,7 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
     throw new Refusal(`cannot read ${file}`);
   }
   const [project, summary, id] = [one(a, "project"), one(a, "summary"), one(a, "id")];
+  const pictures = readPictures(a.flags.get("image") ?? []);
   const doc = addDoc(
     home,
     source,
@@ -59,6 +61,7 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
       ...(project !== undefined ? { project } : {}),
       ...(summary !== undefined ? { summary } : {}),
       ...(id !== undefined ? { id } : {}),
+      pictures,
     },
     d.now(),
   );

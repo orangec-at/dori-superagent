@@ -26,6 +26,8 @@ import { rows } from "./board-status.ts";
 import { threadOf } from "./board-thread.ts";
 import { type ChannelSource, pageSources } from "./channel-source.ts";
 import { failureDetail } from "./delivery.ts";
+import { docAssetResponse } from "./doc-assets.ts";
+import { isDocId } from "./docs.ts";
 import { PaneGone, Refusal } from "./refusal.ts";
 import type { Store } from "./store.ts";
 import type { VaultSource } from "./vault-index.ts";
@@ -226,6 +228,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         });
         return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
       }
+      // A document's picture is read under the same check as the 문서 tab on `/` itself: a GET from a known host.
+      if (url.pathname === "/docs/asset") return docAssetResponse(store.root, url.searchParams, isDocId);
       if (url.pathname === "/api/version")
         return Response.json({ v: versions.polled() }, { headers: SECURITY_HEADERS });
       const api = READ_API[url.pathname];
