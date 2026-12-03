@@ -14,15 +14,13 @@ import {
   delegateRuns,
   readAssignments,
   readState,
-  recordAssignment,
   writeJson,
 } from "./autopilot-store.ts";
-import { noWorkReport } from "./autopilot-idle.ts";
-import { delegateText, handOut, lastActivity, nextTask, STALL_HOURS, taskBot } from "./autopilot-stall.ts";
+import { assignIdle } from "./autopilot-idle.ts";
+import { handOut, lastActivity, nextTask, STALL_HOURS, taskBot } from "./autopilot-stall.ts";
 import { CLI, type Deps } from "./harness.ts";
 import { tellLead } from "./inbox.ts";
 import { loadRoadmaps, type Roadmap } from "./roadmap.ts";
-import { KEY_RE } from "./store-types.ts";
 
 const HOUR = 3_600_000;
 export const IDLE_CHECK_MS = 10 * 60_000;
@@ -95,60 +93,15 @@ function botNames(home: string): string[] | undefined {
   }
 }
 
-/**
- * One task per idle bot: the first open task of the first project (by name) that names it or lists it as owner. An
- * idle bot with nothing to hand out is reported to the lead (`reports`) at most once per STALL_HOURS.
- */
-function assignIdle(d: Deps, roadmaps: readonly Roadmap[], launch: Launch): { assigned: string[]; reports: string[] } {
-  const home = d.store.root;
-  const now = d.now();
-  const names = botNames(home);
+/** Idle bots get their next task (autopilot-idle.ts); none when agents.json cannot be read. */
+function idleHandOuts(
+  d: Deps,
+  roadmaps: readonly Roadmap[],
+  launch: Launch,
+): { assigned: string[]; reports: string[] } {
+  const names = botNames(d.store.root);
   if (names === undefined) return { assigned: ["agents.json을 읽을 수 없어 유휴 봇 배정을 건너뜀"], reports: [] };
-  const reportedAt = { ...readState(home).idleReportedAt };
-  const reports: string[] = [];
-  const activity = botActivity(delegateRuns(home), now);
-  const assigned = assignedKeys(home);
-  const lastHanded = new Map<string, number>();
-  for (const a of readAssignments(home))
-    if (a.bot !== undefined && a.kind === "delegate") lastHanded.set(a.bot, Math.max(lastHanded.get(a.bot) ?? 0, a.at));
-  const out: string[] = [];
-  bots: for (const bot of names) {
-    const act = activity.get(bot);
-    if (act?.busy) continue;
-    const since = Math.max(act?.lastAt ?? 0, lastHanded.get(bot) ?? 0);
-    if (now - since < idleHours() * HOUR) continue;
-    const idle = since === 0 ? "기록 없음" : `${Math.floor((now - since) / HOUR)}시간`;
-    for (const r of roadmaps) {
-      const t = r.tasks.find(
-        (x) =>
-          !x.done &&
-          x.blocked === undefined &&
-          x.kind === "delegate" &&
-          !assigned.has(`${r.project}:${x.id}`) &&
-          (x.bot === bot || (x.bot === undefined && r.owners.includes(bot))),
-      );
-      if (t === undefined) continue;
-      const mission = `autopilot-${r.project}`;
-      launch(bot, delegateText(r, t), KEY_RE.test(mission) ? mission : undefined);
-      recordAssignment(home, {
-        at: now,
-        project: r.project,
-        task: t.id,
-        text: t.text,
-        reason: "idle",
-        kind: "delegate",
-        bot,
-      });
-      assigned.add(`${r.project}:${t.id}`);
-      out.push(`${bot} 유휴(${idle}) -> ${r.project}: ${t.text}`);
-      delete reportedAt[bot];
-      continue bots;
-    }
-    const report = noWorkReport(home, roadmaps, bot, idle, now, reportedAt);
-    if (report !== undefined) reports.push(report);
-  }
-  writeJson(home, "state.json", { ...readState(home), idleReportedAt: reportedAt });
-  return { assigned: out, reports };
+  return assignIdle(d, roadmaps, launch, names, idleHours() * HOUR);
 }
 
 async function checkStalls(d: Deps, roadmaps: readonly Roadmap[], launch: Launch): Promise<string[]> {
@@ -236,7 +189,7 @@ export async function autopilotTick(d: Deps, launch: Launch = spawnDelegate(d)):
     ...(stallDue ? { stallCheckAt: now } : {}),
   });
   const failed = idleDue ? await checkOutcomes(d, roadmaps) : [];
-  const { assigned, reports } = idleDue ? assignIdle(d, loadRoadmaps(home), launch) : { assigned: [], reports: [] };
+  const { assigned, reports } = idleDue ? idleHandOuts(d, loadRoadmaps(home), launch) : { assigned: [], reports: [] };
   const stalls = stallDue ? await checkStalls(d, loadRoadmaps(home), launch) : [];
   const lines = [
     ...failed,
