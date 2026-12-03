@@ -5,6 +5,8 @@ import { esc } from "./board-thread-html.ts";
  * ordered, task boxes), pipe tables and http(s) links. Every character of the source goes through esc() except the
  * markup made here, so raw HTML in a document shows as text. A link is drawn only for an http(s) URL; images are out of
  * scope and show as their alt text. Each h2 gets an id for the table of contents.
+ * A quote whose first line is `[!결정]`, `[!요약]`, `[!주의]` or `[!참고]` (a title may follow) is a callout box; any
+ * other `[!…]` stays a plain quote.
  */
 export type TocItem = { id: string; text: string };
 export type Rendered = { html: string; toc: TocItem[] };
@@ -16,6 +18,8 @@ const QUOTE = /^ {0,3}> ?/;
 const ITEM = /^( *)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
 const DELIM = /^ *\|? *:?-+:? *(\| *:?-+:? *)*\|? *$/;
 const SAFE_URL = /^https?:\/\/[^\s"'<>`]+$/i;
+const CALLOUT = /^\[!(결정|요약|주의|참고)\][ \t]*(.*)$/;
+const KIND: Record<string, string> = { 결정: "decide", 요약: "sum", 주의: "warn", 참고: "note" };
 const blank = (l: string): boolean => l.trim() === "";
 const lead = (l: string): number => /^ */.exec(l)![0].length;
 
@@ -152,7 +156,12 @@ function blocks(lines: string[], toc: TocItem[] | null): string {
     if (QUOTE.test(l)) {
       const q: string[] = [];
       for (; i < lines.length && QUOTE.test(lines[i]!); i++) q.push(lines[i]!.replace(QUOTE, ""));
-      out.push(`<blockquote>${blocks(q, null)}</blockquote>`);
+      const c = CALLOUT.exec(q[0]!.trim());
+      out.push(
+        c
+          ? `<aside class="callout c-${KIND[c[1]!]}"><p class="ct"><b>${c[1]}</b>${c[2] ? ` ${inline(c[2])}` : ""}</p>${blocks(q.slice(1), null)}</aside>`
+          : `<blockquote>${blocks(q, null)}</blockquote>`,
+      );
       continue;
     }
     if (isTable(lines, i) || ITEM.test(l)) {
