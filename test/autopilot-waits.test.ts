@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { askAdd, askClose, markSent, parseOptions } from "../src/asks.ts";
 import { autopilotTick, IDLE_CHECK_MS } from "../src/autopilot.ts";
 import { readAssignments } from "../src/autopilot-store.ts";
+import { heldKeys } from "../src/autopilot-waits.ts";
 import { taskId } from "../src/roadmap.ts";
 import { HOUR, NOON_KST, setup } from "./autopilot-setup.ts";
 import { AUTOPILOT_ENV, pinEnv } from "./env-pin.ts";
@@ -14,10 +15,10 @@ const ROADMAP = "# 쿠파스\n- 담당: hongbungi\n\n## 다음 할 일\n- [ ] �
 const SHORTS = taskId("coupas", "쇼츠 대본 초안");
 const iso = (ms: number) => new Date(ms).toISOString();
 
-function world() {
-  const s = setup({ coupas: ROADMAP }, HOUR, ["hongbungi"]);
-  const ran = (at: number, text: string, outcome: string, extra: Record<string, unknown> = {}) => {
-    const start = { at: iso(at), agent: "hongbungi", text: text.slice(0, 200), until: iso(at + 1_800_000) };
+function world(roadmap = ROADMAP, bots = ["hongbungi"]) {
+  const s = setup({ coupas: roadmap }, HOUR, bots);
+  const ran = (at: number, text: string, outcome: string, extra: Record<string, unknown> = {}, agent = "hongbungi") => {
+    const start = { at: iso(at), agent, text: text.slice(0, 200), until: iso(at + 1_800_000) };
     writeFileSync(join(s.home, "delegate-runs.jsonl"), `${JSON.stringify(start)}\n`, { flag: "a" });
     const end = { ...start, outcome, output: "", endedAt: iso(at + 1000), ...extra };
     writeFileSync(join(s.home, "delegations.jsonl"), `${JSON.stringify(end)}\n`, { flag: "a" });
@@ -76,6 +77,32 @@ describe("autopilot: a bot waiting on a person's answer gets other work, and the
     w.clock += 3 * HOUR;
     await tick();
     expect(launched.filter((l) => l.text.includes("쇼츠 대본 초안"))).toHaveLength(1);
+  });
+
+  test("an answered line waits for the bot that had it: another owner idle first, or a stall, does not take it", async () => {
+    const both = `# 쿠파스\n- 담당: hongbungi, bido\n\n## 다음 할 일\n- [ ] 쇼츠 대본 초안\n- [ ] 반응 기록 표 정리\n- [ ] 주간 요약 초안\n`;
+    const { home, w, launched, ran, tick, options } = world(both, ["hongbungi", "bido"]);
+    await tick();
+    expect(launched.map((l) => [l.bot, l.text.includes("쇼츠 대본 초안")])).toEqual([
+      ["hongbungi", true],
+      ["bido", false],
+    ]);
+    ran(NOON_KST + 1000, launched[0]!.text, "ok");
+    ran(NOON_KST + 1000, launched[1]!.text, "ok", {}, "bido");
+    askAdd(home, "q-shorts", { question: "톤은?", options, blocks: `coupas:${SHORTS}`, now: NOON_KST + 2000 });
+    markSent(home, "q-shorts", "B", NOON_KST + HOUR);
+    ran(NOON_KST + HOUR, "상태 확인", "ok");
+    expect(heldKeys(home, readAssignments(home), NOON_KST + HOUR).has(`coupas:${SHORTS}`)).toBe(true);
+
+    w.clock = NOON_KST + 2 * HOUR + 10 * 60_000;
+    await tick();
+    expect(launched.slice(2).map((l) => [l.bot, l.text.split("\n")[0]!.slice(-8)])).toEqual([
+      ["bido", "주간 요약 초안"],
+    ]);
+    w.clock = NOON_KST + 3 * HOUR + 20 * 60_000;
+    await tick();
+    expect(launched[3]).toMatchObject({ bot: "hongbungi" });
+    expect(launched[3]!.text).toContain("질문 q-shorts의 답: B (차분하게)");
   });
 
   test("a line two asks block waits until both are answered", async () => {

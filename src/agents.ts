@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { shq } from "./delivery.ts";
-import { classifyFailure, type FailureKind, RETRY_DELAYS_MS } from "./failure.ts";
+import { classifyFailure, type Failure, type FailureKind, RETRY_DELAYS_MS } from "./failure.ts";
 import { grokPollMs, grokRun } from "./grokbot.ts";
 import { Refusal } from "./refusal.ts";
 import type { Exec, ExecResult } from "./runtime/exec.ts";
@@ -165,28 +165,38 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
     `${JSON.stringify({ ...start, until: new Date(at + o.timeoutMs).toISOString() })}\n`,
   );
   const deadline = at + o.timeoutMs;
-  let { d, spoke } = await runOnce(exec, agent, text, at, Math.max(deadline - o.now(), 0), o.timeoutMs);
+  const once = () => runOnce(exec, agent, text, at, Math.max(deadline - o.now(), 0), o.timeoutMs);
+  // Only an error the agent wrote to stderr is sorted: a failed run's stdout is the bot's own words, which may say
+  // anything ("added rate limiting").
+  const failureOf = (r: Run): Failure | undefined =>
+    r.d.outcome === "ok"
+      ? undefined
+      : r.d.outcome === "timeout"
+        ? { kind: "transient" }
+        : r.fromStderr
+          ? classifyFailure(r.d.output, o.now())
+          : { kind: "unknown" };
+  let run = await once();
   let attempts = 1;
   for (const pause of RETRY_DELAYS_MS) {
-    // A retry runs the whole instruction again, so only a run that never got going (nothing on stdout) is retried.
-    if (d.outcome !== "failed" || spoke || classifyFailure(d.output, o.now()).kind !== "transient") break;
+    // A retry runs the whole instruction again, so only a hermes run that never got going (nothing on stdout) is
+    // retried; never a Grok Bot's, whose request id and answer file would repeat.
+    if (agent.grok || run.spoke || run.d.outcome !== "failed" || failureOf(run)?.kind !== "transient") break;
     if (o.now() + pause >= deadline) break;
     await (o.wait ?? sleep)(pause);
-    ({ d, spoke } = await runOnce(exec, agent, text, at, Math.max(deadline - o.now(), 0), o.timeoutMs));
+    const next = await once();
     attempts++;
+    // A retry that runs out of time keeps the failure before it, which says what went wrong.
+    if (next.d.outcome === "timeout") break;
+    run = next;
   }
-  const failure =
-    d.outcome === "ok"
-      ? undefined
-      : d.outcome === "timeout"
-        ? { kind: "transient" as const }
-        : classifyFailure(d.output, o.now());
-  d = { ...d, ...failure, ...(attempts > 1 ? { attempts } : {}) };
+  const d: Delegation = { ...run.d, ...failureOf(run), ...(attempts > 1 ? { attempts } : {}) };
   const line = {
     ...start,
     outcome: d.outcome,
     code: d.code,
-    output: d.output.slice(0, 2000),
+    // A failure's cause is at the end of its output (a traceback's last line), an answer's start is what it says.
+    output: d.outcome === "ok" ? d.output.slice(0, 2000) : d.output.slice(-2000),
     ...(d.kind !== undefined ? { kind: d.kind } : {}),
     ...(d.resumeAt !== undefined ? { resumeAt: new Date(d.resumeAt).toISOString() } : {}),
     ...(attempts > 1 ? { attempts } : {}),
@@ -198,9 +208,12 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
 }
 
 /**
- * One run on the agent, killed when it outlives `ms`; a timeout says the whole delegation's `timeoutMs`. `spoke`: the
- * agent wrote something to stdout, so it may have started the work.
+ * One run on the agent. `spoke`: the agent wrote something to stdout, so it may have started the work. `fromStderr`: a
+ * failure's output is its stderr.
  */
+type Run = { readonly d: Delegation; readonly spoke: boolean; readonly fromStderr: boolean };
+
+/** One run on the agent, killed when it outlives `ms`; a timeout says the whole delegation's `timeoutMs`. */
 async function runOnce(
   exec: Exec,
   agent: Agent,
@@ -208,7 +221,7 @@ async function runOnce(
   at: number,
   ms: number,
   timeoutMs: number,
-): Promise<{ d: Delegation; spoke: boolean }> {
+): Promise<Run> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const { run, stop } = agent.grok
     ? grokRun(exec, agent.host, agent.grok, text, at, grokPollMs())
@@ -218,11 +231,12 @@ async function runOnce(
   clearTimeout(timer);
   if (result === "timeout") {
     stop();
-    return { d: { outcome: "timeout", code: null, output: `no answer within ${timeoutMs / 1000}s` }, spoke: true };
+    const d: Delegation = { outcome: "timeout", code: null, output: `no answer within ${timeoutMs / 1000}s` };
+    return { d, spoke: true, fromStderr: false };
   }
   const output = result.code === 0 ? result.stdout : (result.stderr || result.stdout).trim() || "no output";
   const d: Delegation = { outcome: result.code === 0 ? "ok" : "failed", code: result.code, output };
-  return { d, spoke: result.stdout.trim() !== "" };
+  return { d, spoke: result.stdout.trim() !== "", fromStderr: result.code !== 0 && result.stderr.trim() !== "" };
 }
 
 /** `dori delegate` exit codes: 0 the agent answered, 1 it failed or could not start, 124 it ran out of time. */

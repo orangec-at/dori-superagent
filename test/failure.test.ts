@@ -118,6 +118,24 @@ test("a retry that succeeds ends ok; a retry is skipped when its pause would pas
   expect([r.attempts, short.waits]).toEqual([2, [30_000]]);
 });
 
+test("only stderr is sorted; a retry that runs out of time keeps the failure before it; a failure logs its end", async () => {
+  const said = bots([{ code: 1, stdout: "added rate limiting middleware", stderr: "" }]);
+  expect((await delegate(said.exec, "endo", "x", said.opts())).kind).toBe("unknown");
+
+  const b = bots([fail("Gateway disconnected")]);
+  let calls = 0;
+  const hangsAfterFirst: Exec = (cmd, argv, options) =>
+    calls++ === 0
+      ? b.exec(cmd, argv, options)
+      : new Promise((resolve) => options?.onSpawn?.({ kill: () => resolve({ code: 143, stdout: "", stderr: "" }) }));
+  const r = await delegate(hangsAfterFirst, "endo", "x", b.opts(30_020));
+  expect(r).toMatchObject({ outcome: "failed", output: "Gateway disconnected", kind: "transient", attempts: 2 });
+
+  const long = bots([fail(`${"progress line\n".repeat(400)}ImportError: no chat`)]);
+  expect((await delegate(long.exec, "endo", "x", long.opts())).kind).toBe("fatal");
+  expect(String(long.log()[0]!["output"]).endsWith("ImportError: no chat")).toBe(true);
+});
+
 test("a transient failure after the bot already answered something is not retried: the work may have started", async () => {
   const b = bots([{ code: 1, stdout: "committed draft 1\n", stderr: "Gateway disconnected" }]);
   const r = await delegate(b.exec, "endo", "x", b.opts());

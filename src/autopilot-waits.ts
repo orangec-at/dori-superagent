@@ -31,9 +31,34 @@ const waitingKeys = (all: readonly Ask[]): Set<string> =>
     }),
   );
 
-/** Lines held from every hand-out: assigned and not released, resting on a limit, or blocked by an unanswered ask. */
+/**
+ * Asks answered since their line was last handed out, with that line's key and newest assignment. Lines another open
+ * ask still blocks, completed lines and finally failed ones are left out.
+ */
+function answered(
+  all: readonly Ask[],
+  latest: ReadonlyMap<string, Assignment>,
+): { ask: Ask; key: string; last?: Assignment }[] {
+  const waiting = waitingKeys(all);
+  return all.flatMap((ask) => {
+    const key = blockedKey(ask);
+    const at = resolvedAt(ask);
+    if (key === undefined || at === undefined || waiting.has(key)) return [];
+    const last = latest.get(key);
+    if (last && (last.at >= at || last.kind === "completed" || (last.kind === "release" && last.final))) return [];
+    return [{ ask, key, ...(last ? { last } : {}) }];
+  });
+}
+
+/**
+ * Lines held from every ordinary hand-out (another owner's idle turn, a stall): assigned and not released, resting on a
+ * limit, blocked by an unanswered ask, or answered and not handed out yet, which go only through `firstLines` so the
+ * answer reaches the bot.
+ */
 export function heldKeys(home: string, list: readonly Assignment[], now: number): Set<string> {
-  return new Set([...assignmentState(list, now).held, ...waitingKeys(asks(home))]);
+  const all = asks(home);
+  const { held, latest } = assignmentState(list, now);
+  return new Set([...held, ...waitingKeys(all), ...answered(all, latest).map((x) => x.key)]);
 }
 
 /** Bots resting on a rate or usage limit: a task's newest line is their rate-limit release, before its resumeAt. */
@@ -82,13 +107,9 @@ export function firstLines(
     if (line && reset && a.resumeAt! <= now && a.bot && !waiting.has(key))
       out.push({ ...line, bot: a.bot, reason: "resume", note: "사용 한도가 풀려 다시 맡김." });
   }
-  for (const ask of all) {
-    const key = blockedKey(ask);
-    const at = resolvedAt(ask);
-    const line = key === undefined || waiting.has(key) ? undefined : open(key);
-    if (line === undefined || at === undefined) continue;
-    const last = latest.get(key!);
-    if (last && (last.at >= at || last.kind === "completed" || (last.kind === "release" && last.final))) continue;
+  for (const { ask, key, last } of answered(all, latest)) {
+    const line = open(key);
+    if (line === undefined) continue;
     const bot = last?.bot ?? taskBot(line.r, line.t);
     if (bot === undefined) continue;
     const chosen = ask.options.find((o) => o.key === ask.answer)?.text;
