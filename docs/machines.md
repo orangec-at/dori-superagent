@@ -1,6 +1,6 @@
 # Machines: the board's 머신 tab and power alerts
 
-`dori machines collect` reads every computer once and writes `DORI_HOME/state/machines.json`; the board's `?tab=machines` shows it as cards (on, unseen, last checked, load / memory / disk bars, battery % and what powers it, time left). A systemd user timer runs it every minute. The same run sends a Discord message when a computer's power changes.
+`dori machines collect` reads every computer once and writes `DORI_HOME/state/machines.json`; the board's `?tab=machines` shows it as cards (the hardware line, on, unseen, last checked, load / memory / disk bars, battery % and what powers it, time left). A systemd user timer runs it every minute. The same run sends a Discord message when a computer's power changes.
 
 ## Configuration
 
@@ -14,7 +14,7 @@
     { "name": "ubuntu", "kind": "linux", "ssh": "ubuntu", "battery": true },
     { "name": "bokdora", "kind": "linux", "ssh": "bokdora", "battery": true },
     { "name": "Mac mini", "kind": "mac", "ssh": "mac@mac-macmini" },
-    { "name": "omarchy", "kind": "ping", "ping": "omarchy" }
+    { "name": "omarchy", "kind": "ping", "ping": "omarchy", "spec": "LG 14ZD980-TX56K · i5-8250U 4코어 8스레드 · 16GB · 디스크 237GB · Omarchy" }
   ]
 }
 ```
@@ -22,7 +22,25 @@
 - `kind`: `linux` reads `/proc` (uptime, load, cores, memory) and `/sys/class/power_supply/*/uevent` (any Mains or USB supply online is the charger; the system battery gives %, charging, and the time left from its energy or charge counters). `mac` reads `sysctl`, `vm_stat`, `df` on the data volume and `pmset -g ps`. `ping` only asks `tailscale ping -c 1 --until-direct=false <ping>`: seen or not.
 - `ssh`: the ssh target; absent means this computer (`sh -c` here).
 - `battery`: a laptop. Its charger and battery are what the alerts watch.
+- `spec` (optional text, up to 120 characters): the hardware written by hand. It is shown only when nothing was read, so it is for a `ping` computer (no ssh); a computer the scripts read shows what they read.
 - `alertTo`: the Discord channel id the alerts go to; absent means no alerts.
+
+## The hardware line
+
+Under each card's name: model · CPU and cores · memory · disk · OS, for example `Apple MacBookPro16,1 · i9-9880H 8코어 16스레드 · 32GB · 디스크 530GB · Fedora 44`. It is read with everything else on every run, from the same command (a few small files and sysctls, nothing worth caching), and kept in `machines.json` as `spec`; while a computer is unseen its card keeps the last one read.
+
+| | linux | mac |
+| --- | --- | --- |
+| model | `/sys/class/dmi/id/sys_vendor` (first word) + `product_name` | `sysctl -n hw.model` |
+| CPU | first `model name` of `/proc/cpuinfo`, shortened (`Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz` → `i9-9880H`) | `sysctl -n machdep.cpu.brand_string` |
+| cores, threads | `cpu cores` of `/proc/cpuinfo`, `nproc` | `sysctl -n hw.physicalcpu hw.logicalcpu` |
+| memory | `MemTotal`, rounded up to whole GB (the kernel keeps a little) | `sysctl -n hw.memsize` |
+| disk | size of `/` from `df -P` | size of the data volume from `df -P` |
+| OS | `PRETTY_NAME` of `/etc/os-release`, without `Linux` and the edition | `macOS` + `sw_vers -productVersion` |
+
+Cores are physical and threads logical: `8코어 16스레드` when they differ, `4코어` once when they are the same (or only one is known).
+
+`dori machines collect` prints the same line as `spec="…"` on each `MACHINE` line.
 
 Each read is one command (`sh -c '<script>'` over `ssh -o BatchMode=yes -o ConnectTimeout=6`) under `timeout 22`, all computers at once, so a run ends in about 25 seconds even when one is off. The scripts only read; they print no environment variable or secret.
 

@@ -1,6 +1,7 @@
 import { USAGE } from "./cli-args.ts";
 import type { Deps } from "./harness.ts";
 import { machinesConfig } from "./machines.ts";
+import { specLine } from "./machines-spec.ts";
 import { collectMachines, machinesPath } from "./machines-collect.ts";
 import { Refusal } from "./refusal.ts";
 
@@ -30,7 +31,9 @@ export async function runMachines(d: Deps, x: string | undefined): Promise<numbe
     const battery = p?.pct == null ? "" : ` battery=${p.pct}%${p.charging ? " charging" : ""}`;
     const power = p ? ` ac=${p.ac ?? "?"}${battery}` : "";
     const load = m.reading?.load ? ` load=${m.reading.load.join("/")}` : "";
-    console.log(`MACHINE ${m.name} ${m.up ? "up" : `unseen misses=${m.misses} (${m.why})`}${load}${power}`);
+    const hw = m.spec ? specLine(m.spec) : m.specNote;
+    const spec = hw ? ` spec="${hw}"` : "";
+    console.log(`MACHINE ${m.name} ${m.up ? "up" : `unseen misses=${m.misses} (${m.why})`}${load}${power}${spec}`);
   }
   const up = file.machines.filter((m) => m.up).length;
   console.log(`MACHINES ${machinesPath(home)} up=${up}/${file.machines.length} alerts=${alertTo ? "on" : "off"}`);

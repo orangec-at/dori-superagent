@@ -11,9 +11,13 @@ import {
   parseMac,
   type Reading,
 } from "./machines.ts";
+import { linuxSpec, macSpec, type Spec } from "./machines-spec.ts";
 import type { Exec, ExecResult } from "./runtime/exec.ts";
 
-/** One computer as the last collection saw it: `seenAt` the last time it answered, `misses` unanswered runs in a row. */
+/**
+ * One computer as the last collection saw it: `seenAt` the last time it answered, `misses` unanswered runs in a row,
+ * `spec` the hardware last read (kept while it is unseen), `specNote` board.json's hand-written `spec`.
+ */
 export type MachineState = {
   name: string;
   kind: MachineKind;
@@ -24,6 +28,8 @@ export type MachineState = {
   misses: number;
   why: string | null;
   reading: Reading | null;
+  spec: Spec | null;
+  specNote: string | null;
 };
 export type MachinesFile = { at: number; machines: MachineState[] };
 
@@ -61,11 +67,16 @@ const reason = (out: ExecResult): string =>
   `exit ${out.code}: ${(out.stderr.trim().split("\n")[0] ?? "") || "no answer"}`.slice(0, 200);
 const quote = (s: string): string => `'${s.replaceAll("'", `'\\''`)}'`;
 
-/** One read: a tailscale ping for a ping entry, else the kind's script (here, or as one ssh command). */
-async function readOne(exec: Exec, m: Machine): Promise<{ up: boolean; why: string | null; reading: Reading | null }> {
+type Read = { up: boolean; why: string | null; reading: Reading | null; spec: Spec | null };
+
+/**
+ * One read: a tailscale ping for a ping entry, else the kind's script (here, or as one ssh command). The hardware is
+ * read every time with the rest: a few small files and sysctls in the same command cost nothing worth caching.
+ */
+async function readOne(exec: Exec, m: Machine): Promise<Read> {
   if (m.kind === "ping") {
     const out = await run(exec, "timeout", [...LIMIT, "tailscale", "ping", "-c", "1", "--until-direct=false", m.ping!]);
-    return { up: out.code === 0, why: out.code === 0 ? null : reason(out), reading: null };
+    return { up: out.code === 0, why: out.code === 0 ? null : reason(out), reading: null, spec: null };
   }
   const script = m.kind === "mac" ? MAC_SCRIPT : LINUX_SCRIPT;
   const out =
@@ -73,8 +84,10 @@ async function readOne(exec: Exec, m: Machine): Promise<{ up: boolean; why: stri
       ? await run(exec, "timeout", [...LIMIT, "sh", "-c", script])
       : await run(exec, "timeout", [...LIMIT, "ssh", ...SSH, "--", m.ssh, `sh -c ${quote(script)}`]);
   // The script's exit code is its last line's: the output itself says whether the computer answered.
-  if (!out.stdout.includes("@@LOAD")) return { up: false, why: reason(out), reading: null };
-  return { up: true, why: null, reading: m.kind === "mac" ? parseMac(out.stdout) : parseLinux(out.stdout) };
+  if (!out.stdout.includes("@@LOAD")) return { up: false, why: reason(out), reading: null, spec: null };
+  return m.kind === "mac"
+    ? { up: true, why: null, reading: parseMac(out.stdout), spec: macSpec(out.stdout) }
+    : { up: true, why: null, reading: parseLinux(out.stdout), spec: linuxSpec(out.stdout) };
 }
 
 /**
@@ -103,6 +116,8 @@ export async function collectMachines(
       misses: r.up ? 0 : (last?.misses ?? 0) + 1,
       why: r.why,
       reading: r.reading,
+      spec: r.spec ?? last?.spec ?? null,
+      specNote: m.spec,
     };
   });
   const file = { at: o.now, machines };

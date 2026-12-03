@@ -24,14 +24,25 @@ const machine = (over: Partial<MachineState>): MachineState => ({
   misses: 0,
   why: null,
   reading: null,
+  spec: null,
+  specNote: null,
   ...over,
 });
+const MBP = {
+  model: "Apple MacBookPro16,1",
+  cpu: "i9-9880H",
+  cores: 8,
+  threads: 16,
+  memBytes: 33_337_720_832,
+  diskBytes: 569_202_327_552,
+  os: "Fedora 44",
+};
 
 /** A collection: a charging laptop, a laptop on battery at 15%, the Mac mini, a ping-only one, one gone. */
 const SAMPLE: MachinesFile = {
   at: at(1),
   machines: [
-    machine({ reading: reading({ ac: true, pct: 96, charging: true, minutes: 30 }) }),
+    machine({ reading: reading({ ac: true, pct: 96, charging: true, minutes: 30 }), spec: MBP }),
     machine({ name: "ubuntu", reading: reading({ ac: false, pct: 15, charging: false, minutes: 95 }) }),
     machine({
       name: "Mac mini",
@@ -39,8 +50,17 @@ const SAMPLE: MachinesFile = {
       battery: false,
       reading: reading({ ac: true, pct: null, charging: false, minutes: null }),
     }),
-    machine({ name: "omarchy", kind: "ping", battery: false }),
-    machine({ name: "bokdora<b>", up: false, misses: 4, seenAt: at(5), why: "exit 255: no route", reading: null }),
+    machine({ name: "omarchy", kind: "ping", battery: false, specNote: "LG 14ZD980-TX56K · Omarchy" }),
+    machine({
+      name: "bokdora<b>",
+      up: false,
+      misses: 4,
+      seenAt: at(5),
+      why: "exit 255: no route",
+      reading: null,
+      spec: { ...MBP, model: "LG <script>", cores: null, threads: null },
+      specNote: "never shown: a read spec wins",
+    }),
   ],
 };
 
@@ -63,7 +83,13 @@ test("the 머신 tab: a card per computer with its state, bars, battery words an
   expect(list).toContain("머신 5 · 켜짐 4");
   const fedora = cardOf(list, "fedora");
   expect(fedora).toContain('<span class="ast l-done">켜짐</span>');
-  expect(fedora).toContain("확인 1분 전 · 켜진 지 3일 · 코어 4");
+  expect(fedora).toContain(
+    '</header><p class="mch">Apple MacBookPro16,1 · i9-9880H 8코어 16스레드 · 32GB · 디스크 530GB · Fedora 44</p>',
+  );
+  // The hardware line already says the cores.
+  expect(fedora).toContain('<p class="mcm">확인 1분 전 · 켜진 지 3일</p>');
+  expect(cardOf(list, "Mac mini")).toContain("켜진 지 3일 · 코어 4");
+  expect(cardOf(list, "Mac mini")).not.toContain('class="mch"');
   expect(fedora).toContain(
     '<i class="bad" style="--v:90%" role="img" aria-label="load 90%"></i><em>3.60 / 2.00 / 1.00</em>',
   );
@@ -75,11 +101,15 @@ test("the 머신 tab: a card per computer with its state, bars, battery words an
   expect(cardOf(list, "Mac mini")).toContain("<b>배터리 없음</b> <span>· 전원 연결</span>");
   const ping = cardOf(list, "omarchy");
   expect(ping).toContain("tailscale 로만 확인");
+  expect(ping).toContain('<p class="mch">LG 14ZD980-TX56K · Omarchy</p>');
   expect(ping).not.toContain('class="mcb"');
   const gone = cardOf(list, "bokdora&lt;b&gt;");
-  expect(list).toContain('<article class="mc off" id="mc-bokdora&lt;b&gt;">');
+  expect(list).toContain('<article class="mca off" id="mc-bokdora&lt;b&gt;">');
   expect(gone).toContain('<span class="ast l-unknown">안 보임 4번째</span>');
   expect(gone).toContain("마지막으로 보인 때 5분 전");
+  expect(gone).toContain('<p class="mch">LG &lt;script&gt; · i9-9880H · 32GB');
+  expect(gone).not.toContain("never shown");
+  expect(html).not.toContain("LG <script>");
   expect(html).not.toContain("bokdora<b>");
   // The desktop pane holds the same cards in its grid; no composer or detail panel on this tab.
   expect(html.slice(html.indexOf('<main class="pane">'))).toContain('<div class="mcd">');
