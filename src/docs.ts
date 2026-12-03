@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type Picture, stageAssets, swapAssets } from "./doc-assets.ts";
 import { Refusal } from "./refusal.ts";
 
 /**
  * DORI_HOME/docs/<id>.md, one per document of the board's 문서 tab: a YAML front matter (`title`, `date` ISO, optional
  * `project` and one-line `summary`) over the markdown body. `dori doc add` writes them; the board only reads them.
- * A new version of an id moves the one before it to docs/.history/<id>/<time>.md.
+ * A new version of an id moves the one before it to docs/.history/<id>/<time>.md, and its pictures (doc-assets.ts)
+ * to <time>.assets/ beside it.
  */
 export type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
 export type Doc = DocMeta & { body: string };
@@ -121,7 +123,14 @@ function historyPath(home: string, id: string, date: string, at: string): string
   return path;
 }
 
-export type DocAdd = { title: string; name: string; project?: string; summary?: string; id?: string };
+export type DocAdd = {
+  title: string;
+  name: string;
+  project?: string;
+  summary?: string;
+  id?: string;
+  pictures?: Picture[];
+};
 
 /** Writes the document (the source's own front matter dropped) and answers its id; an older version goes to .history. */
 export function addDoc(home: string, source: string, o: DocAdd, now: number): string {
@@ -144,7 +153,10 @@ export function addDoc(home: string, source: string, o: DocAdd, now: number): st
   const path = join(dir(home), `${id}.md`);
   // The new version is written in full before the old one moves, so the link never answers "not found" in between.
   writeFileSync(`${path}.tmp`, `---\n${head.join("\n")}\n---\n${body}`);
-  if (existsSync(path)) renameSync(path, historyPath(home, id, readDoc(home, id)?.date ?? "", at));
+  const stage = stageAssets(home, id, o.pictures ?? []);
+  const old = existsSync(path) ? historyPath(home, id, readDoc(home, id)?.date ?? "", at) : null;
+  if (old) renameSync(path, old);
+  swapAssets(home, id, stage, old);
   renameSync(`${path}.tmp`, path);
   return id;
 }

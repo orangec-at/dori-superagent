@@ -5,8 +5,8 @@ import { inline, renderMd } from "./docs-md.ts";
 /**
  * The open document reads like an artifact, on a phone first: a card on top (title, one-line summary, date and project),
  * 17px text at line height 1.75 in a 42rem measure, Korean kept whole per word, a long link broken anywhere. A wide table
- * scrolls in its own box under a header row that stays; callouts are tinted by kind; light and dark follow the system,
- * and print drops the board around the article.
+ * scrolls in its own box under a header row that stays; callouts are tinted by kind; a picture shrinks to the column
+ * and opens full size on a tap; light and dark follow the system, and print drops the board around the article.
  */
 export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .md{width:100%;max-width:calc(42rem + 40px);margin:0 auto;padding:22px 20px 80px;font-size:17px;line-height:1.75;word-break:keep-all;overflow-wrap:break-word}
@@ -18,6 +18,7 @@ export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .md p,.md ul,.md ol,.md blockquote,.md pre,.md .tbl{margin:0 0 1.15em}.md ul,.md ol{padding-left:1.35em}.md li{margin:.35em 0}.md li>ul,.md li>ol{margin:.35em 0}.md li::marker{color:var(--muted)}
 .md blockquote{margin-left:0;padding:.1em 0 .1em 1em;border-left:3px solid var(--line);color:var(--muted)}.md hr{border:0;border-top:1px solid var(--line);margin:2.4em 0}
 .md a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+.md .fig{display:block;margin:0 0 1.15em;text-decoration:none}.md li .fig,.md td .fig{margin:.3em 0}.md img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r)}
 .md a:focus-visible,.toc summary:focus-visible{outline:2px solid var(--link);outline-offset:2px;border-radius:var(--r-xs)}
 .md code{font:.86em/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,var(--text) 8%,transparent);padding:.12em .38em;border-radius:var(--r-xs);overflow-wrap:anywhere}
 .md pre{overflow-x:auto;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);word-break:normal}.md pre code{padding:0;background:none;font-size:13.5px;line-height:1.6;white-space:pre;overflow-wrap:normal}
@@ -32,7 +33,7 @@ export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .toc ol{margin:8px 0 4px;padding-left:1.4em}.toc li{margin:.4em 0}.toc a{color:var(--text);text-decoration:none}
 @media print{:root{--bg:#fff;--panel:#f4f5f4;--text:#111;--muted:#555;--line:#d6dad9;--link:#111}.list,.rec-h,.toc,#news{display:none!important}.app{display:block!important}
 .pane{min-height:0}.md{max-width:none;padding:0;font-size:11pt;line-height:1.6}.md .tbl{overflow:visible;max-height:none}.md th{position:static}
-.callout,.md pre,.md tr{break-inside:avoid}.md h2,.md h3{break-after:avoid}}`;
+.callout,.md pre,.md tr,.md .fig{break-inside:avoid}.md h2,.md h3{break-after:avoid}}`;
 
 /** A body opening with `# 제목` gives the card its title; that line is not drawn twice. */
 const LEAD_H1 = /^\s*#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*(?:\n|$)/;
@@ -77,7 +78,7 @@ export function docPane(v: DocsView | null): string {
   if (!v?.open) return `<p class="note">문서를 고르면 여기서 읽어요.</p>`;
   const d = v.open;
   const h1 = LEAD_H1.exec(d.body);
-  const { html, toc } = renderMd(h1 ? d.body.slice(h1[0].length) : d.body);
+  const { html, toc } = renderMd(h1 ? d.body.slice(h1[0].length) : d.body, d.id);
   const facts = [d.date ? `${kstOf(d.date, 16)} KST` : "", d.project ?? ""].filter(Boolean);
   const card =
     `<header class="dhead"><h1>${h1 ? inline(h1[1]!) : esc(d.title)}</h1>` +
