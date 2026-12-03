@@ -122,6 +122,9 @@ describe("autopilot: a bot waiting on a person's answer gets other work, and the
     w.clock += 3 * HOUR;
     await tick();
     expect(launched.filter((l) => l.text.includes("쇼츠 대본 초안"))).toHaveLength(1);
+    const shorts = launched.find((l) => l.text.includes("쇼츠 대본 초안"))!;
+    expect(shorts.text).toContain("질문 q-tone의 답: A (밝게).");
+    expect(shorts.text).toContain("질문 q-len의 답: B (차분하게).");
   });
 });
 
@@ -132,7 +135,7 @@ describe("autopilot: failures are handled by kind", () => {
     const lines: string[] = [];
     for (let i = 0; i < 3; i++) {
       const handed = launched.at(-1)!;
-      ran(w.clock + 1000, handed.text, "failed", { output: "usage limit reached" });
+      ran(w.clock + 1000, handed.text, "failed", { kind: "ratelimit", output: "usage limit reached" });
       w.clock += IDLE_CHECK_MS;
       lines.push((await tick())[0]!);
       w.clock += HOUR;
@@ -151,7 +154,11 @@ describe("autopilot: failures are handled by kind", () => {
     const { home, w, launched, ran, tick } = world();
     await tick();
     const reset = NOON_KST + HOUR;
-    ran(NOON_KST + 1000, launched[0]!.text, "failed", { output: `Claude usage limit reached. resets ${iso(reset)}` });
+    ran(NOON_KST + 1000, launched[0]!.text, "failed", {
+      kind: "ratelimit",
+      resumeAt: iso(reset),
+      output: `Claude usage limit reached. resets ${iso(reset)}`,
+    });
     w.clock += IDLE_CHECK_MS;
     expect((await tick())[0]).toBe(
       `[AUTOPILOT 한도] hongbungi coupas: 쇼츠 대본 초안 (failed: Claude usage limit reached. resets ${iso(reset)}) -> 재시도 안 함, ${iso(reset).slice(0, 16)}Z에 자동 재개`,

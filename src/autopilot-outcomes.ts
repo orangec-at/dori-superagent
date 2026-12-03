@@ -15,7 +15,7 @@ import {
   readAssignments,
   recordAssignment,
 } from "./autopilot-store.ts";
-import { causeLine, classifyFailure, type Failure } from "./failure.ts";
+import { causeLine, DEFAULT_RESUME_MS, type Failure } from "./failure.ts";
 import type { Deps } from "./harness.ts";
 import type { Roadmap } from "./roadmap.ts";
 
@@ -32,7 +32,7 @@ type Ended = { readonly outcome: string; readonly failure?: Failure; readonly ca
 
 /**
  * "ok", a failure outcome with its kind and cause line, or undefined while the delegation may still be running. A
- * delegations.jsonl line written before kinds were recorded is classified from its output.
+ * delegations.jsonl line written before kinds were recorded is `unknown` (its output kept only its start).
  */
 function outcomeOf(d: Deps, a: Assignment): Ended | undefined {
   const home = d.store.root;
@@ -47,7 +47,7 @@ function outcomeOf(d: Deps, a: Assignment): Ended | undefined {
         ? { kind: end.kind, ...(end.resumeAt !== undefined ? { resumeAt: end.resumeAt } : {}) }
         : end.outcome === "timeout"
           ? { kind: "transient" }
-          : classifyFailure(end.output, d.now());
+          : { kind: "unknown" };
     return { outcome: end.outcome, failure, cause: causeLine(end.output) };
   }
   const start = delegateRuns(home).findLast(ours);
@@ -110,7 +110,7 @@ export async function checkOutcomes(d: Deps, roadmaps: readonly Roadmap[]): Prom
       return `[AUTOPILOT 실패] ${head} (한도 ${MAX_LIMITS}번 연속: ${cause}) -> 멈춤: 한도가 아닌 고정 오류일 수 있으니 확인해 주세요`;
     }
     if (kind === "ratelimit") {
-      const resumeAt = failure?.resumeAt ?? d.now();
+      const resumeAt = failure?.resumeAt ?? d.now() + DEFAULT_RESUME_MS;
       recordAssignment(home, { ...base, resumeAt });
       const when = new Date(resumeAt).toISOString().slice(0, 16);
       return `[AUTOPILOT 한도] ${head} (${outcome}: ${cause}) -> 재시도 안 함, ${when}Z에 자동 재개`;

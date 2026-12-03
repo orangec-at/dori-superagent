@@ -162,7 +162,7 @@ export function askClose(home: string, id: string, now: number, answer?: string)
     ...ask,
     status: "closed",
     closedAt: ask.closedAt ?? now,
-    ...(chosen !== undefined && chosen !== ask.answer ? { answer: chosen, answeredAt: now } : {}),
+    ...(chosen !== undefined && chosen !== ask.answer ? { answer: chosen, answeredAt: ask.answeredAt ?? now } : {}),
   };
   save(home, closed);
   return closed;

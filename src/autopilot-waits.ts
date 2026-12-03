@@ -119,16 +119,21 @@ export function firstLines(
     const bot = line && reset && a.resumeAt! <= now && !waiting.has(key) ? botFor(line, a.bot) : undefined;
     if (line && bot) out.push({ ...line, bot, reason: "resume", note: "사용 한도가 풀려 다시 맡김." });
   }
-  for (const { ask, key, last } of answered(all, latest)) {
+  // One line per key, carrying every answer that unblocked it: a bot handed only the first would guess the rest.
+  const byKey = new Map<string, { asks: Ask[]; last?: Assignment }>();
+  for (const { ask, key, last } of answered(all, latest))
+    byKey.set(key, { asks: [...(byKey.get(key)?.asks ?? []), ask], ...(last ? { last } : {}) });
+  for (const [key, { asks: done, last }] of byKey) {
     const line = open(key);
     const bot = line === undefined ? undefined : botFor(line, last?.bot);
     if (line === undefined || bot === undefined) continue;
-    const chosen = ask.options.find((o) => o.key === ask.answer)?.text;
-    const note =
-      ask.answer === undefined
-        ? `질문 ${ask.id}가 닫혔다. 막혔던 이 일을 이어서 해.`
-        : `질문 ${ask.id}의 답: ${ask.answer}${chosen ? ` (${chosen})` : ""}. 이 답대로 막혔던 이 일을 이어서 해.`;
-    out.push({ ...line, bot, reason: "answered", note });
+    const told = done.map((ask) => {
+      const chosen = ask.options.find((o) => o.key === ask.answer)?.text;
+      return ask.answer === undefined
+        ? `질문 ${ask.id}가 닫혔다.`
+        : `질문 ${ask.id}의 답: ${ask.answer}${chosen ? ` (${chosen})` : ""}.`;
+    });
+    out.push({ ...line, bot, reason: "answered", note: `${told.join(" ")} 이 답대로 막혔던 이 일을 이어서 해.` });
   }
   return out;
 }
