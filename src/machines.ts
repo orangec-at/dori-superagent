@@ -20,7 +20,12 @@ export type Machine = {
 };
 export type MachinesConfig = { list: Machine[]; alertTo: string | null };
 
-/** Battery and charger: `ac` the charger has power (null: unknown), `minutes` to empty on battery or to full charging. */
+/**
+ * Battery and charger: `ac` the charger has power (null: unknown), `minutes` to empty on battery or to full charging.
+ * A reading's `memFreeBytes` / `diskFreeBytes` are what is left, read as bytes; `memPct` / `diskPct` come from the same
+ * numbers and the totals (the spec's `memBytes` / `diskBytes`), so the bar and its words agree. A machines.json written
+ * before these were read has no `memFreeBytes` / `diskFreeBytes`.
+ */
 export type Power = { ac: boolean | null; pct: number | null; charging: boolean; minutes: number | null };
 export type Reading = {
   uptimeS: number | null;
@@ -28,6 +33,8 @@ export type Reading = {
   cpus: number | null;
   memPct: number | null;
   diskPct: number | null;
+  memFreeBytes?: number | null;
+  diskFreeBytes?: number | null;
   power: Power | null;
 };
 
@@ -65,7 +72,7 @@ export const LINUX_SCRIPT = [
   "echo @@UPTIME; cat /proc/uptime",
   "echo @@LOAD; cat /proc/loadavg",
   "echo @@CPUS; nproc",
-  "echo @@MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo",
+  "echo @@MEM; grep -E '^(MemTotal|MemAvailable|MemFree|Buffers|Cached):' /proc/meminfo",
   "echo @@DISK; df -P / | tail -n 1",
   "echo @@MODEL; cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null",
   "echo @@CPU; grep -E '^(model name|cpu cores)' /proc/cpuinfo | head -n 2",
@@ -102,13 +109,20 @@ export const num = (s: string | null | undefined): number | null => {
   const n = s === null || s === undefined ? Number.NaN : Number.parseFloat(s);
   return Number.isFinite(n) ? n : null;
 };
-const pct = (used: number, total: number): number | null => (total > 0 ? Math.round((used / total) * 100) : null);
+/** What is left and the share in use, from one total and one free count. */
+const room = (total: number | null, free: number | null): { free: number | null; pct: number | null } =>
+  total && total > 0 && free !== null
+    ? { free, pct: Math.round(((total - free) / total) * 100) }
+    : { free: null, pct: null };
 const loadOf = (s: string | null): [number, number, number] | null => {
   const [a, b, c] = (s ?? "").replace(/[{}]/g, " ").trim().split(/\s+/).map(Number);
   return a !== undefined && b !== undefined && c !== undefined && [a, b, c].every(Number.isFinite) ? [a, b, c] : null;
 };
-/** `df -P` line: the capacity column. */
-const diskOf = (s: string | null): number | null => num(/\s(\d+)%\s/.exec(`${s ?? ""} `)?.[1]);
+/** `df -P` line: size and available, in blocks of `block` bytes (1024 on linux, 512 on a Mac). */
+const diskOf = (s: string | null, block: number): { free: number | null; pct: number | null } => {
+  const m = /\s(\d+)\s+\d+\s+(\d+)\s+\d+%\s/.exec(`${s ?? ""} `);
+  return room(m ? Number(m[1]) * block : null, m ? Number(m[2]) * block : null);
+};
 /** One /sys/class/power_supply uevent as its POWER_SUPPLY_ keys. */
 const uevent = (text: string): Record<string, string> =>
   Object.fromEntries(
@@ -139,13 +153,20 @@ export function linuxPower(uevents: string[]): Power | null {
 export function parseLinux(stdout: string): Reading {
   const all = parts(stdout);
   const mem = part(all, "MEM") ?? "";
-  const kb = (k: string): number => num(new RegExp(`${k}:\\s+(\\d+)`).exec(mem)?.[1]) ?? 0;
+  const kb = (k: string): number | null => num(new RegExp(`^${k}:\\s+(\\d+)`, "m").exec(mem)?.[1]);
+  // MemAvailable is the kernel's own estimate (3.14+); before it, free plus the caches it can drop.
+  const avail = kb("MemAvailable") ?? ((kb("MemFree") ?? 0) + (kb("Buffers") ?? 0) + (kb("Cached") ?? 0) || null);
+  const total = kb("MemTotal");
+  const memory = room(total === null ? null : total * 1024, avail === null ? null : avail * 1024);
+  const disk = diskOf(part(all, "DISK"), 1024);
   return {
     uptimeS: num(part(all, "UPTIME")?.split(/\s+/)[0]),
     load: loadOf(part(all, "LOAD")?.split(/\s+/).slice(0, 3).join(" ") ?? null),
     cpus: num(part(all, "CPUS")),
-    memPct: pct(kb("MemTotal") - kb("MemAvailable"), kb("MemTotal")),
-    diskPct: diskOf(part(all, "DISK")),
+    memPct: memory.pct,
+    diskPct: disk.pct,
+    memFreeBytes: memory.free,
+    diskFreeBytes: disk.free,
     power: linuxPower(all.filter(([k]) => k === "PS").map(([, v]) => v)),
   };
 }
@@ -173,12 +194,18 @@ export function parseMac(stdout: string): Reading {
   const used = (pages("Pages active") + pages("Pages wired down") + pages("Pages occupied by compressor")) * page;
   const boot = num(/sec = (\d+)/.exec(part(all, "BOOT") ?? "")?.[1]);
   const now = num(part(all, "NOW"));
+  const size = num(part(all, "MEMSIZE"));
+  // Left is what active, wired and compressed pages do not hold (free, inactive, speculative): the same split as memPct.
+  const memory = room(size, size === null ? null : Math.max(0, size - used));
+  const disk = diskOf(part(all, "DISK"), 512);
   return {
     uptimeS: boot !== null && now !== null ? now - boot : null,
     load: loadOf(part(all, "LOAD")),
     cpus: num(part(all, "CPUS")),
-    memPct: pct(used, num(part(all, "MEMSIZE")) ?? 0),
-    diskPct: diskOf(part(all, "DISK")),
+    memPct: memory.pct,
+    diskPct: disk.pct,
+    memFreeBytes: memory.free,
+    diskFreeBytes: disk.free,
     power: macPower(part(all, "PMSET") ?? ""),
   };
 }

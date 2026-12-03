@@ -2,6 +2,17 @@
 
 `dori machines collect` reads every computer once and writes `DORI_HOME/state/machines.json`; the board's `?tab=machines` shows it as cards (the hardware line, on, unseen, last checked, load / memory / disk bars, battery % and what powers it, time left). A systemd user timer runs it every minute. The same run sends a Discord message when a computer's power changes.
 
+## Memory and disk bars
+
+The bar is the share in use; the words beside it say what is left of the total, `남은 5.4GB / 32GB` (one decimal under 10GB, whole GB up to 1TB, then TB: `남은 1.2TB / 1.8TB`). What is left is read in bytes, and the bar's % comes from the same two numbers, so they always agree:
+
+| | linux | mac |
+| --- | --- | --- |
+| memory left | `MemAvailable` of `/proc/meminfo` (a kernel without it: `MemFree` + `Buffers` + `Cached`) | `hw.memsize` minus active, wired and compressed pages of `vm_stat` |
+| disk left | `Avail` of `df -P /` | `Avail` of `df -P` on the data volume |
+
+The totals are the hardware line's (memory rounded up to the size sold). A Mac's data volume shares its APFS container with the other volumes, so in use there is the size minus what is available, which can be more than `df`'s own capacity column. A `machines.json` written before these were read shows the % as before.
+
 ## Configuration
 
 `DORI_HOME/board.json`, key `machines` (the 사무실 tab's `office.remotes` is a separate list and is not read or changed):

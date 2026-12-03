@@ -1,6 +1,6 @@
 import type { MachineState, MachinesFile } from "./machines-collect.ts";
 import type { Power } from "./machines.ts";
-import { specLine } from "./machines-spec.ts";
+import { sizeText, specLine } from "./machines-spec.ts";
 import { ago, esc } from "./board-thread-html.ts";
 
 /** The 머신 tab: a card per computer, one per line on a phone, a grid on a desktop's pane. `.mc` is the 사무실 tab's. */
@@ -30,6 +30,10 @@ function bar(label: string, value: number, shown: string): string {
   const tone = v >= 90 ? ' class="bad"' : v >= 75 ? ' class="hot"' : "";
   return `<div class="mcb"><span>${label}</span><i${tone} style="--v:${v}%" role="img" aria-label="${label} ${v}%"></i><em>${esc(shown)}</em></div>`;
 }
+
+/** A memory or disk bar's words: what is left of the total; a machines.json from before that was read says the %. */
+const left = (pct: number, free: number | null | undefined, total: number | null | undefined, up = false): string =>
+  free != null && total ? `남은 ${sizeText(free)} / ${sizeText(total, up)}` : `${pct}%`;
 
 /** The battery line: its %, what powers the computer now, and the time left (to empty, or to full while charging). */
 function powerLine(battery: boolean, p: Power | null | undefined): string {
@@ -74,8 +78,8 @@ function card(m: MachineState, now: number): string {
   const bars = r
     ? [
         r.load && r.cpus ? bar("load", (r.load[0] / r.cpus) * 100, r.load.map((x) => x.toFixed(2)).join(" / ")) : "",
-        r.memPct !== null ? bar("메모리", r.memPct, `${r.memPct}%`) : "",
-        r.diskPct !== null ? bar("디스크", r.diskPct, `${r.diskPct}%`) : "",
+        r.memPct !== null ? bar("메모리", r.memPct, left(r.memPct, r.memFreeBytes, m.spec?.memBytes, true)) : "",
+        r.diskPct !== null ? bar("디스크", r.diskPct, left(r.diskPct, r.diskFreeBytes, m.spec?.diskBytes)) : "",
       ].join("")
     : "";
   // What was read wins; board.json's `spec` is only for a computer nothing could be read from (a ping entry).
