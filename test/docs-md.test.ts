@@ -73,3 +73,15 @@ test("callouts: [!결정] [!요약] [!주의] [!참고] draw a tinted box with a
   expect(html("> [!참고]\n> 근거")).toContain('class="callout c-note"');
   expect(html("> [!NOTE]\n> 그대로")).toBe("<blockquote><p>[!NOTE]\n그대로</p></blockquote>");
 });
+
+test("a ```mermaid fence is a pre.mermaid with its source escaped as text; other fences stay code", () => {
+  expect(html('```mermaid\nflowchart LR\n  a[<b>가</b>] -->|"x"| b & c\n```')).toBe(
+    '<pre class="mermaid">flowchart LR\n  a[&lt;b&gt;가&lt;/b&gt;] --&gt;|&quot;x&quot;| b &amp; c</pre>',
+  );
+  const evil = html('```mermaid\ngraph TD\n  a["<script>alert(1)</script>"] --> b\n<img src=x onerror=alert(1)>\n```');
+  expect(evil).not.toMatch(/<(script|img)[\s>]/);
+  expect(evil).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  expect(html("```js\nflowchart LR\n```")).toBe('<pre><code class="lang-js">flowchart LR</code></pre>');
+  expect(html("```\ngraph TD\n```")).toBe("<pre><code>graph TD</code></pre>");
+  expect(html("```Mermaid\ngraph TD\n```")).toBe('<pre><code class="lang-Mermaid">graph TD</code></pre>');
+});
