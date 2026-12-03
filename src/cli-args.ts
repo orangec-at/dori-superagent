@@ -101,6 +101,9 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               DOC <id> <link> (board.json "publicUrl" in front, else the path alone);
                                               doc list shows them, newest first; --image (png/jpg/webp, 10 MB, repeatable)
                                               goes to docs/assets/<id>/ and shows where the text says ![alt](assets/F.png)
+  dori machines collect                       read each computer of board.json machines.list (ssh, read-only, no secrets)
+                                              into DORI_HOME/state/machines.json for the board's 머신 tab and send each
+                                              power change once to machines.alertTo (docs/machines.md)
   dori reply <address> <text> [--file F ...]  answer a front end: slack:<channel>:<thread_ts> (files too),
                                               discord:<channel>, hermes:<machine>/<profile> (its Bot Chat);
                                               REPLIED, or REPLY_FAILED <address>: <reason> and exit 1
