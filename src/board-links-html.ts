@@ -11,10 +11,10 @@ export const LINKS_STYLE = `.lkm{overflow-x:auto;padding:4px 0 12px}.lkm svg{dis
 .lkm text{fill:var(--text);font-family:inherit}.lkm .mu{fill:var(--muted)}.lkm .nd{fill:var(--panel);stroke:var(--line)}
 .lkm .nd.lead{stroke:var(--needs)}.lkm .ch{fill:var(--bubble);stroke:var(--line)}.lkm .gp{fill:none;stroke:var(--line);stroke-dasharray:4 4}
 .lkm .e{fill:none;stroke:var(--idle);stroke-width:1.5}.lkm .e.sd{stroke-dasharray:5 4}.lkm .ar{fill:var(--idle)}.lkm .un{fill:var(--needs)}
-.lkl{display:flex;flex-direction:column;gap:8px;padding:0 4px}.lkc{display:flex;gap:10px;padding:10px 12px;border-radius:14px;background:var(--panel);color:var(--text)}
+.lkl{display:flex;flex-direction:column;gap:8px;padding:0 4px}.lkc{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);box-shadow:var(--sh-1);color:var(--text)}
 .lkc .rb b{display:block;font-weight:600}.lkc .rs{white-space:normal}.lkx{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.lkx span{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--bubble);color:var(--muted)}.lkx .cl{color:var(--text)}.lkx .un{color:var(--needs)}
-.lku{margin:6px 10px;padding-left:18px;color:var(--muted);font-size:13px}.thread.lkt{max-width:none}
+.lkx span{font-size:var(--fs-xs);padding:1px 8px;border-radius:var(--r-pill);background:var(--bubble);color:var(--muted)}.lkx .cl{color:var(--text)}.lkx .un{color:var(--needs)}
+.lku{margin:6px 10px;padding-left:18px;color:var(--muted);font-size:var(--fs-sm)}.thread.lkt{max-width:none}
 @media (min-width:1024px){.app.lk{grid-template-columns:320px minmax(0,1fr)}}
 @media (min-width:768px) and (max-width:1023px){.app.lk{grid-template-columns:minmax(0,1fr)}.app.lk .list{position:static;height:auto;overflow:visible;border-right:0;padding-bottom:0}
 .app.lk .list>:not(.lh):not(.tabs){display:none}}`;
