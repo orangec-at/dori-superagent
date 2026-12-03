@@ -91,7 +91,10 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               Tailscale-User-Login (DORI_HOME/board.json allow) and go to the lead's inbox
   dori ask <id> --question Q --option A=T [--option B=T ...] [--recommend A] [--link URL]
      [--for jaeil|bokyung] [--project P]      put a decision on the board (--for: who answers, default jaeil; bokyung's are
-                                              read only on the board); ask close <id> takes it off, ask list shows them
+     [--blocks 'project:taskid what waits']   read only on the board); ask close <id> [--answer A] takes it off and keeps
+                                              the choice (the board's answer is kept too), ask list shows them, ask stats
+                                              counts open asks by age and how often the recommendation was chosen;
+                                              --blocks names the work the answer unblocks (docs/autopilot.md)
   dori doc add <file.md> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name]
                                               put a markdown document on the board's 문서 tab (DORI_HOME/docs/<id>.md; the
                                               same id again keeps the old one in docs/.history/<id>/) and print
