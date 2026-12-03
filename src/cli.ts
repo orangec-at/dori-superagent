@@ -18,6 +18,7 @@ import { Refusal } from "./refusal.ts";
 import { runMigrate } from "./migrate.ts";
 import { serveDashboard } from "./serve.ts";
 import { runBoardCommand } from "./cli-board.ts";
+import { runMachines } from "./cli-machines.ts";
 import { runHandoff, runWatchdog } from "./cli-watch.ts";
 import { refuseForStanding, runLead } from "./cli-lead.ts";
 import { ReplyError, reply } from "./reply.ts";
@@ -27,7 +28,7 @@ import { ConfigError as RuntimeConfigError, RuntimeChoiceError } from "./runtime
 import { parseRef } from "./runtime/types.ts";
 import type { Role } from "./store-types.ts";
 const COMMANDS = new Set(
-  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog".split(
+  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog machines".split(
     " ",
   ),
 );
@@ -183,6 +184,8 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
     case "board":
     case "doc":
       return runBoardCommand(d, a, cmd, x);
+    case "machines":
+      return runMachines(d, x);
     case "reply": {
       const address = need(x, "reply address");
       const files = a.flags.get("file") ?? [];
