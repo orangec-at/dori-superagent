@@ -6,12 +6,14 @@ import type { Power } from "../src/machines.ts";
 import { HOST, NOW, PHONE, start, tailnet } from "./board-setup.ts";
 
 const at = (minutesAgo: number): number => NOW - minutesAgo * 60_000;
-const reading = (power: Power) => ({
+/** `left: false` is a machines.json written before what is left was read. */
+const reading = (power: Power, left = true) => ({
   uptimeS: 3 * 86_400,
   load: [3.6, 2, 1] as [number, number, number],
   cpus: 4,
   memPct: 62,
   diskPct: 93,
+  ...(left ? { memFreeBytes: 5.4 * 2 ** 30, diskFreeBytes: 40 * 2 ** 30 } : {}),
   power,
 });
 const machine = (over: Partial<MachineState>): MachineState => ({
@@ -43,7 +45,11 @@ const SAMPLE: MachinesFile = {
   at: at(1),
   machines: [
     machine({ reading: reading({ ac: true, pct: 96, charging: true, minutes: 30 }), spec: MBP }),
-    machine({ name: "ubuntu", reading: reading({ ac: false, pct: 15, charging: false, minutes: 95 }) }),
+    machine({
+      name: "ubuntu",
+      reading: reading({ ac: false, pct: 15, charging: false, minutes: 95 }, false),
+      spec: MBP,
+    }),
     machine({
       name: "Mac mini",
       kind: "mac",
@@ -93,7 +99,14 @@ test("the 머신 tab: a card per computer with its state, bars, battery words an
   expect(fedora).toContain(
     '<i class="bad" style="--v:90%" role="img" aria-label="load 90%"></i><em>3.60 / 2.00 / 1.00</em>',
   );
-  expect(fedora).toContain('<i class="bad" style="--v:93%" role="img" aria-label="디스크 93%">');
+  expect(fedora).toContain(
+    '<i class="bad" style="--v:93%" role="img" aria-label="디스크 93%"></i><em>남은 40GB / 530GB</em>',
+  );
+  expect(fedora).toContain('aria-label="메모리 62%"></i><em>남은 5.4GB / 32GB</em>');
+  // An old machines.json (ubuntu), or no total known (Mac mini, no spec): the % as before.
+  expect(cardOf(list, "ubuntu")).toContain('aria-label="메모리 62%"></i><em>62%</em>');
+  expect(cardOf(list, "ubuntu")).toContain('aria-label="디스크 93%"></i><em>93%</em>');
+  expect(cardOf(list, "Mac mini")).toContain('aria-label="디스크 93%"></i><em>93%</em>');
   expect(fedora).toContain("🔋 96%</b> <span>· 충전 중 · 다 차기까지 30분</span>");
   expect(cardOf(list, "ubuntu")).toContain(
     '<b class="low">🔋 15%</b> <span>· 배터리로 돌아가는 중 · 충전기 없음 · 남은 시간 1시간 35분</span>',

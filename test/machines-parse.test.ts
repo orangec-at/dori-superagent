@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { linuxPower, macPower, parseLinux, parseMac } from "../src/machines.ts";
-import { cpuName, linuxSpec, macSpec, specLine } from "../src/machines-spec.ts";
+import { cpuName, linuxSpec, macSpec, sizeText, specLine } from "../src/machines-spec.ts";
 
 /** What LINUX_SCRIPT printed on the ubuntu laptop (ADP1 + BAT1, plugged in, full). */
 const UBUNTU = `@@UPTIME
@@ -44,8 +44,17 @@ test("a linux reading: uptime, load, cores, memory and disk use, and the charger
     cpus: 4,
     memPct: 34,
     diskPct: 88,
+    memFreeBytes: 5314896 * 1024,
+    diskFreeBytes: 14668440 * 1024,
     power: { ac: true, pct: 98, charging: false, minutes: null },
   });
+});
+
+test("linux memory left: MemAvailable, or free plus buffers and cache on a kernel without it; % from the same bytes", () => {
+  const old = parseLinux(
+    "@@LOAD\n0 0 0\n@@MEM\nMemTotal:  1000000 kB\nMemFree:  100000 kB\nBuffers:  50000 kB\nCached:  250000 kB\nSwapCached:  9 kB\n",
+  );
+  expect(old).toMatchObject({ memFreeBytes: 400000 * 1024, memPct: 60 });
 });
 
 test("the battery's time: to empty on battery (energy or charge counters), to full charging; a mouse is not it", () => {
@@ -108,7 +117,16 @@ test("CPU names: the marketing words and the clock go, the model stays", () => {
 
 test("a broken or partial answer reads as unknown values, never as numbers it did not print", () => {
   const r = parseLinux("@@LOAD\nbusy\n@@MEM\n@@DISK\n");
-  expect(r).toEqual({ uptimeS: null, load: null, cpus: null, memPct: null, diskPct: null, power: null });
+  expect(r).toEqual({
+    uptimeS: null,
+    load: null,
+    cpus: null,
+    memPct: null,
+    diskPct: null,
+    memFreeBytes: null,
+    diskFreeBytes: null,
+    power: null,
+  });
   expect(linuxSpec("@@LOAD\nbusy\n@@MEM\n@@DISK\n@@MODEL\n@@CPU\n@@OS\n")).toBeNull();
   expect(macSpec("@@LOAD\nbusy\n")).toBeNull();
 });
@@ -151,7 +169,10 @@ test("a Mac reading: uptime from the boot time, vm_stat pages for memory, the da
     load: [1.39, 1.34, 1.41],
     cpus: 10,
     memPct: 63,
-    diskPct: 71,
+    // APFS volumes share the container: in use is size minus available (78%), not df's own capacity column (71%).
+    diskPct: 78,
+    memFreeBytes: 17179869184 - (349279 + 111752 + 195964) * 16384,
+    diskFreeBytes: 211067504 * 512,
     power: { ac: true, pct: null, charging: false, minutes: null },
   });
 });
@@ -192,4 +213,14 @@ test("pmset on a MacBook: on battery with time left, charging, and no estimate y
     charging: false,
     minutes: null,
   });
+});
+
+test("sizes: one decimal under 10GB, whole GB up to 1TB, TB with one decimal from there; memory rounds up", () => {
+  const GB = 2 ** 30;
+  expect(sizeText(5.4 * GB)).toBe("5.4GB");
+  expect(sizeText(0.3 * GB)).toBe("0.3GB");
+  expect(sizeText(12.3 * GB)).toBe("12GB");
+  expect(sizeText(530.4 * GB)).toBe("530GB");
+  expect(sizeText(1.83 * 1024 * GB)).toBe("1.8TB");
+  expect(sizeText(31.05 * GB, true)).toBe("32GB");
 });

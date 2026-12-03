@@ -32,18 +32,27 @@ export const cpuName = (s: string): string =>
 const text = (s: string | null | undefined): string | null => (s?.trim() ? s.trim() : null);
 const specOf = (s: Spec): Spec | null => (Object.values(s).some((v) => v !== null) ? s : null);
 
+/**
+ * A size in GB (2^30 bytes): one decimal under 10GB, TB with one decimal from 1TB. `up` rounds up to whole GB, for
+ * memory: it reads a little under what is installed (the kernel keeps some), so this gives the size sold.
+ */
+export function sizeText(b: number, up = false): string {
+  const gb = b / 2 ** 30;
+  if (gb >= 1024) return `${(gb / 1024).toFixed(1)}TB`;
+  if (up) return `${Math.ceil(gb)}GB`;
+  return gb < 10 ? `${gb.toFixed(1)}GB` : `${Math.round(gb)}GB`;
+}
+
 /** The hardware line of a card and of `dori machines collect`: "Apple MacBookPro16,1 · i9-9880H 16코어 · 32GB · …". */
 export function specLine(s: Spec): string {
-  const gb = (b: number, up: boolean): string => `${up ? Math.ceil(b / 2 ** 30) : Math.round(b / 2 ** 30)}GB`;
   const count = s.cores && s.threads && s.threads !== s.cores ? `${s.cores}코어 ${s.threads}스레드` : null;
   const cores = s.cores ?? s.threads;
   const cpu = [s.cpu, count ?? (cores ? `${cores}코어` : null)].filter(Boolean).join(" ");
   return [
     s.model,
     cpu || null,
-    // Memory reads a little under what is installed (the kernel keeps some): round up to the size sold.
-    s.memBytes ? gb(s.memBytes, true) : null,
-    s.diskBytes ? `디스크 ${gb(s.diskBytes, false)}` : null,
+    s.memBytes ? sizeText(s.memBytes, true) : null,
+    s.diskBytes ? `디스크 ${sizeText(s.diskBytes)}` : null,
     s.os,
   ]
     .filter(Boolean)
