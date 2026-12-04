@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { askAdd, askClose, asks, markSent, parseOptions, readAsk } from "../src/asks.ts";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { askCard } from "../src/board-thread-html.ts";
+import { askAdd, askClose, asks, checkTarget, markSent, parseOptions, parseTarget, readAsk } from "../src/asks.ts";
 import { main } from "../src/cli.ts";
 import { Refusal } from "../src/refusal.ts";
 import { setup } from "./harness-setup.ts";
@@ -128,10 +131,91 @@ test("dori ask --blocks keeps the blocked work; ask close --answer and ask stats
     console.log = log;
   }
   expect(readAsk(d.store.root, "q-old")?.blocks).toBe("coupas:0a1b2c3d 쇼츠 대본");
+  expect(readAsk(d.store.root, "q-old")).not.toHaveProperty("target");
   expect(out.slice(-4)).toEqual([
     "ASK_CLOSED q-done answer=B",
     "ASK_CLOSED q-gone",
     "ASK_OPEN open=3 <1d=0 1-3d=1 3-7d=1 7d+=1 oldest=8.0d",
     "ASK_ADOPTION answered=1 recommended=1 adopted=1 rate=100% unrecorded=1",
   ]);
+});
+
+test("--target-file keeps the file's path and sha; ask check says same, changed or missing with its own exit code", async () => {
+  const { d } = setup();
+  const home = d.store.root;
+  const video = join(home, "hat-hook.mp4");
+  writeFileSync(video, "v3");
+  const out: string[] = [];
+  const log = console.log;
+  console.log = (...a: unknown[]) => void out.push(a.join(" "));
+  const sha = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex").slice(0, 12);
+  try {
+    const asked = await main(
+      [
+        "ask",
+        "post-hat",
+        "--question",
+        "올릴까?",
+        "--option",
+        "A=올려",
+        "--target",
+        "모자걸이 v3",
+        "--target-file",
+        video,
+      ],
+      d,
+    );
+    expect(asked).toBe(0);
+    expect(readAsk(home, "post-hat")?.target).toEqual({ label: "모자걸이 v3", path: video, sha256: sha("v3") });
+    expect(await main(["ask", "check", "post-hat"], d)).toBe(0);
+    writeFileSync(video, "v4");
+    expect(await main(["ask", "check", "post-hat"], d)).toBe(2);
+    rmSync(video);
+    expect(await main(["ask", "check", "post-hat"], d)).toBe(3);
+  } finally {
+    console.log = log;
+  }
+  expect(out.slice(-3)).toEqual([
+    `TARGET_SAME ${sha("v3")}`,
+    `TARGET_CHANGED ${sha("v3")} ${sha("v4")}`,
+    `TARGET_MISSING ${video}`,
+  ]);
+});
+
+test("a target is a label alone or a readable file; an ask without a file cannot be checked", () => {
+  const { d } = setup();
+  const home = d.store.root;
+  const options = parseOptions(["A=merge"]);
+  expect(parseTarget(undefined, undefined)).toBeUndefined();
+  expect(parseTarget("o/r#12 head 1a2b3c4", undefined)).toEqual({ label: "o/r#12 head 1a2b3c4" });
+  const f = join(home, "draft.md");
+  writeFileSync(f, "x");
+  expect(parseTarget(undefined, f)?.label).toBe(f);
+  expect(() => parseTarget(undefined, join(home, "nope.md"))).toThrow("--target-file");
+  expect(() => parseTarget("a\nb", undefined)).toThrow("--target");
+  askAdd(home, "merge-12", { question: "병합?", options, target: { label: "o/r#12 head 1a2b3c4" }, now: NOW });
+  expect(() => checkTarget(home, "merge-12")).toThrow("no --target-file");
+  expect(() => checkTarget(home, "q-none")).toThrow("no ask");
+  expect(() => askAdd(home, "check", { question: "q", options, now: NOW })).toThrow("subcommand");
+});
+
+test("the card shows the target label and the sha's first 8; ask close --consumed marks the approval used once", async () => {
+  const { d, w } = setup();
+  const home = d.store.root;
+  const options = parseOptions(["A=올려"]);
+  const target = { label: "모자걸이 v3", path: "/x/v3.mp4", sha256: "0123456789ab" };
+  askAdd(home, "post-hat", { question: "올릴까?", options, target, now: NOW });
+  expect(askCard(readAsk(home, "post-hat")!, NOW, null)).toContain(
+    '<p class="target">대상: 모자걸이 v3 · <code>01234567</code></p>',
+  );
+  askAdd(home, "plain", { question: "q", options, now: NOW });
+  expect(askCard(readAsk(home, "plain")!, NOW, null)).not.toContain('class="target"');
+  w.clock = NOW + 1;
+  expect(await main(["ask", "close", "plain"], d)).toBe(0);
+  expect(readAsk(home, "plain")).not.toHaveProperty("consumedAt");
+  w.clock = NOW + 2;
+  expect(await main(["ask", "close", "post-hat", "--answer", "A", "--consumed"], d)).toBe(0);
+  expect(readAsk(home, "post-hat")).toMatchObject({ status: "closed", answer: "A", consumedAt: NOW + 2 });
+  expect(askClose(home, "post-hat", NOW + 3, undefined, true).consumedAt).toBe(NOW + 2);
+  expect(askClose(home, "plain", NOW + 4, undefined, true)).toMatchObject({ closedAt: NOW + 1, consumedAt: NOW + 4 });
 });
