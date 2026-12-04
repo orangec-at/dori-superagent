@@ -99,6 +99,9 @@ export function askCard(
   const sent = a.sent ? `<p class="sent">보냄: ${esc(a.sent.choice)} · ${ago(now, a.sent.at)}</p>` : "";
   const more = a.link ? `<p><a href="${esc(a.link)}" rel="noopener" target="_blank">자세히 보기</a></p>` : "";
   const project = a.project ? `<span class="proj">${esc(a.project)}</span> ` : "";
+  const target = a.target
+    ? `<p class="target">대상: ${esc(a.target.label)}${a.target.sha256 ? ` · <code>${esc(a.target.sha256.slice(0, 8))}</code>` : ""}</p>`
+    : "";
   const reply = answer
     ? form(
         "/decide",
@@ -107,7 +110,7 @@ export function askCard(
       )
     : "";
   return `<article class="ask" id="ask-${esc(a.id)}"><p class="kicker">${project}결정 · ${esc(a.id)}${when ? ` · ${when}` : ""}</p>
-<p class="q">${esc(a.question)}</p><ol class="opts">${options}</ol>${more}
+<p class="q">${esc(a.question)}</p>${target}<ol class="opts">${options}</ol>${more}
 ${reply}${sent}</article>`;
 }
 

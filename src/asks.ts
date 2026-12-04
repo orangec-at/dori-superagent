@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { AskTarget } from "./ask-target.ts";
 import { Refusal } from "./refusal.ts";
 import { KEY_RE } from "./store-types.ts";
 
@@ -10,6 +11,8 @@ import { KEY_RE } from "./store-types.ts";
  * board's, or `ask close --answer`), so how often the recommendation is taken can be counted (`dori ask stats`).
  * `blocks`: the one piece of work that waits on the answer; when it opens with `<project>:<task id>`, the autopilot
  * holds that roadmap line while the ask is open and hands it to its bot first once answered (autopilot-waits.ts).
+ * `target`: what an approval is for (`--target`, `--target-file`), so whoever acts on the answer can check the thing is
+ * still the one approved (`dori ask check`). `consumedAt`: the approval was used (`ask close --consumed`).
  */
 export type Ask = {
   id: string;
@@ -28,9 +31,19 @@ export type Ask = {
   blocks?: string;
   answer?: string;
   answeredAt?: number;
+  target?: AskTarget;
+  consumedAt?: number;
 };
 
-export const ASK_LIMITS = { question: 500, option: 200, options: 6, link: 500, project: 40, blocks: 200 } as const;
+export const ASK_LIMITS = {
+  question: 500,
+  option: 200,
+  options: 6,
+  link: 500,
+  project: 40,
+  blocks: 200,
+  target: 200,
+} as const;
 /** The people an ask can wait on. Only jaeil answers on the board; bokyung answers on Slack and the lead closes it. */
 export const ASK_FOR = ["jaeil", "bokyung"] as const;
 export type AskFor = (typeof ASK_FOR)[number];
@@ -45,10 +58,10 @@ export function parseFor(v: string | undefined): AskFor {
 }
 const OPTION_KEY = /^[A-Z0-9]{1,3}$/;
 /** Words `dori ask` reads as subcommands, so an ask can never be named after one. */
-const SUBCOMMANDS = new Set(["close", "list", "stats"]);
+const SUBCOMMANDS = new Set(["check", "close", "list", "stats"]);
 
 /** A one-line value of at most `max` characters, or a Refusal naming its flag. */
-function oneLine(v: string, flag: string, max: number): string {
+export function oneLine(v: string, flag: string, max: number): string {
   const s = v.trim();
   if (!s || s.length > max || /[\r\n]/.test(s)) throw new Refusal(`${flag} must be 1-${max} characters on one line`);
   return s;
@@ -117,6 +130,7 @@ export function askAdd(
     for?: AskFor;
     project?: string;
     blocks?: string;
+    target?: AskTarget;
     now: number;
   },
 ): Ask {
@@ -142,6 +156,7 @@ export function askAdd(
     for: o.for ?? "jaeil",
     ...(project !== undefined ? { project } : {}),
     ...(blocks !== undefined ? { blocks } : {}),
+    ...(o.target !== undefined ? { target: o.target } : {}),
     status: "open",
     createdAt: o.now,
   };
@@ -151,18 +166,21 @@ export function askAdd(
 
 /**
  * Closes the ask. `answer` (`--answer`: an option key or a short text) records what was chosen; without it the board's
- * answer, if any, stays. A closed ask is only changed to record an answer given now.
+ * answer, if any, stays. `consumed` (`--consumed`) marks the approval as used, once. A closed ask is only changed to
+ * record an answer given now or its first consumed mark.
  */
-export function askClose(home: string, id: string, now: number, answer?: string): Ask {
+export function askClose(home: string, id: string, now: number, answer?: string, consumed = false): Ask {
   const ask = readAsk(home, id);
   if (!ask) throw new Refusal(`no ask ${id}`);
   const chosen = answer === undefined ? undefined : oneLine(answer, "--answer", ASK_LIMITS.option);
-  if (ask.status === "closed" && chosen === undefined) return ask;
+  const consume = consumed && ask.consumedAt === undefined;
+  if (ask.status === "closed" && chosen === undefined && !consume) return ask;
   const closed: Ask = {
     ...ask,
     status: "closed",
     closedAt: ask.closedAt ?? now,
     ...(chosen !== undefined && chosen !== ask.answer ? { answer: chosen, answeredAt: ask.answeredAt ?? now } : {}),
+    ...(consume ? { consumedAt: now } : {}),
   };
   save(home, closed);
   return closed;
