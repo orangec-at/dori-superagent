@@ -95,6 +95,10 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               the choice (the board's answer is kept too), ask list shows them, ask stats
                                               counts open asks by age and how often the recommendation was chosen;
                                               --blocks names the work the answer unblocks (docs/autopilot.md)
+     [--target T] [--target-file F]           what an approval is for (a file keeps its sha256); ask check <id> prints
+                                              TARGET_SAME <sha> answer=A (exit 0), TARGET_CHANGED <old> <new> (2),
+                                              TARGET_MISSING (3), TARGET_CONSUMED (4) or ASK_UNANSWERED (5);
+                                              ask close <id> --consumed marks the approval used (docs/asks.md)
   dori doc add <file.md> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name] [--image F.png ...]
                                               put a markdown document on the board's 문서 tab (DORI_HOME/docs/<id>.md; the
                                               same id again keeps the old one in docs/.history/<id>/) and print
@@ -146,6 +150,7 @@ const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   "now",
   "migrate-prompts",
   "auto",
+  "consumed",
 ]);
 
 export function parse(argv: readonly string[]): Args {
