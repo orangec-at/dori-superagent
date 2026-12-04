@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import type { AskTarget } from "./ask-target.ts";
 import { Refusal } from "./refusal.ts";
 import { KEY_RE } from "./store-types.ts";
 
@@ -35,9 +35,6 @@ export type Ask = {
   consumedAt?: number;
 };
 
-/** The approved thing: a label (a PR and its head, a file), and for a file its absolute path and sha256 (12 hex). */
-export type AskTarget = { label: string; path?: string; sha256?: string };
-
 export const ASK_LIMITS = {
   question: 500,
   option: 200,
@@ -64,7 +61,7 @@ const OPTION_KEY = /^[A-Z0-9]{1,3}$/;
 const SUBCOMMANDS = new Set(["check", "close", "list", "stats"]);
 
 /** A one-line value of at most `max` characters, or a Refusal naming its flag. */
-function oneLine(v: string, flag: string, max: number): string {
+export function oneLine(v: string, flag: string, max: number): string {
   const s = v.trim();
   if (!s || s.length > max || /[\r\n]/.test(s)) throw new Refusal(`${flag} must be 1-${max} characters on one line`);
   return s;
@@ -102,44 +99,6 @@ export function asks(home: string): Ask[] {
       }
     })
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-}
-
-/** The first 12 hex characters of the file's sha256, or undefined when it cannot be read. */
-function fileSha(path: string): string | undefined {
-  try {
-    return createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 12);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The `--target` / `--target-file` pair as a target: a file is read now and kept as its absolute path and sha256; the
- * label defaults to the path. Undefined when neither is given; Refusal for a bad label or an unreadable file.
- */
-export function parseTarget(label: string | undefined, path: string | undefined): AskTarget | undefined {
-  if (label === undefined && path === undefined) return undefined;
-  if (path === undefined) return { label: oneLine(label ?? "", "--target", ASK_LIMITS.target) };
-  const abs = resolve(path);
-  const sha256 = fileSha(abs);
-  if (sha256 === undefined) throw new Refusal(`--target-file ${path} cannot be read`);
-  return { label: oneLine(label ?? abs, "--target", ASK_LIMITS.target), path: abs, sha256 };
-}
-
-export type TargetCheck =
-  | { state: "same"; sha256: string }
-  | { state: "changed"; was: string; now: string }
-  | { state: "missing"; path: string };
-
-/** Whether the ask's target file is still the one approved. Refusal when there is no such ask or it has no file. */
-export function checkTarget(home: string, id: string): TargetCheck {
-  const ask = readAsk(home, id);
-  if (!ask) throw new Refusal(`no ask ${id}`);
-  const t = ask.target;
-  if (t?.path === undefined || t.sha256 === undefined) throw new Refusal(`ask ${id} has no --target-file to check`);
-  const now = fileSha(t.path);
-  if (now === undefined) return { state: "missing", path: t.path };
-  return now === t.sha256 ? { state: "same", sha256: now } : { state: "changed", was: t.sha256, now };
 }
 
 /** Parses `--option A=text` values: a key of 1-3 capitals or digits, then the option text. */

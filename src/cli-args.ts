@@ -96,7 +96,8 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               counts open asks by age and how often the recommendation was chosen;
                                               --blocks names the work the answer unblocks (docs/autopilot.md)
      [--target T] [--target-file F]           what an approval is for (a file keeps its sha256); ask check <id> prints
-                                              TARGET_SAME (exit 0), TARGET_CHANGED <old> <new> (2) or TARGET_MISSING (3);
+                                              TARGET_SAME <sha> answer=A (exit 0), TARGET_CHANGED <old> <new> (2),
+                                              TARGET_MISSING (3), TARGET_CONSUMED (4) or ASK_UNANSWERED (5);
                                               ask close <id> --consumed marks the approval used (docs/asks.md)
   dori doc add <file.md> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name] [--image F.png ...]
                                               put a markdown document on the board's 문서 tab (DORI_HOME/docs/<id>.md; the

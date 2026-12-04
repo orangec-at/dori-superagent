@@ -1,5 +1,6 @@
 import { askStats, askStatsLines } from "./ask-stats.ts";
-import { askAdd, askClose, askFor, asks, checkTarget, parseFor, parseOptions, parseTarget } from "./asks.ts";
+import { checkTarget, parseTarget } from "./ask-target.ts";
+import { askAdd, askClose, askFor, asks, parseFor, parseOptions } from "./asks.ts";
 import { serveBoard } from "./board.ts";
 import { agentsOrNone } from "./board-avatars.ts";
 import { GATEWAY_EVERY_MS, gatewayReader } from "./board-gateway.ts";
@@ -72,7 +73,8 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
 /**
  * `dori ask <id> --question Q --option A=.. [--recommend A] [--link URL] [--for jaeil|bokyung] [--project P]
  * [--blocks W] [--target T] [--target-file F]`, `dori ask close <id> [--answer A] [--consumed]`, `dori ask check <id>`
- * (exit 0 TARGET_SAME, 2 TARGET_CHANGED, 3 TARGET_MISSING), `dori ask list`, `dori ask stats`.
+ * (exit 0 TARGET_SAME, 2 TARGET_CHANGED, 3 TARGET_MISSING, 4 TARGET_CONSUMED, 5 ASK_UNANSWERED), `dori ask list`,
+ * `dori ask stats`.
  */
 export function runAsk(d: Deps, a: Args, x: string | undefined): number {
   const home = d.store.root;
@@ -99,10 +101,23 @@ export function runAsk(d: Deps, a: Args, x: string | undefined): number {
   }
   if (x === "check") {
     const c = checkTarget(home, need(a.pos[2], "ask id"));
-    if (c.state === "same") console.log(`TARGET_SAME ${c.sha256}`);
-    else if (c.state === "changed") console.log(`TARGET_CHANGED ${c.was} ${c.now}`);
-    else console.log(`TARGET_MISSING ${c.path}`);
-    return c.state === "same" ? 0 : c.state === "changed" ? 2 : 3;
+    switch (c.state) {
+      case "same":
+        console.log(`TARGET_SAME ${c.sha256} answer=${c.answer}`);
+        return 0;
+      case "changed":
+        console.log(`TARGET_CHANGED ${c.was} ${c.now}`);
+        return 2;
+      case "missing":
+        console.log(`TARGET_MISSING ${c.path}`);
+        return 3;
+      case "consumed":
+        console.log(`TARGET_CONSUMED ${new Date(c.at).toISOString()}`);
+        return 4;
+      case "unanswered":
+        console.log("ASK_UNANSWERED");
+        return 5;
+    }
   }
   const id = need(x, "ask id");
   const recommend = one(a, "recommend");

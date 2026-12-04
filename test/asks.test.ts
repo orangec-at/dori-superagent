@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { askCard } from "../src/board-thread-html.ts";
-import { askAdd, askClose, asks, checkTarget, markSent, parseOptions, parseTarget, readAsk } from "../src/asks.ts";
+import { checkTarget, parseTarget } from "../src/ask-target.ts";
+import { askAdd, askClose, asks, markSent, parseOptions, readAsk } from "../src/asks.ts";
 import { main } from "../src/cli.ts";
 import { Refusal } from "../src/refusal.ts";
 import { setup } from "./harness-setup.ts";
@@ -140,8 +141,8 @@ test("dori ask --blocks keeps the blocked work; ask close --answer and ask stats
   ]);
 });
 
-test("--target-file keeps the file's path and sha; ask check says same, changed or missing with its own exit code", async () => {
-  const { d } = setup();
+test("--target-file keeps the file's path and sha; ask check says unanswered, same, changed, missing or consumed, each with its own exit code", async () => {
+  const { d, w } = setup();
   const home = d.store.root;
   const video = join(home, "hat-hook.mp4");
   writeFileSync(video, "v3");
@@ -149,6 +150,9 @@ test("--target-file keeps the file's path and sha; ask check says same, changed 
   const log = console.log;
   console.log = (...a: unknown[]) => void out.push(a.join(" "));
   const sha = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex").slice(0, 12);
+  const big = "v4".repeat(1_300_000);
+  const check = () => main(["ask", "check", "post-hat"], d);
+  w.clock = NOW;
   try {
     const asked = await main(
       [
@@ -167,18 +171,29 @@ test("--target-file keeps the file's path and sha; ask check says same, changed 
     );
     expect(asked).toBe(0);
     expect(readAsk(home, "post-hat")?.target).toEqual({ label: "모자걸이 v3", path: video, sha256: sha("v3") });
-    expect(await main(["ask", "check", "post-hat"], d)).toBe(0);
-    writeFileSync(video, "v4");
-    expect(await main(["ask", "check", "post-hat"], d)).toBe(2);
+    expect(await check()).toBe(5);
+    markSent(home, "post-hat", "A", NOW + 1);
+    expect(await check()).toBe(0);
+    writeFileSync(video, big);
+    expect(await check()).toBe(2);
     rmSync(video);
-    expect(await main(["ask", "check", "post-hat"], d)).toBe(3);
+    expect(await check()).toBe(3);
+    mkdirSync(video);
+    expect(check()).rejects.toThrow("EISDIR");
+    w.clock = NOW + 2;
+    expect(await main(["ask", "close", "post-hat", "--consumed"], d)).toBe(0);
+    expect(await check()).toBe(4);
   } finally {
     console.log = log;
   }
-  expect(out.slice(-3)).toEqual([
-    `TARGET_SAME ${sha("v3")}`,
-    `TARGET_CHANGED ${sha("v3")} ${sha("v4")}`,
+  expect(out).toEqual([
+    `ASKED post-hat for=jaeil options=A target=${sha("v3")}`,
+    "ASK_UNANSWERED",
+    `TARGET_SAME ${sha("v3")} answer=A`,
+    `TARGET_CHANGED ${sha("v3")} ${sha(big)}`,
     `TARGET_MISSING ${video}`,
+    "ASK_CLOSED post-hat answer=A consumed",
+    `TARGET_CONSUMED ${new Date(NOW + 2).toISOString()}`,
   ]);
 });
 

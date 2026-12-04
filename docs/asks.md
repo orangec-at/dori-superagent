@@ -24,10 +24,12 @@ dori ask check post-video
 
 | Output | Exit |
 | --- | --- |
-| `TARGET_SAME <sha>` | 0 |
+| `TARGET_SAME <sha> answer=<A>` | 0 |
 | `TARGET_CHANGED <old sha> <new sha>` | 2 |
 | `TARGET_MISSING <path>` | 3 |
+| `TARGET_CONSUMED <time>` | 4 |
+| `ASK_UNANSWERED` | 5 |
 
-An ask with no `--target-file` is refused (exit 1). Only act on `TARGET_SAME`; otherwise ask again for the new version.
+The checks run in that order of importance: an approval already used is `TARGET_CONSUMED`, an ask with no answer yet is `ASK_UNANSWERED`, and only then is the file compared. An ask with no `--target-file`, or a file that cannot be read (a directory, no permission), is refused (exit 1). Act only on `TARGET_SAME`, and only when its `answer=` is the option that approves; otherwise ask again.
 
-Once the approval has been used, `dori ask close <id> --consumed` closes the ask (as plain `close` does) and records `consumedAt`, so the same approval is not used twice. It works on an already closed ask too, and keeps the first time.
+Once the approval has been used, `dori ask close <id> --consumed` closes the ask (as plain `close` does) and records `consumedAt`; from then on `ask check` answers `TARGET_CONSUMED`, so the same approval is not used twice. It works on an already closed ask too, and keeps the first time.
