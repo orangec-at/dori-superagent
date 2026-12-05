@@ -122,6 +122,7 @@ test("dori agents lists them; dori delegate exits 0, 1 or 124 and refuses an unk
     expect(await main(["agents"], d)).toBe(0);
     const ok = runner({ code: 0, stdout: "LGTM\n", stderr: "" });
     expect(await main(["delegate", "endo", "--text", "review #9"], { ...d, exec: ok.exec })).toBe(0);
+    expect(ok.calls.flatMap((c) => c.argv).join("\n")).not.toContain("작업 확인");
     const bad = runner({ code: 2, stdout: "", stderr: "no profile" });
     expect(await main(["delegate", "endo", "--text", "x"], { ...d, exec: bad.exec })).toBe(1);
     const hangs: Exec = () => new Promise(() => {});

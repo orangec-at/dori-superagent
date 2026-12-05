@@ -59,6 +59,18 @@ export const quietHour = (now: number): boolean => {
 export type Launch = (bot: string, text: string, mission?: string) => void;
 
 /**
+ * The fixed closing lines of every autopilot delegation, so a bot's result shows what it checked against the text and
+ * where the text read two ways. A person's own `dori delegate --text` never gets them.
+ */
+export const SELF_CHECK = [
+  "끝내기 전에: 산출물 맨 끝에 '작업 확인' 절을 두고, 지시문에 적힌 항목마다 '했음/못 함(이유)' 한 줄씩 적는다.",
+  "지시가 두 가지로 읽히면 추측하지 말고 산출물 맨 위 '확인 필요'에 적은 뒤, 더 안전한 쪽으로 진행한다.",
+].join("\n");
+
+/** `text` with SELF_CHECK at its end, once. */
+export const withSelfCheck = (text: string): string => (text.includes(SELF_CHECK) ? text : `${text}\n\n${SELF_CHECK}`);
+
+/**
  * Starts `dori delegate` as its own process, so a bot's long answer never holds up the duty loop. Its output goes to
  * autopilot/delegate.log; the parent closes its copy of the log right away. `cli`: the dori entry (tests pass a stub).
  */
@@ -177,7 +189,8 @@ export function autopilotStatus(d: Deps): Record<string, unknown> {
 }
 
 /** One autopilot pass: idle bots every IDLE_CHECK_MS, stalls every STALL_CHECK_MS, both outside quiet hours. */
-export async function autopilotTick(d: Deps, launch: Launch = spawnDelegate(d)): Promise<string[]> {
+export async function autopilotTick(d: Deps, start: Launch = spawnDelegate(d)): Promise<string[]> {
+  const launch: Launch = (bot, text, mission) => start(bot, withSelfCheck(text), mission);
   const home = d.store.root;
   const roadmaps = loadRoadmaps(home);
   if (roadmaps.length === 0 || autopilotStopped(home) || quietHour(d.now())) return [];
