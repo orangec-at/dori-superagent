@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { autopilotTick, IDLE_CHECK_MS, quietHour, startDelegate } from "../src/autopilot.ts";
+import { autopilotTick, IDLE_CHECK_MS, quietHour, SELF_CHECK, startDelegate, withSelfCheck } from "../src/autopilot.ts";
+import { delegateText } from "../src/autopilot-stall.ts";
 import { readAssignments } from "../src/autopilot-store.ts";
-import { taskId } from "../src/roadmap.ts";
+import { loadRoadmaps, personOnly, taskId } from "../src/roadmap.ts";
 import { COUPAS, HOUR, NOON_KST, setup } from "./autopilot-setup.ts";
 import { AUTOPILOT_ENV, pinEnv } from "./env-pin.ts";
 
@@ -12,6 +13,18 @@ pinEnv(AUTOPILOT_ENV);
 const THREE_AM_KST = Date.parse("2026-11-16T18:00:00Z");
 
 describe("autopilot: idle bots get the next roadmap task", () => {
+  test("each hand-out ends with the self-check lines once, after the unchanged delegation text", async () => {
+    const { d, home, launched, launch, run } = setup({ coupas: COUPAS });
+    run("hongbungi", NOON_KST - 4 * HOUR, NOON_KST - 3 * HOUR);
+    run("bido", NOON_KST - 5 * 60_000);
+    await autopilotTick(d, launch);
+    const r = loadRoadmaps(home)[0]!;
+    const t = r.tasks.find((x) => x.text.startsWith("다음 주 후보"))!;
+    expect(launched.map((l) => l.text)).toEqual([`${delegateText(r, t)}\n\n${SELF_CHECK}`]);
+    expect(withSelfCheck(launched[0]!.text)).toBe(launched[0]!.text);
+    expect(personOnly(SELF_CHECK)).toBeUndefined();
+  });
+
   test("a bot idle past 2h gets its project's next open task; a busy bot and person-only tasks are skipped", async () => {
     const { d, lead, home, launched, launch, run, w } = setup({ coupas: COUPAS });
     run("hongbungi", NOON_KST - 4 * HOUR, NOON_KST - 3 * HOUR);
