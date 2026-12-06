@@ -2,7 +2,7 @@
 // must name its output, and every output path in it must be a file on the bot's machine changed after the task was handed
 // out (a remote bot's are read over ssh, autopilot-remote.ts). Anything else (no path, a stale file) stays with the
 // lead, as before. See docs/autopilot.md.
-import { statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Assignment, assignmentKey, readState, recordAssignment, writeJson } from "./autopilot-store.ts";
@@ -36,19 +36,36 @@ const WRITES_TO = new RegExp(
 
 const expand = (p: string): string => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 
-/** Whether every one of `paths` is a file modified at or after `since`, on the bot's machine. */
+/**
+ * Whether every one of `paths` is fresh on the bot's machine: a file modified at or after `since`, or a folder holding
+ * such a file within `DIR_DEPTH` levels (an empty folder or one of older files only is not).
+ */
 export type FreshCheck = (paths: string[], since: number) => boolean | Promise<boolean>;
 
 /** The FreshCheck of a bot on this machine. */
 export const freshHere: FreshCheck = (paths, since) =>
   paths.every((p) => {
     try {
-      const s = statSync(expand(p));
-      return s.isFile() && s.mtimeMs >= since;
+      return freshPath(expand(p), since, DIR_DEPTH);
     } catch {
       return false;
     }
   });
+
+const DIR_DEPTH = 3;
+
+function freshPath(path: string, since: number, depth: number): boolean {
+  const s = statSync(path);
+  if (s.isFile()) return s.mtimeMs >= since;
+  if (!s.isDirectory() || depth === 0) return false;
+  return readdirSync(path).some((name) => {
+    try {
+      return freshPath(join(path, name), since, depth - 1);
+    } catch {
+      return false;
+    }
+  });
+}
 
 /** The paths a task writes to: the marked outputs, or every path when none is marked. */
 function outputPaths(text: string): string[] {

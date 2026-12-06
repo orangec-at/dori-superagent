@@ -95,6 +95,35 @@ describe("autopilot check-off: only the paths a task writes to must be fresh", (
       expect(readAssignments(r.home).some((a) => a.kind === "completed")).toBe(false);
     });
 
+  test("a folder output is fresh when a file inside it is new", async () => {
+    const first = (out: string) => `${out}/prep/ 폴더에 정리해줘`;
+    const r = await finish(first, (out) => {
+      mkdirSync(`${out}/prep/a/b`, { recursive: true });
+      touch(`${out}/prep/old.md`, NOON_KST - HOUR);
+      touch(`${out}/prep/a/b/new.md`, NOON_KST + 50_000);
+    });
+    expect(r.text()).toBe(roadmap(first(r.out)).replace("- [ ] ", "- [x] "));
+    expect(r.lines[0]).toBe(`[AUTOPILOT 완료] endo rep: ${first(r.out)} -> [x] (${r.out}/prep)`);
+  });
+
+  const folderNotFresh: [string, (out: string) => void][] = [
+    ["an empty folder", (out) => mkdirSync(`${out}/prep`)],
+    [
+      "a folder of files older than the hand-out",
+      (out) => {
+        mkdirSync(`${out}/prep`);
+        touch(`${out}/prep/old.md`, NOON_KST - HOUR);
+      },
+    ],
+  ];
+  for (const [name, prep] of folderNotFresh)
+    test(`a folder output without a new file stays open: ${name}`, async () => {
+      const first = (out: string) => `${out}/prep/ 폴더에 정리해줘`;
+      const r = await finish(first, prep);
+      expect(r.text()).toBe(roadmap(first(r.out)));
+      expect(readAssignments(r.home).some((a) => a.kind === "completed")).toBe(false);
+    });
+
   test("a completed record that fails after the write is recovered next pass without re-delegation", async () => {
     const s = setup({}, HOUR, ["endo"]);
     const out = join(s.home, "a.md");
