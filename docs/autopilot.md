@@ -99,7 +99,7 @@ A delegation that ended `ok` is not done by that alone. The autopilot checks its
 
 - the run that ended `ok` is this hand-out's run (same bot and task tag, started after the hand-out),
 - the task's text names at least one output path, absolute or `~/` (`... ~/.dori/out/report.md에 써줘`),
-- every output path in the text is a file on the bot's machine, changed at or after the hand-out (see "Bots on another machine" below).
+- every output path in the text is a file on the bot's machine, changed at or after the hand-out (see "Bots on another machine" below). On this machine, a path the text marks as an output (below) may also be a folder: it counts when a file within three levels of it changed at or after the hand-out. An empty folder, one of older files only, an unmarked folder (it may be an input), and a shared root (`~`, `~/.dori`, `~/.dori/out`) never count; links are not followed, and a remote bot's outputs must still be files.
 
 A path may contain Korean or any other letters (`~/.dori/out/보고서.md`, `~/문서/a.md`). It starts after a space or punctuation, never inside a word. Korean written right after an ASCII letter or digit is a particle, not part of the path: `~/.dori/out/보고서.md에 써줘` names `~/.dori/out/보고서.md`, and `.../a.md에서` names `.../a.md`. Korean right after Korean cannot be told apart from a particle, so it stays in the path: `~/.dori/out/보고서에 써줘` names `~/.dori/out/보고서에`. That file is usually missing, so the task stays with the lead and nothing is checked off by mistake. Give such outputs an extension (`보고서.md에`) or put a space before the particle.
 
