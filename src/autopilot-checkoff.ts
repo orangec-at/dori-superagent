@@ -1,8 +1,9 @@
 // Checking off the roadmap line of a delegation that finished. A process that exited 0 is not enough: the task's text
-// must name its output, and every output path in it must be a file on the bot's machine changed after the task was handed
-// out (a remote bot's are read over ssh, autopilot-remote.ts). Anything else (no path, a stale file) stays with the
+// must name its output, and every output path in it must be fresh on the bot's machine: a file changed after the task
+// was handed out, or, for a path the task marks as its output, a folder holding such a file (a remote bot's are read
+// over ssh, autopilot-remote.ts, files only). Anything else (no path, a stale file) stays with the
 // lead, as before. See docs/autopilot.md.
-import { readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Assignment, assignmentKey, readState, recordAssignment, writeJson } from "./autopilot-store.ts";
@@ -37,43 +38,53 @@ const WRITES_TO = new RegExp(
 const expand = (p: string): string => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 
 /**
- * Whether every one of `paths` is fresh on the bot's machine: a file modified at or after `since`, or a folder holding
- * such a file within `DIR_DEPTH` levels (an empty folder or one of older files only is not).
+ * Whether every one of `paths` is fresh on the bot's machine. `marked` says the task marked these paths as its outputs;
+ * a check may then accept a folder as well as a file.
  */
-export type FreshCheck = (paths: string[], since: number) => boolean | Promise<boolean>;
+export type FreshCheck = (paths: string[], since: number, marked: boolean) => boolean | Promise<boolean>;
 
-/** The FreshCheck of a bot on this machine. */
-export const freshHere: FreshCheck = (paths, since) =>
+/**
+ * The FreshCheck of a bot on this machine: a file modified at or after `since`. A marked output may also be a folder
+ * holding such a file within `DIR_DEPTH` levels, links not followed, looking at no more than `DIR_ENTRIES` entries; an
+ * empty folder, one of older files only, and a shared root (`~`, `~/.dori`, `~/.dori/out`) are not fresh. An unmarked
+ * path may be an input, so it must be a file.
+ */
+export const freshHere: FreshCheck = (paths, since, marked) =>
   paths.every((p) => {
     try {
-      return freshPath(expand(p), since, DIR_DEPTH);
+      const path = expand(p).replace(/\/+$/, "");
+      const s = statSync(path);
+      if (s.isFile()) return s.mtimeMs >= since;
+      if (!marked || !s.isDirectory() || sharedRoots().includes(path)) return false;
+      return freshIn(path, since, DIR_DEPTH, { left: DIR_ENTRIES });
     } catch {
       return false;
     }
   });
 
 const DIR_DEPTH = 3;
+const DIR_ENTRIES = 2000;
+const sharedRoots = (): string[] => [homedir(), join(homedir(), ".dori"), join(homedir(), ".dori", "out")];
 
-function freshPath(path: string, since: number, depth: number): boolean {
-  const s = statSync(path);
-  if (s.isFile()) return s.mtimeMs >= since;
-  if (!s.isDirectory() || depth === 0) return false;
-  return readdirSync(path).some((name) => {
-    try {
-      return freshPath(join(path, name), since, depth - 1);
-    } catch {
-      return false;
-    }
-  });
+function freshIn(dir: string, since: number, depth: number, budget: { left: number }): boolean {
+  for (const name of readdirSync(dir)) {
+    if (--budget.left < 0) return false;
+    const path = join(dir, name);
+    const s = lstatSync(path);
+    if (s.isFile() && s.mtimeMs >= since) return true;
+    if (s.isDirectory() && depth > 1 && freshIn(path, since, depth - 1, budget)) return true;
+  }
+  return false;
 }
 
 /** The paths a task writes to: the marked outputs, or every path when none is marked. */
-function outputPaths(text: string): string[] {
+function outputPaths(text: string): { paths: string[]; marked: boolean } {
   const named = [...text.matchAll(PATH)].map((m) => {
     const path = m[0].replace(PARTICLE, "");
     return { path, output: WRITES_TO.test(text.slice(m.index + path.length)) };
   });
-  return (named.some((p) => p.output) ? named.filter((p) => p.output) : named).map((p) => p.path);
+  const marked = named.some((p) => p.output);
+  return { paths: (marked ? named.filter((p) => p.output) : named).map((p) => p.path), marked };
 }
 
 /**
@@ -90,8 +101,8 @@ export async function checkOff(
 ): Promise<string | undefined> {
   const r = roadmaps.find((x) => x.project === a.project);
   if (r === undefined) return undefined;
-  const outputs = outputPaths(a.text);
-  if (outputs.length === 0 || !(await fresh(outputs, a.at))) return undefined;
+  const { paths: outputs, marked } = outputPaths(a.text);
+  if (outputs.length === 0 || !(await fresh(outputs, a.at, marked))) return undefined;
   let result: ReturnType<typeof checkOffTask>;
   try {
     result = checkOffTask(r.file, r.project, a.task);
