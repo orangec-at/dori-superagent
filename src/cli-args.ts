@@ -54,6 +54,7 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
   dori merge <owner/repo#N> [--dry-run]       CLEAR receipt at head + green checks and pull_request workflows
                                               (refused while workflow status cannot be verified)
   dori done <key>                             lead closes a READY lane
+  dori hold <key> --reason R [--ask ID] | --clear   keep a READY lane open on purpose (loop stops flagging it)
   dori self-update [--check] [--now]          prove origin's default branch in a throwaway worktree (install,
                                               typecheck, tests), then fast-forward this checkout and restart the duty
                                               and hourly loops and selfUpdate.services; [SELF-UPDATE] old..new to the

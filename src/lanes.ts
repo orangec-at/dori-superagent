@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { oneLine, readAsk } from "./asks.ts";
 import { agentLaunch } from "./cli-up.ts";
 import { shq } from "./delivery.ts";
 import type { Deps } from "./harness.ts";
@@ -137,6 +138,34 @@ export async function ready(
   return sent;
 }
 
+/**
+ * Marks a READY lane as left open on purpose (waiting on a merge approval, a human's verdict): the hourly loop stops
+ * listing it as "not closed" until the hold is cleared, the lane is done, or the named ask closes.
+ */
+export function hold(
+  d: Deps,
+  key: string,
+  o: { reason?: string | undefined; ask?: string | undefined; clear?: boolean },
+): Lane {
+  const lane = d.store.lane(key);
+  if (!lane) throw new Refusal(`no lane ${key}`);
+  if (o.clear) {
+    delete lane.hold;
+  } else {
+    if (lane.status !== "ready")
+      throw new Refusal(`lane ${key} is ${lane.status}, not ready: only a READY lane can be held`);
+    const reason = oneLine(o.reason ?? "", "--reason", 200);
+    if (o.ask !== undefined && !readAsk(d.store.root, o.ask)) throw new Refusal(`no ask ${o.ask}`);
+    lane.hold = { reason, ...(o.ask !== undefined ? { ask: o.ask } : {}), since: d.now() };
+  }
+  d.store.saveLane(lane);
+  return lane;
+}
+
+/** True while the hold still stands: it has no ask, or its ask is not closed yet. */
+export const held = (d: Deps, lane: Lane): boolean =>
+  lane.hold !== undefined && (lane.hold.ask === undefined || readAsk(d.store.root, lane.hold.ask)?.status !== "closed");
+
 export async function done(d: Deps, key: string): Promise<void> {
   const lane = d.store.lane(key);
   if (!lane) throw new Refusal(`no lane ${key}`);
@@ -150,6 +179,7 @@ export async function done(d: Deps, key: string): Promise<void> {
     if (st !== "gone") await rt.close(lane.sessionRef);
   }
   lane.status = "done";
+  delete lane.hold;
   lane.log.push({
     at: d.now(),
     kind: "done",
