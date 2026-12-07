@@ -107,7 +107,10 @@ export async function report(
   lane.log.push({ at: now, kind: "report", text });
   lane.lastActivityAt = now;
   lane.nudges = 0;
-  if (status) lane.status = status;
+  if (status) {
+    lane.status = status;
+    delete lane.hold;
+  }
   d.store.saveLane(lane);
   void runHook(d, "onReport", { key, text, evidence: "" });
   return settled(tellOwner(d, key, `[REPORT ${key}${status === "waiting" ? " WAITING" : ""}] ${text}`, key));
@@ -124,6 +127,7 @@ export async function ready(
   const lane = openLane(d, key);
   const now = d.now();
   lane.status = "ready";
+  delete lane.hold;
   lane.final = { text, evidence: [...evidence], at: now };
   lane.lastActivityAt = now;
   lane.log.push({ at: now, kind: "ready", text });
@@ -162,9 +166,16 @@ export function hold(
   return lane;
 }
 
-/** True while the hold still stands: it has no ask, or its ask is not closed yet. */
-export const held = (d: Deps, lane: Lane): boolean =>
-  lane.hold !== undefined && (lane.hold.ask === undefined || readAsk(d.store.root, lane.hold.ask)?.status !== "closed");
+/** True while the hold still stands: it has no ask, or its ask is not closed yet. An unreadable ask lifts the hold. */
+export function held(d: Deps, lane: Lane): boolean {
+  if (!lane.hold) return false;
+  if (lane.hold.ask === undefined) return true;
+  try {
+    return readAsk(d.store.root, lane.hold.ask)?.status !== "closed";
+  } catch {
+    return false;
+  }
+}
 
 export async function done(d: Deps, key: string): Promise<void> {
   const lane = d.store.lane(key);

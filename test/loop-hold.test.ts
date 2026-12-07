@@ -1,10 +1,27 @@
 import { describe, expect, test } from "bun:test";
 import { askAdd, askClose, parseOptions } from "../src/asks.ts";
-import { done, hold, ready, startLane } from "../src/lanes.ts";
+import { main } from "../src/cli.ts";
+import { done, hold, ready, report, startLane } from "../src/lanes.ts";
 import { HOUR } from "../src/loop.ts";
 import { setup } from "./loop-setup.ts";
 
 describe("dori hold", () => {
+  test("the CLI sets and clears a hold, with --clear before or after the key; a new report drops it", async () => {
+    const { d, brief } = setup();
+    await startLane(d, "cli-lane", brief, { group: "w1" });
+    await ready(d, "cli-lane", "done", ["https://github.com/acme/app/pull/7"]);
+    expect(await main(["hold", "cli-lane", "--reason", "merge approval"], d)).toBe(0);
+    expect(d.store.lane("cli-lane")!.hold).toMatchObject({ reason: "merge approval" });
+    expect(await main(["hold", "cli-lane", "--clear"], d)).toBe(0);
+    expect(d.store.lane("cli-lane")!.hold).toBeUndefined();
+    expect(await main(["hold", "cli-lane", "--reason", "again"], d)).toBe(0);
+    expect(await main(["hold", "--clear", "cli-lane"], d)).toBe(0);
+    expect(d.store.lane("cli-lane")!.hold).toBeUndefined();
+    hold(d, "cli-lane", { reason: "again" });
+    await report(d, "cli-lane", "reopened for a fix", "working");
+    expect(d.store.lane("cli-lane")!.hold).toBeUndefined();
+  });
+
   test("a held READY lane drops out of the audit until its ask closes; hold needs READY and does not block done", async () => {
     const { w, d, brief, tick } = setup();
     const merge = await startLane(d, "wait-merge", brief, { group: "w1" });

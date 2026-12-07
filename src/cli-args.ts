@@ -152,6 +152,7 @@ const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   "migrate-prompts",
   "auto",
   "consumed",
+  "clear",
 ]);
 
 export function parse(argv: readonly string[]): Args {
