@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { runBacklog, runDuty, runLoop, runTimer } from "./cli-loops.ts";
 import { runBudget } from "./cli-budget.ts";
 import { status, up } from "./cli-up.ts";
-import { ready, report, startLane } from "./lanes.ts";
+import { hold, ready, report, startLane } from "./lanes.ts";
 import { doneThenStart } from "./autostart.ts";
 import { adoptLane } from "./adopt.ts";
 import { mergeGate, parsePr, review } from "./gate.ts";
@@ -106,6 +106,12 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
       const sent = await ready(d, need(x, "lane key"), await textOf(a), a.flags.get("evidence") ?? []);
       console.log(`READY ${x}`);
       return deliveryOutcome(sent, "lead");
+    }
+    case "hold": {
+      const clear = one(a, "clear") === "true";
+      const lane = hold(d, need(x, "lane key"), { reason: one(a, "reason"), ask: one(a, "ask"), clear });
+      console.log(clear ? `UNHELD ${x}` : `HELD ${x}: ${lane.hold!.reason}`);
+      return 0;
     }
     case "send": {
       const target = need(x, "target");

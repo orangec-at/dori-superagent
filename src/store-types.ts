@@ -30,6 +30,8 @@ export type Lane = {
   costAt?: number;
   budgetAlert?: "80" | "over";
   final?: { text: string; evidence: string[]; at: number };
+  /** `dori hold`: the lead keeps this READY lane open on purpose; `ask` lifts the hold once that ask closes. */
+  hold?: { reason: string; ask?: string; since: number };
   /** `dori start --mission`: the mission the board groups this lane under, with the delegations tagged the same. */
   mission?: string;
   log: {

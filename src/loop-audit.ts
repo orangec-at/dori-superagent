@@ -1,5 +1,6 @@
 // The hourly loop's audit pass: open lanes whose session is gone, READY lanes left open, lanes silent for hours.
 import type { Deps } from "./harness.ts";
+import { held } from "./lanes.ts";
 import { refText } from "./refs.ts";
 import type { AgentStatus } from "./runtime/types.ts";
 import type { Lane, LoopRun } from "./store-types.ts";
@@ -29,7 +30,7 @@ export async function audit(d: Deps, run: LoopRun): Promise<void> {
       run.findings.push(`${lane.key} pane ${refText(lane.sessionRef)} is gone`);
     } else if (lane.status === "ready") {
       const age = now - (lane.final?.at ?? lane.lastActivityAt);
-      if (age >= READY_HOURS * HOUR)
+      if (age >= READY_HOURS * HOUR && !held(d, lane))
         run.findings.push(`${lane.key} READY ${hours(age)}h ago, not closed: dori done ${lane.key}`);
     } else if (now - lastReport(lane) >= STALE_HOURS * HOUR) {
       const age = hours(now - lastReport(lane));
