@@ -16,6 +16,7 @@ import type { ProjectGroup } from "./board-state.ts";
 import type { Row, Section } from "./board-status.ts";
 import { FILTERS, type TaskFilter } from "./board-tasks.ts";
 import { rowAvatar, strip } from "./board-detail-html.ts";
+import { TAB_LABELS } from "./board-tab-labels.ts";
 import { ago, esc, mark } from "./board-thread-html.ts";
 
 export type Tab =
@@ -213,8 +214,8 @@ export function listPane(
   const backlogCount = projects.reduce((n, g) => n + g.backlog.length, 0);
   // The 문서 tab's p and d (its project filter, its open document) mean nothing on another tab, nor theirs on it.
   const clear = (t: Tab): Partial<View> => (t === "docs" || v.tab === "docs" ? { p: null, d: null } : {});
-  const tab = (t: Tab, label: string, n: number): string =>
-    `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${label}${n ? ` ${n}` : ""}</a>`;
+  const tab = (t: Tab, n: number): string =>
+    `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
   const body =
     v.tab === "asks"
       ? asksTab(s.checks, now, token, v.proj ?? null, (proj) => hrefOf(v, { proj }))
@@ -239,5 +240,5 @@ export function listPane(
                         : workTab(rows, v, now, selected, s.cards, s.avatars);
   const active = s.missions.filter((m) => m.status !== "완료").length;
   const busy = s.agents.filter((a) => a.state === "working").length;
-  return `<nav class="tabs">${tab("work", "작업", 0)}${tab("asks", "확인 필요", s.checks.length)}${tab("live", "지금", 0)}${tab("office", "사무실", 0)}${tab("timeline", "드로우하타 일정", 0)}${tab("agent", "에이전트", busy)}${tab("proj", "프로젝트", 0)}${tab("chan", "채널", 0)}${tab("mission", "미션", active)}${tab("pr", "PR", prCount)}${tab("backlog", "백로그", backlogCount)}${tab("map", "연결", 0)}${tab("coupas", "쿠파스", 0)}${tab("sheets", "시트", 0)}${tab("docs", "문서", 0)}${tab("vault", "옵시디언", 0)}${tab("machines", "머신", 0)}</nav>${body}`;
+  return `<nav class="tabs">${tab("work", 0)}${tab("asks", s.checks.length)}${tab("live", 0)}${tab("office", 0)}${tab("timeline", 0)}${tab("agent", busy)}${tab("proj", 0)}${tab("chan", 0)}${tab("mission", active)}${tab("pr", prCount)}${tab("backlog", backlogCount)}${tab("map", 0)}${tab("coupas", 0)}${tab("sheets", 0)}${tab("docs", 0)}${tab("vault", 0)}${tab("machines", 0)}</nav>${body}`;
 }
