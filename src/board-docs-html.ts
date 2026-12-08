@@ -9,6 +9,8 @@ import { inline, renderMd } from "./docs-md.ts";
  * scrolls in its own box under a header row that stays; callouts are tinted by kind; a picture shrinks to the column
  * and opens full size on a tap; light and dark follow the system, and print drops the board around the article. A
  * mermaid diagram fits the column whole; a wide one opens at its own size on a tap and scrolls sideways in its box.
+ * On a wide screen the list folds away behind « (doc-fold.js remembers it), a markdown measure widens to 54rem and an
+ * HTML artifact takes the whole pane.
  */
 export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .md{width:100%;max-width:calc(42rem + 40px);margin:0 auto;padding:22px 20px 80px;font-size:17px;line-height:1.75;word-break:keep-all;overflow-wrap:break-word}
@@ -35,9 +37,12 @@ export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .callout .ct{margin:0 0 6px;font-size:15px;font-weight:600}.callout .ct b{color:var(--c);margin-right:4px}.callout>:last-child{margin-bottom:0}.callout ul,.callout ol{margin-bottom:.6em}
 .c-decide{--c:var(--needs)}.c-sum{--c:var(--blue)}.c-warn{--c:var(--red)}.c-note{--c:var(--idle)}
 .toc{margin:0 0 26px;padding:10px 16px;border:1px solid var(--line);border-radius:var(--r);font-size:15px;line-height:1.5}.toc summary{cursor:pointer;font-weight:600;color:var(--muted)}
-.hframe{display:block;width:100%;height:70vh;margin:0;border:0;background:transparent}
+.hframe{display:block;width:100%;height:70vh;margin:0;border:0;background:transparent}.md.hd{max-width:none}
+.dfold{display:none;flex:none;padding:2px 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--muted);font:inherit;font-size:15px;cursor:pointer}
+@media (min-width:768px){.dfold{display:inline-block}.app.fold{grid-template-columns:minmax(0,1fr)!important}.app.fold>.list{display:none!important}}
+@media (min-width:1024px){.md{max-width:calc(54rem + 40px)}.md.hd{max-width:none;padding-left:28px;padding-right:28px}}
 .toc ol{margin:8px 0 4px;padding-left:1.4em}.toc li{margin:.4em 0}.toc a{color:var(--text);text-decoration:none}
-@media print{:root{--bg:#fff;--panel:#f4f5f4;--text:#111;--muted:#555;--line:#d6dad9;--link:#111}.list,.rec-h,.toc,#news{display:none!important}.app{display:block!important}
+@media print{:root{--bg:#fff;--panel:#f4f5f4;--text:#111;--muted:#555;--line:#d6dad9;--link:#111}.list,.rec-h,.toc,#news,.dfold{display:none!important}.app{display:block!important}
 .pane{min-height:0}.md{max-width:none;padding:0;font-size:11pt;line-height:1.6}.md .tbl{overflow:visible;max-height:none}.md th{position:static}
 .callout,.md pre,.md tr,.md .fig{break-inside:avoid}.md h2,.md h3{break-after:avoid}}`;
 
@@ -83,11 +88,13 @@ export function docPane(v: DocsView | null): string {
     return `<div class="doc"><header class="rec-h">${back}</header><p class="note">찾을 수 없는 문서예요.</p></div>`;
   if (!v?.open) return `<p class="note">문서를 고르면 여기서 읽어요.</p>`;
   const d = v.open;
-  const head = `<div class="doc"><header class="rec-h">${back}<div class="title"><b>${esc(d.title)}</b></div></header>`;
+  // Loaded in place, not deferred: a folded list is folded before the page first paints.
+  const fold = `<script src="/doc-fold.js"></script><button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">«</button>`;
+  const head = `<div class="doc"><header class="rec-h">${fold}${back}<div class="title"><b>${esc(d.title)}</b></div></header>`;
   // An HTML artifact runs in a sandboxed frame of its own (doc-frame.ts): scripts only, never the board's origin.
   if (d.kind === "html")
     return (
-      `${head}<article class="md">${card(d, esc(d.title))}<iframe class="hframe" sandbox="allow-scripts" ` +
+      `${head}<article class="md hd">${card(d, esc(d.title))}<iframe class="hframe" sandbox="allow-scripts" ` +
       `src="/docs/frame/${esc(d.id)}/" title="${esc(d.title)}" referrerpolicy="no-referrer"></iframe></article>` +
       `<script src="/doc-frame.js" defer></script></div>`
     );
