@@ -62,11 +62,11 @@ export function stageAssets(home: string, id: string, pictures: Picture[]): stri
   return stage;
 }
 
-/** The old set (if any) moves to `historyMd` with .assets for .md; the staged set (if any) becomes assets/<id>. */
+/** The old set (if any) moves to `historyMd` with .assets for .md/.html; the staged set (if any) becomes assets/<id>. */
 export function swapAssets(home: string, id: string, stage: string | null, historyMd: string | null): void {
   const current = assetsDir(home, id);
   if (existsSync(current)) {
-    if (historyMd) renameSync(current, historyMd.replace(/\.md$/, ".assets"));
+    if (historyMd) renameSync(current, historyMd.replace(/\.(md|html)$/, ".assets"));
     else rmSync(current, { recursive: true, force: true });
   }
   if (stage) renameSync(stage, current);

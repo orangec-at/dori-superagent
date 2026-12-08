@@ -1,6 +1,6 @@
 import { mermaidSrc } from "./board-static.ts";
 import { esc } from "./board-thread-html.ts";
-import type { DocsView } from "./docs.ts";
+import type { DocMeta, DocsView } from "./docs.ts";
 import { inline, renderMd } from "./docs-md.ts";
 
 /**
@@ -35,6 +35,7 @@ export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .callout .ct{margin:0 0 6px;font-size:15px;font-weight:600}.callout .ct b{color:var(--c);margin-right:4px}.callout>:last-child{margin-bottom:0}.callout ul,.callout ol{margin-bottom:.6em}
 .c-decide{--c:var(--needs)}.c-sum{--c:var(--blue)}.c-warn{--c:var(--red)}.c-note{--c:var(--idle)}
 .toc{margin:0 0 26px;padding:10px 16px;border:1px solid var(--line);border-radius:var(--r);font-size:15px;line-height:1.5}.toc summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.hframe{display:block;width:100%;height:70vh;margin:0;border:0;background:transparent}
 .toc ol{margin:8px 0 4px;padding-left:1.4em}.toc li{margin:.4em 0}.toc a{color:var(--text);text-decoration:none}
 @media print{:root{--bg:#fff;--panel:#f4f5f4;--text:#111;--muted:#555;--line:#d6dad9;--link:#111}.list,.rec-h,.toc,#news{display:none!important}.app{display:block!important}
 .pane{min-height:0}.md{max-width:none;padding:0;font-size:11pt;line-height:1.6}.md .tbl{overflow:visible;max-height:none}.md th{position:static}
@@ -82,6 +83,14 @@ export function docPane(v: DocsView | null): string {
     return `<div class="doc"><header class="rec-h">${back}</header><p class="note">찾을 수 없는 문서예요.</p></div>`;
   if (!v?.open) return `<p class="note">문서를 고르면 여기서 읽어요.</p>`;
   const d = v.open;
+  const head = `<div class="doc"><header class="rec-h">${back}<div class="title"><b>${esc(d.title)}</b></div></header>`;
+  // An HTML artifact runs in a sandboxed frame of its own (doc-frame.ts): scripts only, never the board's origin.
+  if (d.kind === "html")
+    return (
+      `${head}<article class="md">${card(d, esc(d.title))}<iframe class="hframe" sandbox="allow-scripts" ` +
+      `src="/docs/frame/${esc(d.id)}/" title="${esc(d.title)}" referrerpolicy="no-referrer"></iframe></article>` +
+      `<script src="/doc-frame.js" defer></script></div>`
+    );
   const h1 = LEAD_H1.exec(d.body);
   const { html, toc } = renderMd(h1 ? d.body.slice(h1[0].length) : d.body, d.id);
   // The mermaid bundle is megabytes: only a document with a diagram loads it, and doc-mermaid.js runs after it.
@@ -89,17 +98,18 @@ export function docPane(v: DocsView | null): string {
   const scripts = mermaid
     ? `<script src="${esc(mermaid)}" defer></script><script src="/doc-mermaid.js" defer></script>`
     : "";
-  const facts = [d.date ? `${kstOf(d.date, 16)} KST` : "", d.project ?? ""].filter(Boolean);
-  const card =
-    `<header class="dhead"><h1>${h1 ? inline(h1[1]!) : esc(d.title)}</h1>` +
-    `${d.summary ? `<p class="dsum">${esc(d.summary)}</p>` : ""}` +
-    `${facts.length ? `<p class="dmeta">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</p>` : ""}</header>`;
   const contents = toc.length
     ? `<details class="toc"><summary>목차 ${toc.length}</summary><ol>${toc.map((t) => `<li><a href="#${t.id}">${esc(t.text)}</a></li>`).join("")}</ol></details>`
     : "";
+  return `${head}<article class="md">${card(d, h1 ? inline(h1[1]!) : esc(d.title))}${contents}${html}</article>${scripts}</div>`;
+}
+
+/** The summary card: the title (already HTML), the one-line summary, the date and project. */
+function card(d: DocMeta, title: string): string {
+  const facts = [d.date ? `${kstOf(d.date, 16)} KST` : "", d.project ?? ""].filter(Boolean);
   return (
-    `<div class="doc"><header class="rec-h">${back}` +
-    `<div class="title"><b>${esc(d.title)}</b></div></header>` +
-    `<article class="md">${card}${contents}${html}</article>${scripts}</div>`
+    `<header class="dhead"><h1>${title}</h1>` +
+    `${d.summary ? `<p class="dsum">${esc(d.summary)}</p>` : ""}` +
+    `${facts.length ? `<p class="dmeta">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</p>` : ""}</header>`
   );
 }
