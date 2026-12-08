@@ -123,7 +123,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
 
     const done = (flash: string, c = "lead"): Response =>
       inline && kind === "decide"
-        ? decideReply(store.root, id, flash, inline)
+        ? decideReply(store.root, id, flash, inline, form.get("tidy") === "1")
         : new Response(null, {
             status: 303,
             headers: {
