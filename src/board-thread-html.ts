@@ -77,7 +77,8 @@ const link = (url: string): string =>
 
 /**
  * A decision card; `answer` false (an ask another person answers on Slack) leaves out the buttons. `when` is the time
- * the kicker shows (none when empty).
+ * the kicker shows (none when empty). `tidy` (the 확인 필요 tab) opens with the question's first sentence, folds the rest
+ * under 자세히 and spells the recommended option out on a full-width button.
  */
 export function askCard(
   a: Ask,
@@ -85,6 +86,7 @@ export function askCard(
   token: string | null,
   answer = true,
   when = ago(now, a.createdAt),
+  tidy = false,
 ): string {
   const options = a.options
     .map(
@@ -94,8 +96,11 @@ export function askCard(
     .join("");
   const rec = a.options.find((o) => o.key === a.recommend);
   const buttons =
-    (rec ? `<button class="primary" name="choice" value="${esc(rec.key)}">추천대로 (${esc(rec.key)})</button>` : "") +
-    a.options.map((o) => `<button name="choice" value="${esc(o.key)}">${esc(o.key)}</button>`).join("");
+    (rec
+      ? tidy
+        ? `<button class="primary recbtn" name="choice" value="${esc(rec.key)}">추천대로 ${esc(rec.key)}. ${esc(rec.text)}</button>`
+        : `<button class="primary" name="choice" value="${esc(rec.key)}">추천대로 (${esc(rec.key)})</button>`
+      : "") + a.options.map((o) => `<button name="choice" value="${esc(o.key)}">${esc(o.key)}</button>`).join("");
   const sent = a.sent ? `<p class="sent">보냄: ${esc(a.sent.choice)} · ${ago(now, a.sent.at)}</p>` : "";
   const more = a.link ? `<p><a href="${esc(a.link)}" rel="noopener" target="_blank">자세히 보기</a></p>` : "";
   const project = a.project ? `<span class="proj">${esc(a.project)}</span> ` : "";
@@ -106,12 +111,26 @@ export function askCard(
     ? form(
         "/decide",
         token,
-        `<input type="hidden" name="id" value="${esc(a.id)}"><div class="buttons">${buttons}</div>`,
+        `<input type="hidden" name="id" value="${esc(a.id)}">${tidy ? '<input type="hidden" name="tidy" value="1">' : ""}<div class="buttons">${buttons}</div>`,
       )
     : "";
-  return `<article class="ask" id="ask-${esc(a.id)}"><p class="kicker">${project}결정 · ${esc(a.id)}${when ? ` · ${when}` : ""}</p>
+  const kicker = `<p class="kicker">${project}결정 · ${esc(a.id)}${when ? ` · ${when}` : ""}</p>`;
+  if (tidy) {
+    const [head, tail] = firstSentence(a.question);
+    const rest = tail ? `<details class="more"><summary>자세히</summary><p>${esc(tail)}</p></details>` : "";
+    return `<article class="ask tidy" id="ask-${esc(a.id)}"><p class="q">${esc(head)}</p>${kicker}${rest}
+${target}<ol class="opts">${options}</ol>${more}
+${reply}${sent}</article>`;
+  }
+  return `<article class="ask" id="ask-${esc(a.id)}">${kicker}
 <p class="q">${esc(a.question)}</p>${target}<ol class="opts">${options}</ol>${more}
 ${reply}${sent}</article>`;
+}
+
+/** The question's first sentence and the rest (empty when it is one sentence). */
+export function firstSentence(q: string): [string, string] {
+  const m = /^(.+?[.?!。？！])\s+(\S[\s\S]*)$/.exec(q.trim());
+  return m ? [m[1] as string, m[2] as string] : [q.trim(), ""];
 }
 
 /** `face` is the avatar beside an answer; an answer right after another keeps only its empty place (`.mav:empty`). */
