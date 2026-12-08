@@ -21,6 +21,7 @@ const STATIC: Record<string, [string, string]> = {
   "/board.js": ["board.js", "text/javascript; charset=utf-8"],
   "/doc-mermaid.js": ["doc-mermaid.js", "text/javascript; charset=utf-8"],
   "/doc-frame.js": ["doc-frame.js", "text/javascript; charset=utf-8"],
+  "/doc-fold.js": ["doc-fold.js", "text/javascript; charset=utf-8"],
 };
 const ASSETS = join(import.meta.dir, "..", "assets", "board");
 /** The 시트 editor's bundle (bun run build:sheets): sheets.js, sheets.css and the chunks sheets.js imports on demand. */

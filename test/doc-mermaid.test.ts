@@ -20,11 +20,16 @@ test("a document with a mermaid block loads the board's own bundle, then doc-mer
   const withIt = await page(url, "2026-12-03-m");
   expect(withIt).toContain('<pre class="mermaid">flowchart LR\n  a --&gt; b</pre>');
   const srcs = [...withIt.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
-  expect(srcs).toEqual(["/board.js", expect.stringMatching(/^\/vendor\/mermaid\.min\.js\?v=\w+$/), "/doc-mermaid.js"]);
+  expect(srcs).toEqual([
+    "/board.js",
+    "/doc-fold.js",
+    expect.stringMatching(/^\/vendor\/mermaid\.min\.js\?v=\w+$/),
+    "/doc-mermaid.js",
+  ]);
   expect(withIt).not.toMatch(/<script[^>]+src="(https?:)?\/\//);
   const without = await page(url, "2026-12-03-p");
   expect(without).not.toMatch(/mermaid\.min\.js|doc-mermaid\.js|<pre class="mermaid">/);
-  expect([...without.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/board.js"]);
+  expect([...without.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/board.js", "/doc-fold.js"]);
 });
 
 test("the board serves the mermaid bundle gzipped and cached, and doc-mermaid.js, as JavaScript", async () => {

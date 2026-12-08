@@ -56,7 +56,13 @@ test("an HTML document opens in a scripts-only sandboxed frame; a markdown one i
   expect(page).toContain('<p class="dsum">요약</p>');
   expect(page).not.toContain("allow-same-origin");
   expect(page).not.toContain('class="tiles"');
-  expect([...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/board.js", "/doc-frame.js"]);
+  expect([...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    "/board.js",
+    "/doc-fold.js",
+    "/doc-frame.js",
+  ]);
+  expect(page).toContain('<article class="md hd">');
+  expect(page).toContain('<button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">«</button>');
   const md = await (await fetch(`${url}/?tab=docs&d=2026-12-08-m`, { headers: tailnet() })).text();
   expect(md).not.toMatch(/<iframe|doc-frame\.js/);
   expect(md).toContain("<p>본문 <strong>굵게</strong></p>");
