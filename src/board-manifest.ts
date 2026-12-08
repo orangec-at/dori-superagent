@@ -13,3 +13,20 @@ export const MANIFEST = {
     { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
   ],
 };
+
+/** GET /docs.webmanifest: the 문서 tab added to the home screen on its own, with the document icon. */
+export const DOCS_MANIFEST = {
+  ...MANIFEST,
+  name: "도리 문서",
+  short_name: "도리 문서",
+  start_url: "/?tab=docs",
+  icons: [
+    { src: "/docs-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+    { src: "/docs-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+  ],
+};
+
+export const MANIFESTS: Record<string, typeof MANIFEST> = {
+  "/manifest.webmanifest": MANIFEST,
+  "/docs.webmanifest": DOCS_MANIFEST,
+};

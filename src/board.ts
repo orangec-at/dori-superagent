@@ -19,7 +19,7 @@ import { liveState } from "./board-live.ts";
 import { readTimelines } from "./board-timeline.ts";
 import { boardVersions } from "./board-version.ts";
 import { viewOf } from "./board-list-html.ts";
-import { MANIFEST } from "./board-manifest.ts";
+import { MANIFESTS } from "./board-manifest.ts";
 import { boardState } from "./board-state.ts";
 import { SECURITY_HEADERS, staticResponse, text } from "./board-static.ts";
 import { rows } from "./board-status.ts";
@@ -241,8 +241,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       const file = COUPAS_FILES[url.pathname];
       if (file) return file(store.root, url.searchParams.get("id") ?? "", SECURITY_HEADERS);
       if (url.pathname.startsWith("/avatar/")) return avatarResponse(store.root, url.pathname.slice("/avatar/".length));
-      if (url.pathname === "/manifest.webmanifest")
-        return Response.json(MANIFEST, { headers: { "content-type": "application/manifest+json" } });
+      const manifest = MANIFESTS[url.pathname];
+      if (manifest) return Response.json(manifest, { headers: { "content-type": "application/manifest+json" } });
       return staticResponse(url.pathname, req) ?? text("not found", 404);
     },
   });
