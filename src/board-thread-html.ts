@@ -111,7 +111,7 @@ export function askCard(
     ? form(
         "/decide",
         token,
-        `<input type="hidden" name="id" value="${esc(a.id)}"><div class="buttons">${buttons}</div>`,
+        `<input type="hidden" name="id" value="${esc(a.id)}">${tidy ? '<input type="hidden" name="tidy" value="1">' : ""}<div class="buttons">${buttons}</div>`,
       )
     : "";
   const kicker = `<p class="kicker">${project}결정 · ${esc(a.id)}${when ? ` · ${when}` : ""}</p>`;

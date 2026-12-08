@@ -1,4 +1,5 @@
 import { readAsk } from "./asks.ts";
+import { askWhen } from "./board-asks-html.ts";
 import { readCoupas } from "./board-coupas.ts";
 import { coupasCard, coupasRow } from "./board-coupas-html.ts";
 import { flashNote } from "./board-html.ts";
@@ -54,11 +55,16 @@ const reply = (card: string | null, gone: boolean, flash: string, o: Inline, row
     },
   );
 
-/** The answer to a background /decide: the ask's card as marked now, unless nothing was marked (held, failed). */
-export function decideReply(home: string, id: string, flash: string, o: Inline): Response {
+/**
+ * The answer to a background /decide: the ask's card as marked now, unless nothing was marked (held, failed); `tidy`
+ * (sent by a 확인 필요 card) draws it as that tab does.
+ */
+export function decideReply(home: string, id: string, flash: string, o: Inline, tidy = false): Response {
   if (flash === "held" || flash === "failed") return reply(null, false, flash, o);
   const ask = readAsk(home, id);
-  return ask?.status === "open" ? reply(askCard(ask, o.now, o.token), false, flash, o) : reply(null, true, flash, o);
+  if (ask?.status !== "open") return reply(null, true, flash, o);
+  const card = tidy ? askCard(ask, o.now, o.token, true, askWhen(ask, o.now), true) : askCard(ask, o.now, o.token);
+  return reply(card, false, flash, o);
 }
 
 /** The answer to a background /coupas the board accepted: the post's card with what posted.json says now. */

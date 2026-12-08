@@ -221,13 +221,16 @@ test("확인 필요 puts at most five fresh or blocking asks on top and folds th
   const list = byPerson(asks(home))[0]!.asks;
   const { today, rest } = tidyAsks(list, NOW);
   expect(today).toHaveLength(TODAY_MAX);
-  expect(today.map((a) => a.id)).toEqual(["new-0", "new-1", "new-2", "new-3", "new-4"]);
+  expect(today.map((a) => a.id)).toEqual(["blk", "new-0", "new-1", "new-2", "new-3"]);
   const vg = rest.find((g) => g.project === "vg")!;
-  expect(vg.recent.map((a) => a.id).sort()).toEqual(["blk", "mid"]);
+  expect(vg.recent.map((a) => a.id)).toEqual(["mid"]);
   expect(vg.old.map((a) => a.id)).toEqual(["old"]);
   const html = listOf(await page(url, "?tab=asks"));
   expect(html).toContain(`오늘 볼 것 <span>${TODAY_MAX}</span>`);
-  expect(html).toMatch(/<details class="pgrp"><summary class="proj-sec">vg <span>\d+<\/span><\/summary>/);
+  const heads = [...html.matchAll(/<summary class="proj-sec">([^<]+) <span>(\d+)<\/span>/g)].map(
+    (m) => `${m[1]} ${m[2]}`,
+  );
+  expect(heads).toEqual(["dori 3", "vg 2", "오래된 것 1", "기타 1"]);
   expect(html).toContain(`<details class="pgrp old"><summary class="proj-sec">오래된 것 <span>1</span></summary>`);
 });
 

@@ -3,7 +3,7 @@ import { askTime, byPerson, byProject, kstStamp } from "./board-asks.ts";
 import { ago, askCard, esc } from "./board-thread-html.ts";
 
 /** When the ask came in, as the KST clock and how long ago; empty when its file has no readable time. */
-const when = (a: Ask, now: number): string => {
+export const askWhen = (a: Ask, now: number): string => {
   const at = askTime(a);
   return at === undefined ? "" : `${kstStamp(at)} · ${ago(now, at)}`;
 };
@@ -13,15 +13,18 @@ const DAY = 86_400_000;
 export const TODAY_MAX = 5;
 
 /**
- * One person's asks (newest first) split for the tab: `today` the newest asks that came in within a day or block work,
- * at most TODAY_MAX; `rest` the others, by project (see byProject), each split into `recent` and `old` (over 7 days).
+ * One person's asks (newest first) split for the tab: `today` the asks that block work, then the newest that came in
+ * within a day, at most TODAY_MAX; `rest` the others, by project (see byProject), each split into `recent` and `old` (over 7 days).
  */
 export function tidyAsks(
   list: Ask[],
   now: number,
 ): { today: Ask[]; rest: { project: string; recent: Ask[]; old: Ask[] }[] } {
   const age = (a: Ask): number => now - (askTime(a) ?? -Infinity);
-  const today = list.filter((a) => a.blocks || age(a) <= DAY).slice(0, TODAY_MAX);
+  const today = [...list.filter((a) => a.blocks), ...list.filter((a) => !a.blocks && age(a) <= DAY)].slice(
+    0,
+    TODAY_MAX,
+  );
   const rest = byProject(list.filter((a) => !today.includes(a))).map((g) => ({
     project: g.project,
     recent: g.asks.filter((a) => askTime(a) === undefined || age(a) <= 7 * DAY),
@@ -56,7 +59,7 @@ export function asksTab(
       who === "jaeil"
         ? ""
         : `<p class="note">${label} 항목은 보드에서 답하지 않아요. Slack으로 답을 받고 도리도라가 닫아요.</p>`;
-    const card = (a: Ask): string => askCard(a, now, token, who === "jaeil", when(a, now), true);
+    const card = (a: Ask): string => askCard(a, now, token, who === "jaeil", askWhen(a, now), true);
     const { today, rest } = tidyAsks(asks, now);
     const top = today.length
       ? `<h4 class="proj-sec today">오늘 볼 것 <span>${today.length}</span></h4>${today.map(card).join("")}`

@@ -170,3 +170,15 @@ test("a background [올렸음] gets the post's card marked posted; a form still 
   expect([form.status, form.headers.get("location")]).toEqual([303, `/?tab=coupas&sent=coupas#cp-${POST_ID}`]);
   expect((await post(url, "/coupas", { csrf, id: "nope", action: "posted" }, tailnet(JSON_ACCEPT))).status).toBe(404);
 });
+
+test("a background /decide from a 확인 필요 card gets the card back drawn as that tab draws it", async () => {
+  const { url } = start();
+  const { csrf, v } = await pageOf(url);
+  const tidy = await decide(url, { csrf, v, choice: "B", tidy: "1" });
+  expect(tidy.card).toContain('class="ask tidy"');
+  expect(tidy.card).toContain('class="primary recbtn"');
+  expect(tidy.card).toContain('name="tidy" value="1"');
+  expect(tidy.card).toContain("결정 · vg-analytics · 11/13 09:59 · 1분 전</p>");
+  const plain = await decide(url, { csrf, v, choice: "A" });
+  expect(plain.card).not.toContain("tidy");
+});
