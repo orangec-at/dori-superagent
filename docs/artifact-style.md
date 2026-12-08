@@ -72,3 +72,24 @@ flowchart LR
 ## 그림
 
 그림은 문서와 함께 올린 것만 보인다. `dori doc add plan.md --title T --id 2026-12-03-plan --image lane-flow.png --image arch.webp` 처럼 `--image`(png·jpg·webp, 한 장 10MB 까지, 여러 번)를 붙이면 `DORI_HOME/docs/assets/<id>/` 로 복사되고, 본문에는 `![레인 흐름](assets/lane-flow.png)` 처럼 파일 이름만 적는다. 그림은 글 폭에 맞게 줄어 폰에서도 넘치지 않고, 누르면 원본이 새 탭으로 열린다. 대체 글(`[...]` 안)은 그림이 말하는 바를 한 줄로 쓴다. 같은 id 로 다시 올리면 그림도 새 판으로 바뀌니(옛 판은 `docs/.history/<id>/` 에 남는다) 그대로 쓸 그림도 매번 함께 넘긴다. 바깥 주소(`https://…`), 다른 폴더, `..` 로 가리킨 그림은 `[그림: …]` 글자로만 보인다. 바깥 그림은 링크로 건다.
+
+## HTML 아티팩트 판
+
+글·표·상자로 모자랄 때는 문서를 한 장짜리 HTML 로 짠다. `dori doc add plan.html --title T --project P --summary S [--image F]` 로 올리면(메타·id·그림·옛 판 `.history` 는 .md 와 같다) 보드가 요약 카드 아래에 그 페이지를 따로 떼어 둔 틀(sandbox iframe)로 보여 준다. 틀의 높이는 내용에 맞게 늘고, 인쇄(PDF)도 틀 안 내용 그대로 나온다. 보기 → [docs/examples/practice-board.html](examples/practice-board.html).
+
+**언제 쓰나.** 마크다운이 기본이다. HTML 은 구조가 글보다 많이 말할 때만:
+
+| 꼴 | 예 |
+|---|---|
+| 구조 | 여러 단으로 나란히 놓인 과정·부분, 단계 도식 |
+| 비교 | 안 A·B·C 카드를 나란히, 추천에 표시 |
+| 연습표 | 이번 주 할 일을 체크 카드로 |
+| 대시보드 | 숫자 타일, 진행 막대 |
+
+**규칙.**
+
+- **한 파일, 자체 완결.** CSS · JS 는 `<style>` · `<script>` 로 파일 안에. 외부 CDN · 폰트 · 스크립트 · fetch 는 막혀 있다(CSP `default-src 'none'`). 그림은 `--image` 로 올리고 `<img src="assets/a.png">`, 아니면 `data:` 주소나 인라인 SVG. 도식은 CSS(flex·grid)나 SVG 로 직접 그린다. mermaid 는 여기서 안 된다.
+- **따로 떼어 둔 틀.** 스크립트는 돌지만 보드의 쿠키·API·화면에는 닿지 않는다(`sandbox="allow-scripts"`, same-origin 없음). 체크 상태 같은 것은 페이지 안에서만 살고 새로 고침하면 사라진다. 폼·새 창·`localStorage` 는 쓰지 않는다.
+- **보드 테마 색 변수.** 틀에는 보드의 색이 깔려 있어 밝은/어두운 화면을 저절로 따른다. 날 색 대신 이 이름을 쓴다: `--bg` 바탕, `--panel` 카드, `--text` 글, `--muted` 흐린 글, `--line` 선, `--blue` · `--green` · `--red` · `--needs`(주황) 강조, `--link`, `--font` · `--mono` 글꼴, `--r`(12px) 모서리. 섭을 때는 `color-mix(in srgb,var(--blue) 12%,var(--panel))`.
+- **모바일 우선.** 390px 폭에서 먼저 맞춘다. 여러 단은 `grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))` 처럼 폰에서 한 단으로 접히게, 고정 폭(`width:600px`)과 가로 넘침은 쓰지 않는다. 글자는 15px 이상, 누를 것은 44px 높이. 틀에는 `img{max-width:100%}`와 한국어 단어 단위 줄바꿈이 깔려 있다.
+- **결정·요약이 맨 위.** 제목·날짜·요약 카드는 보드가 틀 위에 그리니 다시 쓰지 않는다. 페이지의 첫 화면은 정할 것(있다면)과 세 줄 결론, 그 아래가 구조·근거다.
