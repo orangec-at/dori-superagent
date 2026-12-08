@@ -193,16 +193,23 @@
     "/coupas": ["article.cpc, div.cpbr", (c) => c.dataset.post],
     "/backlog": ["div.tk", (c) => c.id],
   };
-  document.addEventListener("submit", async (e) => {
-    const f = e.target;
+  const target = (f) => {
     // The attribute, not f.action: a /backlog form's <input name="action"> shadows that property.
     const to = f instanceof HTMLFormElement ? new URL(f.getAttribute("action") ?? "", location.href) : null;
     const kind = to ? CARD[to.pathname] : undefined;
     const card = kind ? f.closest(kind[0]) : null;
-    if (!kind || !card) return;
+    return kind && card ? { to, kind, card } : null;
+  };
+  document.addEventListener("submit", (e) => {
+    if (!target(e.target)) return;
     e.preventDefault();
+    send(e.target, e.submitter);
+  });
+  // Sends one card's form in the background; true when the board took it (the card then shows its new state).
+  async function send(f, submitter) {
+    const { to, kind, card } = target(f);
     const body = new URLSearchParams(new FormData(f));
-    if (e.submitter?.name) body.append(e.submitter.name, e.submitter.value);
+    if (submitter?.name) body.append(submitter.name, submitter.value);
     body.append("v", version);
     const set = f.querySelector("fieldset");
     const say = (where, text, bad) => {
@@ -246,11 +253,12 @@
             } else for (const x of old.querySelectorAll("form, .tka")) x.remove();
             if (old === card) say(next, j.note, j.bad);
           }
-          return;
+          return !j.bad;
         }
         // Held (the lead's pane may have it): the note says not to press again, so the buttons stay off.
         if (set && !j.held) set.disabled = false;
-        return say(card, j.note, j.bad);
+        say(card, j.note, j.bad);
+        return !j.bad;
       }
       why =
         res.status === 403
@@ -261,7 +269,57 @@
     }
     if (set) set.disabled = false;
     say(card, why, true);
+    return false;
+  }
+
+  // 확인 필요's 전체 추천대로: its dialog lists what it sends; on 보내기 each shown ask of jaeil's with a recommendation is
+  // answered through its own card's form, one after another, as if its 추천대로 button were pressed.
+  document.addEventListener("click", (e) => {
+    const b = e.target instanceof Element ? e.target.closest("button[data-bulk]") : null;
+    const dlg = b && document.getElementById(b.dataset.bulk);
+    if (!dlg) return;
+    dlg.returnValue = "";
+    dlg.showModal();
+    dlg.addEventListener(
+      "close",
+      async () => {
+        if (dlg.returnValue !== "ok") return;
+        const note = b.parentElement.querySelector(".bnote");
+        b.disabled = true;
+        let ok = 0;
+        let bad = 0;
+        for (const row of b.closest("section").querySelectorAll(".arow[data-rec]")) {
+          const f = row.querySelector('form[action="/decide"]');
+          const pick = f && [...f.querySelectorAll('button[name="choice"]')].find((x) => x.value === row.dataset.rec);
+          if (!pick || f.querySelector("fieldset")?.disabled) continue;
+          note.hidden = false;
+          note.textContent = `보내는 중… ${ok + bad + 1}`;
+          if (await send(f, pick)) ok++;
+          else bad++;
+        }
+        note.textContent = bad ? `${ok}개 보냄, ${bad}개 실패 (그 카드에서 다시 눌러 주세요)` : `${ok}개 보냄`;
+      },
+      { once: true },
+    );
   });
+
+  // 확인 필요's area chips: the picked one is kept on this device and opened again when the tab comes without one.
+  const AREA = "dori-board-area";
+  const chips = document.querySelector('nav[aria-label="영역"]');
+  try {
+    chips?.addEventListener("click", (e) => {
+      const a = e.target instanceof Element ? e.target.closest("a[data-area]") : null;
+      if (a) localStorage.setItem(AREA, a.dataset.area);
+    });
+    const kept = localStorage.getItem(AREA);
+    const back =
+      chips && kept && !new URL(location.href).searchParams.has("proj")
+        ? [...chips.querySelectorAll("a[data-area]")].find((a) => a.dataset.area === kept)
+        : null;
+    if (back) location.replace(back.href);
+  } catch {
+    // no localStorage: the chip stays in the address only
+  }
 
   box?.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) box.form?.requestSubmit();
