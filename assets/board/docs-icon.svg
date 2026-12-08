@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>도리 문서</title>
+  <rect width="512" height="512" fill="#7c3aed"/>
+  <polygon points="104,72 320,72 408,160 408,440 104,440" fill="#f5f0e6"/>
+  <polygon points="320,72 320,160 408,160" fill="#d6c9ae"/>
+  <g fill="#7c3aed" transform="translate(256 290) scale(0.8) translate(-256 -258)">
+    <rect x="163" y="150" width="185" height="31"/>
+    <rect x="163" y="150" width="39" height="130"/>
+    <rect x="163" y="249" width="187" height="31"/>
+    <rect x="237" y="280" width="35" height="57"/>
+    <rect x="135" y="337" width="240" height="30"/>
+  </g>
+</svg>
