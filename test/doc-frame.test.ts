@@ -65,6 +65,19 @@ test("an HTML document opens in a scripts-only sandboxed frame; a markdown one i
   expect((await fetch(`${url}/doc-frame.js`, { headers: tailnet() })).status).toBe(200);
 });
 
+test("the header and <title> name the open tab, or the open document", async () => {
+  const { url, home } = start();
+  addDoc(home, "# m\n", { title: "계획 <판>", name: "m.md", id: "2026-12-08-m" }, NOW);
+  const titles = async (q: string): Promise<string[]> => {
+    const page = await (await fetch(`${url}/${q}`, { headers: tailnet() })).text();
+    return [page.match(/<title>(.*?)<\/title>/)![1]!, page.match(/<header class="lh"><b>(.*?)<\/b>/)![1]!];
+  };
+  expect(await titles("")).toEqual(["도리 보드 · 작업", "도리 보드 · 작업"]);
+  expect(await titles("?tab=coupas")).toEqual(["도리 보드 · 쿠파스", "도리 보드 · 쿠파스"]);
+  expect((await titles("?tab=docs"))[0]).toBe("도리 보드 · 문서");
+  expect((await titles("?tab=docs&d=2026-12-08-m"))[0]).toBe("도리 보드 · 계획 &lt;판&gt;");
+});
+
 test("the frame answers the page under a no-network CSP with sandbox allow-scripts, and only this document's pictures", async () => {
   const { url, home } = start();
   addDoc(
