@@ -128,7 +128,35 @@ test("the board serves the web app manifest and its icons, and only listens on l
   };
   expect(manifest.display).toBe("standalone");
   expect(manifest.icons).toHaveLength(2);
-  for (const icon of ["/icon-180.png", "/icon-192.png", "/icon-512.png"]) {
+  const docs = (await (await fetch(`${url}/docs.webmanifest`, { headers: tailnet() })).json()) as {
+    short_name: string;
+    start_url: string;
+    icons: { src: string }[];
+  };
+  expect([docs.short_name, docs.start_url, docs.icons.map((i) => i.src)]).toEqual([
+    "도리 문서",
+    "/?tab=docs",
+    ["/docs-icon-192.png", "/docs-icon-512.png"],
+  ]);
+  const head = (html: string) =>
+    [...html.matchAll(/<link rel="(?:manifest|icon|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]);
+  expect(head(await (await fetch(`${url}/?tab=docs`, { headers: tailnet() })).text())).toEqual([
+    "/docs.webmanifest",
+    "/docs-icon-180.png",
+    "/docs-icon-32.png",
+    "/docs-icon-192.png",
+  ]);
+  expect(head(await (await fetch(`${url}/`, { headers: tailnet() })).text())).toEqual([
+    "/manifest.webmanifest",
+    "/icon-180.png",
+    "/icon-192.png",
+  ]);
+  for (const icon of [
+    "/icon-180.png",
+    "/icon-192.png",
+    "/icon-512.png",
+    ...[32, 180, 192, 512].map((s) => `/docs-icon-${s}.png`),
+  ]) {
     const res = await fetch(`${url}${icon}`, { headers: tailnet() });
     expect([icon, res.status, res.headers.get("content-type")]).toEqual([icon, 200, "image/png"]);
   }
