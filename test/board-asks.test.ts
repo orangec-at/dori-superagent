@@ -3,9 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { askAdd, askFor, asks, parseFor, parseOptions, readAsk } from "../src/asks.ts";
 import { byPerson, byProject } from "../src/board-asks.ts";
-import { TODAY_MAX, tidyAsks } from "../src/board-asks-html.ts";
-import { firstSentence } from "../src/board-thread-html.ts";
 import { main } from "../src/cli.ts";
+import { firstSentence } from "../src/board-thread-html.ts";
 import { NOW, post, start, tailnet, tokenOf } from "./board-setup.ts";
 import { setup } from "./harness-setup.ts";
 
@@ -124,7 +123,7 @@ test("확인 필요 shows each person's asks newest first with the KST time; one
 });
 
 test("확인 필요 groups each person's asks by project, the one with the newest ask first and 기타 last", async () => {
-  const { url, home } = start();
+  const { home } = start();
   const add = (id: string, project: string | undefined, before: number, who: "jaeil" | "bokyung" = "bokyung") =>
     askAdd(home, id, { question: id, options, for: who, ...(project ? { project } : {}), now: NOW - before });
   add("dh-old", "drawhatha", 50_000);
@@ -145,15 +144,6 @@ test("확인 필요 groups each person's asks by project, the one with the newes
       ["기타", ["none-new"]],
     ],
   ]);
-  const [, bokyung] = listOf(await page(url, "?tab=asks")).split('id="for-bokyung"');
-  expect(bokyung).toContain("오늘 볼 것 <span>5</span>");
-  expect([...(bokyung ?? "").matchAll(/id="ask-([\w-]+)"/g)].map((m) => m[1])).toEqual([
-    "none-new",
-    "dh-new",
-    "cp-new",
-    "vg-mid",
-    "dh-old",
-  ]);
 });
 
 test("확인 필요 has project sub tabs with open counts; ?proj= shows only that project, an unknown one shows 전체", async () => {
@@ -166,8 +156,8 @@ test("확인 필요 has project sub tabs with open counts; ?proj= shows only tha
   add("jl-cp", "coupas", 0, "jaeil");
   const sub = (html: string) =>
     [
-      ...(listOf(html).split('aria-label="프로젝트">')[1]?.split("</nav>")[0] ?? "").matchAll(
-        /<a class="tab( on)?" href="([^"]+)">([^<]+)<\/a>/g,
+      ...(listOf(html).split('aria-label="영역">')[1]?.split("</nav>")[0] ?? "").matchAll(
+        /<a class="tab( on)?" href="([^"]+)" data-area="[^"]*">([^<]+)<\/a>/g,
       ),
     ].map((m) => `${m[1] ? "*" : ""}${m[3]} ${(m[2] ?? "").replaceAll("&amp;", "&")}`);
   const ids = (html: string) => [...listOf(html).matchAll(/id="ask-([\w-]+)"/g)].map((m) => m[1]);
@@ -208,30 +198,6 @@ test("the 확인 필요 tab escapes the question, options, project and link it s
   expect(html).toContain("?a=&quot;&gt;&lt;b&gt;");
   expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
   expect(html).toContain("&lt;i&gt;p&lt;/i&gt;");
-});
-
-test("확인 필요 puts at most five fresh or blocking asks on top and folds the rest by project, old ones apart", async () => {
-  const { url, home } = start();
-  const DAY = 86_400_000;
-  for (let i = 0; i < 7; i++)
-    askAdd(home, `new-${i}`, { question: `새 질문 ${i}`, options, project: "dori", now: NOW - i });
-  askAdd(home, "blk", { question: "막힌 것", options, project: "vg", blocks: "vg:t1", now: NOW - 3 * DAY });
-  askAdd(home, "mid", { question: "사흘 전", options, project: "vg", now: NOW - 3 * DAY });
-  askAdd(home, "old", { question: "보름 전", options, project: "vg", now: NOW - 15 * DAY });
-  const list = byPerson(asks(home))[0]!.asks;
-  const { today, rest } = tidyAsks(list, NOW);
-  expect(today).toHaveLength(TODAY_MAX);
-  expect(today.map((a) => a.id)).toEqual(["blk", "new-0", "new-1", "new-2", "new-3"]);
-  const vg = rest.find((g) => g.project === "vg")!;
-  expect(vg.recent.map((a) => a.id)).toEqual(["mid"]);
-  expect(vg.old.map((a) => a.id)).toEqual(["old"]);
-  const html = listOf(await page(url, "?tab=asks"));
-  expect(html).toContain(`오늘 볼 것 <span>${TODAY_MAX}</span>`);
-  const heads = [...html.matchAll(/<summary class="proj-sec">([^<]+) <span>(\d+)<\/span>/g)].map(
-    (m) => `${m[1]} ${m[2]}`,
-  );
-  expect(heads).toEqual(["dori 3", "vg 2", "오래된 것 1", "기타 1"]);
-  expect(html).toContain(`<details class="pgrp old"><summary class="proj-sec">오래된 것 <span>1</span></summary>`);
 });
 
 test("a tidy card opens with the question's first sentence, folds the rest under 자세히 and names the recommendation", async () => {

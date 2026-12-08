@@ -26,7 +26,7 @@ export function openAsks(
   return { asks: mine, checks };
 }
 
-const KST = 9 * 3_600_000;
+export const KST = 9 * 3_600_000;
 
 /**
  * When an ask was made, in ms: `createdAt` as written, a number (below 1e12 read as seconds) or a string of digits or
