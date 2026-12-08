@@ -35,13 +35,14 @@ export function framed(body: string): string {
   return `<!doctype html><html><head>${PRELUDE}</head><body>${body}</body></html>`;
 }
 
-/** The frame's CSP: nothing from the network, inline style and script, pictures only from this document's assets. */
+/** The frame's CSP: nothing from the network but Google Fonts, inline style and script, pictures only from this document's assets. */
 export function frameCsp(home: string, origin: string, id: string): string {
   const assets = [...new Set([origin, boardBase(home)].filter(Boolean))].map((o) => `${o}/docs/frame/${id}/assets/`);
   return [
     "default-src 'none'",
     "script-src 'unsafe-inline'",
-    "style-src 'unsafe-inline'",
+    "style-src 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
     `img-src data: ${assets.join(" ")}`,
     "base-uri 'none'",
     "form-action 'none'",
