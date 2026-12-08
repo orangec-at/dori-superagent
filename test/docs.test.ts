@@ -59,6 +59,7 @@ test("add writes front matter and body, names the id from today in KST and the f
     id,
     title: "주간 보고",
     date: "2026-11-13T01:00:00.000Z",
+    kind: "md",
     project: "dori",
     body: "# 첫 판\n",
   });

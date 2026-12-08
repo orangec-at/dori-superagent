@@ -100,7 +100,7 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               TARGET_SAME <sha> answer=A (exit 0), TARGET_CHANGED <old> <new> (2),
                                               TARGET_MISSING (3), TARGET_CONSUMED (4) or ASK_UNANSWERED (5);
                                               ask close <id> --consumed marks the approval used (docs/asks.md)
-  dori doc add <file.md> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name] [--image F.png ...]
+  dori doc add <file.md|file.html> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name] [--image F.png ...]
                                               put a markdown document on the board's 문서 tab (DORI_HOME/docs/<id>.md; the
                                               same id again keeps the old one in docs/.history/<id>/) and print
                                               DOC <id> <link> (board.json "publicUrl" in front, else the path alone);

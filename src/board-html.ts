@@ -18,6 +18,7 @@ import { SHEETS_STYLE, sheetHead, sheetPane, sheetsTab } from "./board-sheets-ht
 import type { Timeline } from "./board-timeline.ts";
 import { TIMELINE_STYLE, timelinePane } from "./board-timeline-html.ts";
 import { hrefOf, listPane, type View } from "./board-list-html.ts";
+import { TAB_LABELS } from "./board-tab-labels.ts";
 import { DETAIL_STYLE, detailPane, missionDetail, rowFace } from "./board-detail-html.ts";
 import { MISSION_STYLE, missionCard, missionPane } from "./board-mission-html.ts";
 import { PROJECTS_STYLE, projectPane, projectsList } from "./board-projects-html.ts";
@@ -163,6 +164,8 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
   const kst = new Date(now + 9 * 3_600_000).toISOString().slice(5, 16).replace("T", " ");
   const back = hrefOf(o.view, { c: null, m: null });
   const card = s.cards[r.id];
+  // The header and the browser tab name what is open: the open document, else the tab.
+  const title = esc(`도리 보드 · ${(docView && o.docs?.open?.title) || TAB_LABELS[o.view.tab]}`);
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${sheetView ? ", maximum-scale=1, user-scalable=no" : ""}, viewport-fit=cover, interactive-widget=resizes-content">
@@ -171,10 +174,10 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="도리 보드"><meta name="board-version" content="${esc(o.version)}">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="icon" href="/icon-192.png"><title>도리 보드</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
+<link rel="icon" href="/icon-192.png"><title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
 <div class="app${linksView ? " lk" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox" aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
-<aside class="list" aria-label="작업 목록"><header class="lh"><b>도리 보드</b><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
+<aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
 ${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${
     linksView

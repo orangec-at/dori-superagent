@@ -31,8 +31,8 @@ export const runBoardCommand = (d: Deps, a: Args, cmd: "ask" | "board" | "doc", 
   cmd === "ask" ? runAsk(d, a, x) : cmd === "board" ? runBoard(d, a) : runDoc(d, a, x);
 
 /**
- * `dori doc add <file.md> --title T [--project P] [--summary S] [--id ID] [--image F ...]` puts a document (and its
- * pictures) on the board's 문서 tab and prints `DOC <id> <link>`; `dori doc list` prints one line per document, newest first.
+ * `dori doc add <file.md|file.html> --title T [--project P] [--summary S] [--id ID] [--image F ...]` puts a document (and
+ * its pictures) on the board's 문서 tab, an .html one as a sandboxed HTML artifact, and prints `DOC <id> <link>`; `dori doc list` prints one line per document, newest first.
  */
 export function runDoc(d: Deps, a: Args, x: string | undefined): number {
   const home = d.store.root;

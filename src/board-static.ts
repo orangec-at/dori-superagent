@@ -4,7 +4,7 @@ import { join } from "node:path";
 /** The headers on every page and answer of the board's own (the icons and bundles above carry their own). */
 export const SECURITY_HEADERS = {
   "content-security-policy":
-    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; media-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   // no-referrer would make the browser send `Origin: null` on the board's own form posts, failing the same-origin check.
   "referrer-policy": "same-origin",
@@ -20,6 +20,7 @@ const STATIC: Record<string, [string, string]> = {
   "/icon-512.png": ["icon-512.png", "image/png"],
   "/board.js": ["board.js", "text/javascript; charset=utf-8"],
   "/doc-mermaid.js": ["doc-mermaid.js", "text/javascript; charset=utf-8"],
+  "/doc-frame.js": ["doc-frame.js", "text/javascript; charset=utf-8"],
 };
 const ASSETS = join(import.meta.dir, "..", "assets", "board");
 /** The 시트 editor's bundle (bun run build:sheets): sheets.js, sheets.css and the chunks sheets.js imports on demand. */
