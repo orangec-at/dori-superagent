@@ -93,13 +93,15 @@ test("the frame answers the page under a no-network CSP with sandbox allow-scrip
   expect(csp).toContain("default-src 'none'");
   expect(csp).toContain("sandbox allow-scripts");
   expect(csp).toContain("script-src 'unsafe-inline'");
+  expect(csp).toContain("style-src 'unsafe-inline' https://fonts.googleapis.com");
+  expect(csp).toContain("font-src https://fonts.gstatic.com");
   const img = csp
     .find((c) => c.startsWith("img-src "))!
     .split(" ")
     .slice(1);
   expect(img[0]).toBe("data:");
   for (const src of img.slice(1)) expect(src).toMatch(/^https?:\/\/[^/]+\/docs\/frame\/2026-12-08-h\/assets\/$/);
-  expect(csp.join(" ")).not.toMatch(/connect-src|font-src|allow-same-origin|\*/);
+  expect(csp.join(" ")).not.toMatch(/connect-src|allow-same-origin|\*/);
   const body = await res.text();
   expect(body).toContain('<div class="tiles">카드</div>');
   expect(body).toContain("doriDocHeight");

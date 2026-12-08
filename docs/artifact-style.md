@@ -88,7 +88,7 @@ flowchart LR
 
 **규칙.**
 
-- **한 파일, 자체 완결.** CSS · JS 는 `<style>` · `<script>` 로 파일 안에. 외부 CDN · 폰트 · 스크립트 · fetch 는 막혀 있다(CSP `default-src 'none'`). 그림은 `--image` 로 올리고 `<img src="assets/a.png">`, 아니면 `data:` 주소나 인라인 SVG. 도식은 CSS(flex·grid)나 SVG 로 직접 그린다. mermaid 는 여기서 안 된다.
+- **한 파일, 자체 완결.** CSS · JS 는 `<style>` · `<script>` 로 파일 안에. 외부 CDN · 스크립트 · fetch 는 막혀 있다(CSP `default-src 'none'`). 글꼴만 Google Fonts(`fonts.googleapis.com` 스타일시트, `fonts.gstatic.com` 글꼴 파일)에서 쓸 수 있다. 그림은 `--image` 로 올리고 `<img src="assets/a.png">`, 아니면 `data:` 주소나 인라인 SVG. 도식은 CSS(flex·grid)나 SVG 로 직접 그린다. mermaid 는 여기서 안 된다.
 - **따로 떼어 둔 틀.** 스크립트는 돌지만 보드의 쿠키·API·화면에는 닿지 않는다(`sandbox="allow-scripts"`, same-origin 없음). 체크 상태 같은 것은 페이지 안에서만 살고 새로 고침하면 사라진다. 폼·새 창·`localStorage` 는 쓰지 않는다.
 - **보드 테마 색 변수.** 틀에는 보드의 색이 깔려 있어 밝은/어두운 화면을 저절로 따른다. 날 색 대신 이 이름을 쓴다: `--bg` 바탕, `--panel` 카드, `--text` 글, `--muted` 흐린 글, `--line` 선, `--blue` · `--green` · `--red` · `--needs`(주황) 강조, `--link`, `--font` · `--mono` 글꼴, `--r`(12px) 모서리. 섭을 때는 `color-mix(in srgb,var(--blue) 12%,var(--panel))`.
 - **모바일 우선.** 390px 폭에서 먼저 맞춘다. 여러 단은 `grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))` 처럼 폰에서 한 단으로 접히게, 고정 폭(`width:600px`)과 가로 넘침은 쓰지 않는다. 글자는 15px 이상, 누를 것은 44px 높이. 틀에는 `img{max-width:100%}`와 한국어 단어 단위 줄바꿈이 깔려 있다.
