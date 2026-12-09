@@ -9,13 +9,18 @@ import { isAssetName } from "./doc-assets.ts";
  * full size in a new tab; any other image (an outside URL, `..`, an absolute path) shows as its alt text. Each h2 gets
  * an id for the table of contents. A ```mermaid fence becomes `<pre class="mermaid">` with its source escaped as text;
  * the board's own mermaid bundle draws it in the page (assets/board/doc-mermaid.js), and a block it cannot draw stays text.
+ * A ```openui fence (OpenUI Lang: tables, charts, tabs, sliders) becomes a sandboxed frame, /docs/oui/<id>/<n> for the
+ * document's n-th such block (doc-frame.ts draws it there); without a document id it stays code.
  * A quote whose first line is `[!결정]`, `[!요약]`, `[!주의]` or `[!참고]` (a title may follow) is a callout box; any
  * other `[!…]` stays a plain quote.
  */
 export type TocItem = { id: string; text: string };
-export type Rendered = { html: string; toc: TocItem[] };
+/** `oui`: the source of each ```openui block, in order; block n is drawn by /docs/oui/<id>/<n>. */
+export type Rendered = { html: string; toc: TocItem[]; oui: string[] };
 /** The board URL of the open document's picture `name`; null where no document's pictures may be drawn. */
 type Pic = ((name: string) => string) | null;
+/** The open document's id and the ```openui sources met so far; null where no frame may be drawn. */
+type Oui = { id: string; srcs: string[] } | null;
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/;
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
@@ -98,7 +103,7 @@ function table(lines: string[], i: number, pic: Pic): [string, number] {
   return [`<div class="tbl"><table>${thead}<tbody>${rows.join("")}</tbody></table></div>`, j];
 }
 
-function list(lines: string[], i: number, toc: TocItem[] | null, pic: Pic): [string, number] {
+function list(lines: string[], i: number, toc: TocItem[] | null, pic: Pic, oui: Oui): [string, number] {
   const first = ITEM.exec(lines[i]!)!;
   const indent = first[1]!.length;
   const ordered = /\d/.test(first[2]!);
@@ -119,7 +124,7 @@ function list(lines: string[], i: number, toc: TocItem[] | null, pic: Pic): [str
       else if (!startsBlock(lines, j) && !blank(body.at(-1)!)) body.push(l);
       else break;
     }
-    let html = blocks(body, toc, pic);
+    let html = blocks(body, toc, pic, oui);
     if (html.startsWith("<p>")) html = html.replace(/^<p>([\s\S]*?)<\/p>/, "$1");
     html = html.replace(/^\[([ xX])\] /, (_, x: string) => (x === " " ? "☐ " : "☑ "));
     items.push(`<li>${html}</li>`);
@@ -130,7 +135,7 @@ function list(lines: string[], i: number, toc: TocItem[] | null, pic: Pic): [str
 }
 
 /** The block level; `toc` collects the h2 headings of the document itself (null inside a quote). */
-function blocks(lines: string[], toc: TocItem[] | null, pic: Pic): string {
+function blocks(lines: string[], toc: TocItem[] | null, pic: Pic, oui: Oui): string {
   const out: string[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -146,6 +151,14 @@ function blocks(lines: string[], toc: TocItem[] | null, pic: Pic): string {
       for (i++; i < lines.length && !close.test(lines[i]!); i++) code.push(lines[i]!);
       i++;
       const lang = fence[2] ? ` class="lang-${esc(fence[2])}"` : "";
+      if (fence[2] === "openui" && oui) {
+        const n = oui.srcs.push(code.join("\n")) - 1;
+        out.push(
+          `<iframe class="oui" sandbox="allow-scripts" src="/docs/oui/${esc(oui.id)}/${n}" title="OpenUI ${n + 1}" ` +
+            `referrerpolicy="no-referrer" loading="lazy"></iframe>`,
+        );
+        continue;
+      }
       out.push(
         fence[2] === "mermaid"
           ? `<pre class="mermaid">${esc(code.join("\n"))}</pre>`
@@ -177,13 +190,13 @@ function blocks(lines: string[], toc: TocItem[] | null, pic: Pic): string {
       const c = CALLOUT.exec(q[0]!.trim());
       out.push(
         c
-          ? `<aside class="callout c-${KIND[c[1]!]}"><p class="ct"><b>${c[1]}</b>${c[2] ? ` ${inline(c[2], pic)}` : ""}</p>${blocks(q.slice(1), null, pic)}</aside>`
-          : `<blockquote>${blocks(q, null, pic)}</blockquote>`,
+          ? `<aside class="callout c-${KIND[c[1]!]}"><p class="ct"><b>${c[1]}</b>${c[2] ? ` ${inline(c[2], pic)}` : ""}</p>${blocks(q.slice(1), null, pic, oui)}</aside>`
+          : `<blockquote>${blocks(q, null, pic, oui)}</blockquote>`,
       );
       continue;
     }
     if (isTable(lines, i) || ITEM.test(l)) {
-      const [html, next] = isTable(lines, i) ? table(lines, i, pic) : list(lines, i, toc, pic);
+      const [html, next] = isTable(lines, i) ? table(lines, i, pic) : list(lines, i, toc, pic, oui);
       out.push(html);
       i = next;
       continue;
@@ -199,6 +212,7 @@ function blocks(lines: string[], toc: TocItem[] | null, pic: Pic): string {
 export function renderMd(src: string, id?: string): Rendered {
   const toc: TocItem[] = [];
   const pic: Pic = id ? (name) => `/docs/asset?${new URLSearchParams({ d: id, f: name })}` : null;
-  const html = blocks(src.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n"), toc, pic);
-  return { html, toc };
+  const oui: Oui = id ? { id, srcs: [] } : null;
+  const html = blocks(src.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n"), toc, pic, oui);
+  return { html, toc, oui: oui?.srcs ?? [] };
 }
