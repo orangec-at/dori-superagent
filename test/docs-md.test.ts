@@ -85,3 +85,16 @@ test("a ```mermaid fence is a pre.mermaid with its source escaped as text; other
   expect(html("```\ngraph TD\n```")).toBe("<pre><code>graph TD</code></pre>");
   expect(html("```Mermaid\ngraph TD\n```")).toBe('<pre><code class="lang-Mermaid">graph TD</code></pre>');
 });
+
+test("each ```openui fence of a document is a sandboxed frame /docs/oui/<id>/<n>, its source kept; without an id it is code", () => {
+  const md = '```openui\nroot = Card([t])\nt = TextContent("<b>")\n```\n\n> ```openui\n> root = Card([])\n> ```';
+  const r = renderMd(md, "2026-12-10-x");
+  expect(r.oui).toEqual(['root = Card([t])\nt = TextContent("<b>")', "root = Card([])"]);
+  expect(r.html).toContain(
+    '<iframe class="oui" sandbox="allow-scripts" src="/docs/oui/2026-12-10-x/0" title="OpenUI 1" referrerpolicy="no-referrer" loading="lazy"></iframe>',
+  );
+  expect(r.html).toContain('<blockquote><iframe class="oui" sandbox="allow-scripts" src="/docs/oui/2026-12-10-x/1"');
+  expect(r.html).not.toMatch(/TextContent|allow-same-origin/);
+  expect(renderMd(md)).toMatchObject({ oui: [] });
+  expect(html("```openui\nroot = Card([])\n```")).toBe('<pre><code class="lang-openui">root = Card([])</code></pre>');
+});

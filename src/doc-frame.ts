@@ -1,7 +1,9 @@
 import { THEME_STYLE } from "./board-theme.ts";
-import { text } from "./board-static.ts";
+import { openuiAssets, text } from "./board-static.ts";
+import { esc } from "./board-thread-html.ts";
 import { docAssetResponse } from "./doc-assets.ts";
 import { boardBase, isDocId, readDoc } from "./docs.ts";
+import { renderMd } from "./docs-md.ts";
 
 /**
  * An HTML artifact document is drawn in its own frame: GET /docs/frame/<id>/ answers the author's page, and
@@ -11,6 +13,8 @@ import { boardBase, isDocId, readDoc } from "./docs.ts";
  * defaults and a script that tells the board its height (assets/board/doc-frame.js sets the frame to it).
  */
 const FRAME_PATH = /^\/docs\/frame\/([^/]+)\/(?:assets\/([^/]+))?$/;
+/** A markdown document's n-th ```openui block, drawn alone in a frame of its own (openuiPage). */
+const OUI_PATH = /^\/docs\/oui\/([^/]+)\/(\d{1,4})$/;
 
 /** The board's tokens (--bg, --text, --blue ... in light and dark), the part of THEME_STYLE before its element rules. */
 const THEME_VARS = THEME_STYLE.slice(0, THEME_STYLE.indexOf("\n*{"));
@@ -37,7 +41,7 @@ export function framed(body: string): string {
 
 /** The frame's CSP: nothing from the network but Google Fonts, inline style and script, pictures only from this document's assets. */
 export function frameCsp(home: string, origin: string, id: string): string {
-  const assets = [...new Set([origin, boardBase(home)].filter(Boolean))].map((o) => `${o}/docs/frame/${id}/assets/`);
+  const assets = origins(home, origin).map((o) => `${o}/docs/frame/${id}/assets/`);
   return [
     "default-src 'none'",
     "script-src 'unsafe-inline'",
@@ -51,9 +55,68 @@ export function frameCsp(home: string, origin: string, id: string): string {
   ].join("; ");
 }
 
-/** GET /docs/asset (a markdown document's picture) and /docs/frame/<id>/[assets/<name>] (an HTML document). */
+const origins = (home: string, origin: string): string[] => [...new Set([origin, boardBase(home)].filter(Boolean))];
+
+/**
+ * An ```openui block's frame: the OpenUI Lang source as a data block (JSON with every `<` escaped, so no `</script>`
+ * ends it), shown as text until assets/board/doc-openui.js draws it with the board's own OpenUI bundle; a block it
+ * cannot draw keeps the text with a short note.
+ */
+export function openuiPage(src: string): string {
+  const a = openuiAssets();
+  const data = JSON.stringify(src).replace(/</g, "\\u003c");
+  const files = a
+    ? `<link rel="stylesheet" href="${esc(`${a.css}?v=${a.v}`)}"><script src="${esc(`${a.js}?v=${a.v}`)}" defer></script>` +
+      `<script src="/doc-openui.js?v=${esc(a.v)}" defer></script>`
+    : "";
+  return (
+    '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    `<style>${THEME_VARS}\n${BASE}body{background:transparent}.src{margin:0;padding:12px 14px;border:1px solid var(--line);` +
+    "border-radius:8px;font:13px/1.6 ui-monospace,monospace;white-space:pre}.err{margin:6px 0 0;font-size:13px;color:var(--muted)}" +
+    `.drawn .src,.drawn .err{display:none}</style>${files}</head><body><div id="oui"></div><pre class="src">${esc(src)}</pre>` +
+    `<p class="err" hidden>그리지 못했어요 (OpenUI)</p><script type="application/openui" id="oui-src">${data}</script></body></html>`
+  );
+}
+
+/** The ```openui frame's CSP: the board's OpenUI bundle, its stylesheet and doc-openui.js, and no network at all. */
+export function openuiCsp(home: string, origin: string): string {
+  const at = (path: string): string =>
+    origins(home, origin)
+      .map((o) => `${o}${path}`)
+      .join(" ");
+  return [
+    "default-src 'none'",
+    `script-src ${at("/vendor/openui-bundle.min.js")} ${at("/doc-openui.js")}`,
+    `style-src ${at("/vendor/openui-styles.css")} 'unsafe-inline'`,
+    "img-src data:",
+    "connect-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self'",
+    "sandbox allow-scripts",
+  ].join("; ");
+}
+
+const FRAME_HEADERS = {
+  "content-type": "text/html; charset=utf-8",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "cache-control": "no-store",
+};
+
+/** GET /docs/asset (a markdown document's picture), /docs/frame/<id>/[assets/<name>] (an HTML document) and
+ * /docs/oui/<id>/<n> (a markdown document's n-th ```openui block). */
 export function docsResponse(home: string, url: URL): Response {
   if (url.pathname === "/docs/asset") return docAssetResponse(home, url.searchParams, isDocId);
+  const oui = OUI_PATH.exec(url.pathname);
+  if (oui) {
+    const doc = isDocId(oui[1]!) ? readDoc(home, oui[1]!) : null;
+    const src = doc?.kind === "md" ? renderMd(doc.body, doc.id).oui[Number(oui[2])] : undefined;
+    if (src === undefined) return text("not found", 404);
+    return new Response(openuiPage(src), {
+      headers: { ...FRAME_HEADERS, "content-security-policy": openuiCsp(home, url.origin) },
+    });
+  }
   const m = FRAME_PATH.exec(url.pathname);
   if (!m) return text("not found", 404);
   const [, id, asset] = m as unknown as [string, string, string | undefined];
@@ -61,12 +124,6 @@ export function docsResponse(home: string, url: URL): Response {
   const doc = readDoc(home, id);
   if (doc?.kind !== "html") return text("not found", 404);
   return new Response(framed(doc.body), {
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "content-security-policy": frameCsp(home, url.origin, id),
-      "x-content-type-options": "nosniff",
-      "referrer-policy": "no-referrer",
-      "cache-control": "no-store",
-    },
+    headers: { ...FRAME_HEADERS, "content-security-policy": frameCsp(home, url.origin, id) },
   });
 }
