@@ -25,6 +25,7 @@ const STATIC: Record<string, [string, string]> = {
   "/board.js": ["board.js", "text/javascript; charset=utf-8"],
   "/doc-mermaid.js": ["doc-mermaid.js", "text/javascript; charset=utf-8"],
   "/doc-frame.js": ["doc-frame.js", "text/javascript; charset=utf-8"],
+  "/doc-openui.js": ["doc-openui.js", "text/javascript; charset=utf-8"],
   "/doc-fold.js": ["doc-fold.js", "text/javascript; charset=utf-8"],
 };
 const ASSETS = join(import.meta.dir, "..", "assets", "board");
@@ -32,13 +33,16 @@ const ASSETS = join(import.meta.dir, "..", "assets", "board");
 const SHEETS = join(ASSETS, "sheets");
 const SHEET_FILE = /^\/sheets\/([\w-]+)\.(js|css)$/;
 const TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
-/** Third-party bundles kept as they are (assets/board/vendor/README.md); the 문서 tab's mermaid is the one. */
+/** Third-party bundles kept as they are (assets/board/vendor/README.md): the 문서 tab's mermaid and OpenUI. */
 const VENDOR = join(ASSETS, "vendor");
 const MERMAID = "mermaid.min.js";
+const OPENUI_JS = "openui-bundle.min.js";
+const OPENUI_CSS = "openui-styles.css";
 /** The bundles are megabytes and tailscale serve does not compress: each file is gzipped once and kept. */
 const gzipped = new Map<string, Uint8Array<ArrayBuffer>>();
 let version: string | null | undefined;
 let mermaidVersion: string | null | undefined;
+let openuiVersion: string | null | undefined;
 
 /** A hash of sheets.js and sheets.css the page puts in their URLs, so a new build is fetched; null when not built. */
 export function sheetsAssets(): string | null {
@@ -65,6 +69,19 @@ export function mermaidSrc(): string | null {
   return mermaidVersion === null ? null : `/vendor/${MERMAID}?v=${mermaidVersion}`;
 }
 
+/** The paths of the OpenUI bundle and stylesheet (a hash of both in `v`); null when either file is missing. */
+export function openuiAssets(): { js: string; css: string; v: string } | null {
+  if (openuiVersion === undefined) {
+    try {
+      const both = Buffer.concat([readFileSync(join(VENDOR, OPENUI_JS)), readFileSync(join(VENDOR, OPENUI_CSS))]);
+      openuiVersion = Bun.hash(both).toString(36);
+    } catch {
+      openuiVersion = null;
+    }
+  }
+  return openuiVersion === null ? null : { js: `/vendor/${OPENUI_JS}`, css: `/vendor/${OPENUI_CSS}`, v: openuiVersion };
+}
+
 function bundleFile(file: string, type: string, req: Request): Response | null {
   let body = gzipped.get(file);
   if (!body) {
@@ -86,11 +103,13 @@ function bundleFile(file: string, type: string, req: Request): Response | null {
     : new Response(Bun.file(file), { headers: { ...headers, vary: "accept-encoding" } });
 }
 
-/** The board's icons, its scripts, the 시트 editor's bundle and the mermaid bundle, or null for any other path. */
+/** The board's icons, its scripts, the 시트 editor's bundle and the vendor bundles, or null for any other path. */
 export function staticResponse(path: string, req: Request): Response | null {
   const sheet = SHEET_FILE.exec(path);
   if (sheet) return bundleFile(join(SHEETS, `${sheet[1]}.${sheet[2]}`), TYPES[sheet[2]!]!, req);
   if (path === `/vendor/${MERMAID}`) return bundleFile(join(VENDOR, MERMAID), TYPES["js"]!, req);
+  if (path === `/vendor/${OPENUI_JS}`) return bundleFile(join(VENDOR, OPENUI_JS), TYPES["js"]!, req);
+  if (path === `/vendor/${OPENUI_CSS}`) return bundleFile(join(VENDOR, OPENUI_CSS), TYPES["css"]!, req);
   const asset = STATIC[path];
   return asset
     ? new Response(Bun.file(join(ASSETS, asset[0])), {

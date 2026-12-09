@@ -37,7 +37,7 @@ export const DOCS_STYLE = `.doc{width:100%}.doc .back{font-size:16px}
 .callout .ct{margin:0 0 6px;font-size:15px;font-weight:600}.callout .ct b{color:var(--c);margin-right:4px}.callout>:last-child{margin-bottom:0}.callout ul,.callout ol{margin-bottom:.6em}
 .c-decide{--c:var(--needs)}.c-sum{--c:var(--blue)}.c-warn{--c:var(--red)}.c-note{--c:var(--idle)}
 .toc{margin:0 0 26px;padding:10px 16px;border:1px solid var(--line);border-radius:var(--r);font-size:15px;line-height:1.5}.toc summary{cursor:pointer;font-weight:600;color:var(--muted)}
-.hframe{display:block;width:100%;height:70vh;margin:0;border:0;background:transparent}.md.hd{max-width:none}
+.hframe{display:block;width:100%;height:70vh;margin:0;border:0;background:transparent}.md iframe.oui{display:block;width:100%;height:240px;margin:0 0 1.15em;border:0;background:transparent}.md.hd{max-width:none}
 .dfold{display:none;flex:none;padding:2px 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--muted);font:inherit;font-size:15px;cursor:pointer}
 @media (min-width:768px){.dfold{display:inline-block}.app.fold{grid-template-columns:minmax(0,1fr)!important}.app.fold>.list{display:none!important}}
 @media (min-width:1024px){.md{max-width:calc(54rem + 40px)}.md.hd{max-width:none;padding-left:28px;padding-right:28px}}
@@ -102,9 +102,10 @@ export function docPane(v: DocsView | null): string {
   const { html, toc } = renderMd(h1 ? d.body.slice(h1[0].length) : d.body, d.id);
   // The mermaid bundle is megabytes: only a document with a diagram loads it, and doc-mermaid.js runs after it.
   const mermaid = html.includes('<pre class="mermaid">') ? mermaidSrc() : null;
-  const scripts = mermaid
-    ? `<script src="${esc(mermaid)}" defer></script><script src="/doc-mermaid.js" defer></script>`
-    : "";
+  // An ```openui block is a frame that loads the OpenUI bundle itself (doc-frame.ts); the page only sizes it.
+  const scripts =
+    (mermaid ? `<script src="${esc(mermaid)}" defer></script><script src="/doc-mermaid.js" defer></script>` : "") +
+    (html.includes('<iframe class="oui"') ? `<script src="/doc-frame.js" defer></script>` : "");
   const contents = toc.length
     ? `<details class="toc"><summary>목차 ${toc.length}</summary><ol>${toc.map((t) => `<li><a href="#${t.id}">${esc(t.text)}</a></li>`).join("")}</ol></details>`
     : "";
