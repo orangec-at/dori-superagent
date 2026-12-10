@@ -88,6 +88,15 @@ function outputPaths(text: string): { paths: string[]; marked: boolean } {
 }
 
 /**
+ * Whether a finished task can be checked off by itself: it marks an output, or names at most one path. A task naming
+ * several paths with none marked needs every one fresh, inputs included, so it stays with the lead.
+ */
+export const autoCheckable = (text: string): boolean => {
+  const { paths, marked } = outputPaths(text);
+  return marked || paths.length <= 1;
+};
+
+/**
  * For a delegation whose run ended ok: checks off its roadmap line when its outputs are fresh, then records it
  * `completed` (still held, so it is never handed out again). Returns the lead's line, or undefined when nothing was
  * checked off now. A line checked already (by a person, or by a pass stopped before it recorded) is only recorded.
