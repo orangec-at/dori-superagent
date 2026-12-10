@@ -43,7 +43,7 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
   dori handoff form                           the one handoff form (lead rotation and lane end): six sections and a
                                               json block of watches (what must stay alive) and the next 1-3 things
   dori handoff check FILE                     HANDOFF_BAD per problem with the form, then ALIVE or DEAD per watch
-                                              (pid, systemd user unit, dori timer); exit 1 on either
+                                              (pid, systemd user unit, dori timer, http 200 in 5s); exit 1 on either
   dori handoff save <key> [--file F]          a lane's handoff (F or stdin) to DORI_HOME/handoff/lanes/<key>.md, refused
                                               unless the form holds
   dori watchdog                               one run (a systemd user timer runs it, docs/watchdog.md): a [WATCHDOG]

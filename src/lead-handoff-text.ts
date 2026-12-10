@@ -9,7 +9,7 @@ export const handoffRequest = (file: string, ops: string, dori: string): string 
   `1) 인수인계 문서 ${file}: 오늘의 상태만, lead 교대와 lane 종료가 함께 쓰는 인계 꼴로 쓴다(빈 꼴: ${dori} handoff form). ` +
   `${HANDOFF_FORM_RULE} ` +
   "진행 중인 일: lane, PR, 백그라운드 작업과 각각의 상태, 새 세션이 할 일. 열린 질문: 답해야 할 주소([reply=...] 봉투, 약속한 답)와 기다리는 결정. " +
-  "살아 있어야 할 감시: 지금 도는 pid, systemd 타이머·서비스, dori 타이머를 이름과 확인 명령까지(새 세션이 맨 먼저 확인한다). " +
+  "살아 있어야 할 감시: 지금 도는 pid, systemd 타이머·서비스, dori 타이머, 200 이 와야 하는 주소(pid 가 세션마다 바뀌는 페이지는 pid 대신 http)를 이름과 확인 명령까지(새 세션이 맨 먼저 확인한다). " +
   "이상했던 점: 오늘만의 주의. " +
   "그 자체로 완결되게 쓴다: 앞선 인수인계 문서를 읽으라고 가리키지 않는다. 지금도 유효한 내용은 가리키지 말고 옮겨 적고, 끝났거나 낡은 것은 뺀다. " +
   `2) 상시 운영 문서 ${ops}: 날마다 같은 내용(연락·답장 방법, 사람과 권한 규칙, 병합·반영 절차, 상시 주의)을 담는다. ` +
@@ -20,5 +20,5 @@ export const handoffRequest = (file: string, ops: string, dori: string): string 
 
 /** The new lead's first message: check the handoff's watches are alive before anything else, then read and go on. */
 export const rotatedHeader = (docs: string, dori: string, file: string): string =>
-  `[LEAD ROTATED] 이전 lead 세션의 ${docs}다. 먼저 ${dori} handoff check ${file} 를 돌려 인계 문서의 감시 목록(pid, 서비스, 타이머)이 ` +
+  `[LEAD ROTATED] 이전 lead 세션의 ${docs}다. 먼저 ${dori} handoff check ${file} 를 돌려 인계 문서의 감시 목록(pid, 서비스, 타이머, 주소)이 ` +
   "살아 있는지 확인하고, DEAD 가 있으면 다시 켜거나 사람에게 알린 다음에 새 일을 잡아. 그런 다음 read 도구로 끝까지 읽고 이어서 lead로 일해.";
