@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { autopilotTick, IDLE_CHECK_MS } from "../src/autopilot.ts";
+import { autoCheckable } from "../src/autopilot-checkoff.ts";
 import { readAssignments, readState } from "../src/autopilot-store.ts";
 import { HOUR, NOON_KST, setup } from "./autopilot-setup.ts";
 import { AUTOPILOT_ENV, pinEnv } from "./env-pin.ts";
@@ -14,6 +15,11 @@ const touch = (file: string, at: number) => {
   writeFileSync(file, "결과");
   utimesSync(file, at / 1000, at / 1000);
 };
+
+test("autoCheckable: several paths need a write marker on the output", () => {
+  expect(autoCheckable("~/.dori/out/a.md 를 읽고 정리. 산출물 ~/.dori/out/b.md")).toBe(false);
+  expect(autoCheckable("~/.dori/out/a.md 를 읽고 ~/.dori/out/b.md 에 써줘")).toBe(true);
+});
 
 /** Pass 1 hands endo the first task at noon; its run ends ok at 12:01; `prep` lays out files; pass 2 runs. */
 async function finish(first: (out: string) => string, prep: (out: string) => void) {

@@ -92,18 +92,38 @@ const KO_FORBIDS = /^(?:\s*[·ㆍ・‧]\s*[가-힣A-Za-z0-9]+)*(?:은|는|을|�
 /** An English keyword is forbidden only when the prohibition is right before it ("don't publish"). */
 const EN_FORBIDS = /\b(?:don'?t|do not|never|no)\s+$/i;
 
-/** The person-only action a task asks for, or undefined. Each mention counts unless a prohibition attaches to it. */
-export const personOnly = (text: string): string | undefined => {
+/** A wording that says the same without a person-only word, keyed by the word that matched (lower case). */
+const INSTEAD: Readonly<Record<string, string>> = {
+  제출: "스토어에 내기 전",
+  게시: "글 목록",
+  병합: "PR N 이 들어간 판",
+  구매: "가격 표시",
+  ota: "스토어에 나가 있는 판",
+  release: "스토어에 나가 있는 판",
+  ship: "스토어에 나가 있는 판",
+  pay: "값",
+  포스팅: "1편 첫 답글 첫 줄과 같은 고지",
+};
+
+export type PersonOnlyHit = { label: string; word: string; instead?: string };
+
+/** The person-only action a task asks for with the word that matched and a wording to use instead, or undefined. */
+export const personOnlyHit = (text: string): PersonOnlyHit | undefined => {
   for (const [re, label] of PERSON_ONLY) {
     for (const m of text.matchAll(re)) {
       const after = text.slice(m.index + m[0].length);
       const before = text.slice(0, m.index);
       const forbidden = /^[a-z]/i.test(m[0]) ? EN_FORBIDS.test(before) : KO_FORBIDS.test(after);
-      if (!forbidden) return label;
+      if (forbidden) continue;
+      const instead = INSTEAD[m[0].toLowerCase()];
+      return instead === undefined ? { label, word: m[0] } : { label, word: m[0], instead };
     }
   }
   return undefined;
 };
+
+/** The person-only action a task asks for, or undefined. Each mention counts unless a prohibition attaches to it. */
+export const personOnly = (text: string): string | undefined => personOnlyHit(text)?.label;
 
 /** Bot names as agents.json allows them; anything else (a leading "-", a space) is dropped from `담당`. */
 export const BOT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

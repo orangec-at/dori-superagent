@@ -68,6 +68,7 @@ describe("follow-up timers", () => {
     await dutyTick(d);
     expect(timerLines(lead.received)).toEqual([]);
     expect(() => addTimer(d, "Bad Id", w.clock, "x")).toThrow("timer id");
+    expect(() => addTimer(d, "1abc", w.clock, "x")).toThrow("timer id");
   });
 
   test("parses --at as ISO or +delay and refuses bad specs", () => {
