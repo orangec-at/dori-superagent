@@ -143,8 +143,8 @@ export async function ready(
 }
 
 /**
- * Marks a READY lane as left open on purpose (waiting on a merge approval, a human's verdict): the hourly loop stops
- * listing it as "not closed" until the hold is cleared, the lane is done, or the named ask closes.
+ * Marks a READY or WAITING lane as left open on purpose (waiting on a merge approval, a human's verdict): the hourly loop
+ * stops listing it as "not closed" / "waiting Nh" until the hold is cleared, the lane is done, or the named ask closes.
  */
 export function hold(
   d: Deps,
@@ -156,8 +156,8 @@ export function hold(
   if (o.clear) {
     delete lane.hold;
   } else {
-    if (lane.status !== "ready")
-      throw new Refusal(`lane ${key} is ${lane.status}, not ready: only a READY lane can be held`);
+    if (lane.status !== "ready" && lane.status !== "waiting")
+      throw new Refusal(`lane ${key} is ${lane.status}: only a READY or WAITING lane can be held`);
     const reason = oneLine(o.reason ?? "", "--reason", 200);
     if (o.ask !== undefined && !readAsk(d.store.root, o.ask)) throw new Refusal(`no ask ${o.ask}`);
     lane.hold = { reason, ...(o.ask !== undefined ? { ask: o.ask } : {}), since: d.now() };
