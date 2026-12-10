@@ -1,4 +1,5 @@
-// The lead's model provider refusing its turns (a rate or usage limit): messages reach the lead and get no answer.
+// The lead's model provider refusing its turns (a rate or usage limit, or an expired sign-in): messages reach the lead
+// and get no answer.
 // The lead looks idle and its inbox empties, so nothing else in the duty pass notices; the screen is the only trace.
 // The screen only says that a delivered batch was refused. Which chat it came from and what it said are taken from the
 // inbox's record of what it delivered (lead-delivered.ts): a chat message can put any header or error text on the screen.
@@ -22,9 +23,14 @@ const PREFIX = 120;
 /** A finished turn: an error status is what a refused turn may leave. */
 const SETTLED: readonly AgentStatus[] = ["idle", "done", "error"];
 
-/** The provider's error, the whole line and nothing else. */
-const LIMITED =
-  /^The model provider could not complete the request after \d+ retries \(rate limited\)\. Try again or choose another model with \/model\.$/;
+/**
+ * The provider's errors: the rate-limit line whole, and the start of the expired sign-in line (the account list after
+ * it makes the terminal wrap it).
+ */
+const LIMITED = [
+  /^The model provider could not complete the request after \d+ retries \(rate limited\)\. Try again or choose another model with \/model\.$/,
+  /^Error: authentication_failed: /,
+];
 /** A chat message as the inbox received it from the relay: its first line is the chat header. */
 const INCOMING = /^\[(Discord|Slack) chat=/;
 
@@ -39,7 +45,7 @@ export function refusedOnScreen(screen: string, batch: Delivered, all: readonly 
   let flat = "";
   const errors: number[] = [];
   for (const line of screen.split("\n")) {
-    if (LIMITED.test(line.trim())) errors.push(flat.length);
+    if (LIMITED.some((re) => re.test(line.trim()))) errors.push(flat.length);
     flat += squeeze(line);
   }
   const find = (b: Delivered): number => flat.lastIndexOf(squeeze(b.body).slice(0, PREFIX));
