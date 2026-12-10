@@ -32,7 +32,7 @@ export async function audit(d: Deps, run: LoopRun): Promise<void> {
       const age = now - (lane.final?.at ?? lane.lastActivityAt);
       if (age >= READY_HOURS * HOUR && !held(d, lane))
         run.findings.push(`${lane.key} READY ${hours(age)}h ago, not closed: dori done ${lane.key}`);
-    } else if (now - lastReport(lane) >= STALE_HOURS * HOUR) {
+    } else if (now - lastReport(lane) >= STALE_HOURS * HOUR && !(lane.status === "waiting" && held(d, lane))) {
       const age = hours(now - lastReport(lane));
       run.findings.push(
         lane.status === "waiting"

@@ -30,7 +30,7 @@ describe("dori hold", () => {
     await ready(d, "wait-merge", "done", ["https://github.com/acme/app/pull/5"]);
     await ready(d, "wait-verdict", "done", ["https://github.com/acme/app/pull/6"]);
     for (const l of [merge, verdict]) w.panes.get(l.paneId)!.status = "idle";
-    expect(() => hold(d, "still-working", { reason: "x" })).toThrow("not ready");
+    expect(() => hold(d, "still-working", { reason: "x" })).toThrow("only a READY or WAITING lane can be held");
     expect(() => hold(d, "wait-verdict", { reason: "x", ask: "no-such-ask" })).toThrow("no ask");
     askAdd(d.store.root, "try-it", { question: "how was it?", options: parseOptions(["A=ok", "B=no"]), now: w.clock });
     hold(d, "wait-merge", { reason: "merge approval" });
@@ -53,5 +53,54 @@ describe("dori hold", () => {
     await done(d, "wait-merge");
     expect(d.store.lane("wait-merge")).toMatchObject({ status: "done" });
     expect(d.store.lane("wait-merge")!.hold).toBeUndefined();
+  });
+
+  test("a held WAITING lane drops out of the 'waiting Nh' finding until its ask closes, then comes back with its full age", async () => {
+    const { w, d, brief, tick } = setup();
+    const appr = await startLane(d, "wait-go2", brief, { group: "w1" });
+    const free = await startLane(d, "wait-free", brief, { group: "w1" });
+    await report(d, "wait-go2", "WAITING: go 2 approval", "waiting");
+    await report(d, "wait-free", "WAITING: CI", "waiting");
+    for (const l of [appr, free]) w.panes.get(l.paneId)!.status = "idle";
+    askAdd(d.store.root, "go2", { question: "go 2?", options: parseOptions(["A=go", "C=hold"]), now: w.clock });
+    expect(await main(["hold", "wait-go2", "--reason", "go 2 approval", "--ask", "go2"], d)).toBe(0);
+    hold(d, "wait-free", { reason: "CI is slow" });
+
+    w.clock += 4 * HOUR;
+    const waiting = async () =>
+      (await tick({ force: true, maxStarts: 0 })).findings.filter((f) => f.includes(" waiting ")).sort();
+    expect(await waiting()).toEqual([]);
+    w.clock += 5 * HOUR;
+    askClose(d.store.root, "go2", w.clock);
+    expect(await waiting()).toEqual(["wait-go2 waiting 9h on: WAITING: go 2 approval"]);
+    hold(d, "wait-free", { clear: true });
+    expect(await waiting()).toEqual([
+      "wait-free waiting 9h on: WAITING: CI",
+      "wait-go2 waiting 9h on: WAITING: go 2 approval",
+    ]);
+  });
+
+  test("a WAITING hold ends with the next status report, READY or done; a gone pane is still flagged", async () => {
+    const { w, d, brief, tick } = setup();
+    const a = await startLane(d, "w-a", brief, { group: "w1" });
+    const b = await startLane(d, "w-b", brief, { group: "w1" });
+    await report(d, "w-a", "WAITING: x", "waiting");
+    await report(d, "w-b", "WAITING: y", "waiting");
+    hold(d, "w-a", { reason: "x" });
+    await report(d, "w-a", "go received, working", "working");
+    expect(d.store.lane("w-a")!.hold).toBeUndefined();
+    expect(() => hold(d, "w-a", { reason: "x" })).toThrow("only a READY or WAITING lane can be held");
+    await report(d, "w-a", "WAITING: again", "waiting");
+    hold(d, "w-a", { reason: "x" });
+    await report(d, "w-a", "WAITING: still", "waiting");
+    expect(d.store.lane("w-a")!.hold).toBeUndefined();
+    hold(d, "w-a", { reason: "x" });
+    await ready(d, "w-a", "done", ["https://github.com/acme/app/pull/9"]);
+    expect(d.store.lane("w-a")!.hold).toBeUndefined();
+
+    hold(d, "w-b", { reason: "y" });
+    w.panes.delete(b.paneId);
+    w.panes.get(a.paneId)!.status = "idle";
+    expect((await tick({ force: true, maxStarts: 0 })).findings).toContain(`w-b pane ${b.paneId} is gone`);
   });
 });
