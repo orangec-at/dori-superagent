@@ -11,8 +11,11 @@ export const HANDOFF_SECTIONS = [
   "이상했던 점",
 ] as const;
 
-/** `pid`: a process; `unit`: a systemd user unit (service or timer); `dori-timer`: an entry of `dori timer list`. */
-const WATCH_KINDS = ["pid", "unit", "dori-timer"] as const;
+/**
+ * `pid`: a process; `unit`: a systemd user unit (service or timer); `dori-timer`: an entry of `dori timer list`;
+ * `http`: an address that must answer 200 (a page served by a process whose pid changes with every session).
+ */
+const WATCH_KINDS = ["pid", "unit", "dori-timer", "http"] as const;
 type WatchKind = (typeof WATCH_KINDS)[number];
 
 export type Watch = {
@@ -22,6 +25,7 @@ export type Watch = {
   readonly pid?: number;
   readonly unit?: string;
   readonly id?: string;
+  readonly url?: string;
 };
 export type HandoffData = { readonly watches: readonly Watch[]; readonly next: readonly string[] };
 
@@ -52,7 +56,8 @@ export const HANDOFF_FORM = `# 인계: <누가>, <언제>
   "watches": [
     { "name": "duty 반복", "kind": "pid", "pid": 12345, "check": "ps -p 12345" },
     { "name": "dori-watchdog", "kind": "unit", "unit": "dori-watchdog.timer", "check": "systemctl --user is-active dori-watchdog.timer" },
-    { "name": "PR 리뷰 독촉", "kind": "dori-timer", "id": "pr-nudge", "check": "dori timer list" }
+    { "name": "PR 리뷰 독촉", "kind": "dori-timer", "id": "pr-nudge", "check": "dori timer list" },
+    { "name": "키 입력 페이지", "kind": "http", "url": "http://127.0.0.1:4019/", "check": "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4019/" }
   ],
   "next": ["<다음 할 일 1>", "<다음 할 일 2>", "<다음 할 일 3>"]
 }
@@ -62,9 +67,16 @@ export const HANDOFF_FORM = `# 인계: <누가>, <언제>
 export const HANDOFF_FORM_RULE =
   `칸은 이 순서의 '## ' 제목 여섯 개다: ${HANDOFF_SECTIONS.join(" / ")}. ` +
   '맨 끝에 ```json 블록 하나를 두고 "watches"(살아 있어야 할 감시: name, kind 가 pid 면 pid, unit 이면 systemd 사용자 unit, ' +
-  'dori-timer 면 id, 그리고 확인 명령 check; 없으면 []) 와 "next"(다음 할 일 1~3개) 를 적는다.';
+  'dori-timer 면 id, http 면 200 이 와야 하는 주소 url(http:// 또는 https://, 아이디·비밀번호는 넣지 않는다), 그리고 확인 명령 check; 없으면 []) 와 "next"(다음 할 일 1~3개) 를 적는다.';
 
 const str = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+/** An http or https address with no user or password in it (check prints the address, so it must hold no secret). */
+const httpUrl = (v: unknown): boolean => {
+  if (!str(v) || !URL.canParse(v)) return false;
+  const u = new URL(v);
+  return (u.protocol === "http:" || u.protocol === "https:") && u.username === "" && u.password === "";
+};
 
 function watchProblems(w: unknown, i: number): string[] {
   if (typeof w !== "object" || w === null) return [`watches[${i}] is not an object`];
@@ -79,6 +91,7 @@ function watchProblems(w: unknown, i: number): string[] {
     out.push(`watches[${i}].pid must be a process id`);
   if (kind === "unit" && !str(get("unit"))) out.push(`watches[${i}].unit is missing`);
   if (kind === "dori-timer" && !str(get("id"))) out.push(`watches[${i}].id is missing`);
+  if (kind === "http" && !httpUrl(get("url"))) out.push(`watches[${i}].url must be an http(s) address without a login`);
   return out;
 }
 

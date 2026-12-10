@@ -2,7 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "../src/cli-args.ts";
-import { laneHandoffPath, runHandoff } from "../src/cli-watch.ts";
+import { fetchStatus, type HttpStatus, laneHandoffPath, runHandoff } from "../src/cli-watch.ts";
 import { HANDOFF_FORM, HANDOFF_SECTIONS, parseHandoff } from "../src/handoff-form.ts";
 import { BASELINE_MS, leadRotationTick } from "../src/lead-rotate.ts";
 import { writeSession } from "../src/lead-rotate-state.ts";
@@ -14,11 +14,20 @@ const sections = HANDOFF_SECTIONS.map((s) => `## ${s}\n- x\n`).join("\n");
 const handoff = (json: object): string =>
   `# 인계\n\n${sections}\n\`\`\`json\n${JSON.stringify(json, null, 2)}\n\`\`\`\n`;
 
-async function run(argv: string[], d = new World().deps(), alive = (pid: number) => pid === 42) {
+const noHttp: HttpStatus = async () => {
+  throw new Error("no http watch expected");
+};
+
+async function run(
+  argv: string[],
+  d = new World().deps(),
+  alive: (pid: number) => boolean = (pid) => pid === 42,
+  httpStatus: HttpStatus = noHttp,
+) {
   const lines: string[] = [];
   const log = spyOn(console, "log").mockImplementation((...a: unknown[]) => void lines.push(a.join(" ")));
   try {
-    const code = await runHandoff(d, parse(["handoff", ...argv]), argv[0], alive);
+    const code = await runHandoff(d, parse(["handoff", ...argv]), argv[0], alive, httpStatus);
     return { code, lines };
   } finally {
     log.mockRestore();
@@ -34,7 +43,7 @@ describe("the handoff form", () => {
     expect(problems).toContain('section "## 이상했던 점" is missing');
     expect(problems).not.toContain('section "## 진행 중인 일" is missing');
     expect(problems).toContain("watches[0].pid must be a process id");
-    expect(problems).toContain("watches[1].kind must be one of pid, unit, dori-timer");
+    expect(problems).toContain("watches[1].kind must be one of pid, unit, dori-timer, http");
     expect(problems).toContain('"next" must list 1 to 3 things to do');
     expect(parseHandoff(sections).problems).toEqual(["the ```json block is missing"]);
     expect(parseHandoff(`${sections}\n\`\`\`json\n{oops\n\`\`\`\n`).problems[0]).toStartWith(
@@ -84,6 +93,84 @@ describe("the handoff form", () => {
     expect((await run(["check", file], d)).code).toBe(0);
     writeFileSync(file, "# 인계\n");
     expect((await run(["check", file], d)).lines[0]).toStartWith("HANDOFF_BAD section");
+  });
+
+  test("an http watch needs an http(s) url with no login in it", () => {
+    const one = (w: object) =>
+      parseHandoff(handoff({ watches: [{ name: "page", check: "curl", kind: "http", ...w }], next: ["a"] }));
+    const bad = "watches[0].url must be an http(s) address without a login";
+    expect(one({}).problems).toEqual([bad]);
+    expect(one({ url: "" }).problems).toEqual([bad]);
+    expect(one({ url: "127.0.0.1:4019" }).problems).toEqual([bad]);
+    expect(one({ url: "ftp://127.0.0.1/" }).problems).toEqual([bad]);
+    expect(one({ url: "https://me:secret@fedora.example.ts.net:8450/" }).problems).toEqual([bad]);
+    expect(one({ url: "http://127.0.0.1:4019/" }).problems).toEqual([]);
+    expect(one({ url: "https://fedora.example.ts.net:8450/" }).data?.watches[0]).toMatchObject({ kind: "http" });
+  });
+
+  test("dori handoff check counts an http watch alive only on 200", async () => {
+    const d = new World().deps();
+    const answers: Record<string, number | string> = {
+      "http://127.0.0.1:4019/": 200,
+      "https://fedora.example.ts.net:8450/": 502,
+      "http://127.0.0.1:4020/": 302,
+      "http://127.0.0.1:4021/": "no answer in 5s",
+    };
+    const asked: string[] = [];
+    const httpStatus: HttpStatus = async (url) => {
+      asked.push(url);
+      return answers[url] ?? "refused";
+    };
+    const file = join(d.store.root, "h.md");
+    const page = (name: string, url: string) => ({ name, kind: "http", url, check: `curl ${url}` });
+    writeFileSync(
+      file,
+      handoff({
+        watches: [
+          page("drop", "http://127.0.0.1:4019/"),
+          page("serve", "https://fedora.example.ts.net:8450/"),
+          page("moved", "http://127.0.0.1:4020/"),
+          page("slow", "http://127.0.0.1:4021/"),
+        ],
+        next: ["a"],
+      }),
+    );
+    const r = await run(["check", file], d, () => false, httpStatus);
+    expect(asked).toEqual(Object.keys(answers));
+    expect(r.code).toBe(1);
+    expect(r.lines).toEqual([
+      "ALIVE drop (http http://127.0.0.1:4019/: 200)",
+      "DEAD serve (http https://fedora.example.ts.net:8450/: 502); check: curl https://fedora.example.ts.net:8450/",
+      "DEAD moved (http http://127.0.0.1:4020/: 302); check: curl http://127.0.0.1:4020/",
+      "DEAD slow (http http://127.0.0.1:4021/: no answer in 5s); check: curl http://127.0.0.1:4021/",
+      "NEXT 1 a",
+      "HANDOFF_OK 4 watch(es), 3 dead",
+    ]);
+    writeFileSync(file, handoff({ watches: [page("drop", "http://127.0.0.1:4019/")], next: ["a"] }));
+    expect((await run(["check", file], d, () => false, httpStatus)).code).toBe(0);
+  });
+
+  test("fetchStatus reads one status with fetch and gives up after its time limit", async () => {
+    const server = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const path = new URL(req.url).pathname;
+        if (path === "/slow") await Bun.sleep(500);
+        if (path === "/moved") return Response.redirect("/", 302);
+        return new Response("x", { status: path === "/bad" ? 502 : 200 });
+      },
+    });
+    const base = `http://127.0.0.1:${server.port}`;
+    try {
+      const status = fetchStatus(100);
+      expect(await status(`${base}/`)).toBe(200);
+      expect(await status(`${base}/bad`)).toBe(502);
+      expect(await status(`${base}/moved`)).toBe(302);
+      expect(await status(`${base}/slow`)).toBe("no answer in 0.1s");
+    } finally {
+      server.stop(true);
+    }
+    expect(typeof (await fetchStatus(1_000)(`${base}/`))).toBe("string");
   });
 
   test("dori handoff save keeps a lane's handoff only when the form holds", async () => {
