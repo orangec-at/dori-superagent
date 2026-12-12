@@ -1,4 +1,4 @@
-import { COLUMNS, type Idea } from "./board-ideas.ts";
+import { AFFINE, COLUMNS, type Idea } from "./board-ideas.ts";
 import { esc, form } from "./board-thread-html.ts";
 
 /**
@@ -13,7 +13,8 @@ export const IDEAS_STYLE = `@media (max-width:767px){body:not(.has-c) .app.ix .p
 .ixc h3{margin:2px 4px 8px;font-size:var(--fs-sm)}.ixc h3 span{color:var(--muted)}
 .ixd{margin-bottom:8px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);box-shadow:var(--sh-1)}.ixd summary{cursor:pointer;list-style:none}.ixd summary b{display:block}
 .ixg{font-size:var(--fs-xs);color:var(--muted)}.ixd p{white-space:pre-wrap;margin:8px 0}.ixd form{margin-top:8px}.ixd fieldset{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0}
-.ixd input,.ixd textarea,.ixd select{min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:inherit}.ixm{display:flex;gap:6px}.ixm select{flex:1}`;
+.ixd input,.ixd textarea,.ixd select{min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:inherit}.ixm{display:flex;gap:6px}.ixm select{flex:1}.ixm input{flex:1;min-width:0}
+.ixa{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-sm);font-weight:600}`;
 
 const KST = 9 * 3_600_000;
 const day = (iso: string): string => new Date(Date.parse(iso) + KST).toISOString().slice(5, 10).replace("-", "/");
@@ -37,6 +38,16 @@ function card(c: Idea, open: boolean, token: string | null): string {
       `<textarea name="note" rows="4" maxlength="800" placeholder="메모" aria-label="메모">${esc(c.note)}</textarea>` +
       `<input name="tags" value="${esc(c.tags.join(" "))}" placeholder="태그 (띄어쓰기로 구분)" aria-label="태그"><button>저장</button>`,
   );
+  const affine =
+    (c.affine
+      ? `<a class="ixa" href="${esc(c.affine)}" target="_blank" rel="noopener noreferrer">↗ 짭노션에서 열기</a>`
+      : `<p class="ixg">긴 글은 짭노션에서 페이지를 만들고 그 주소를 여기 붙여 주세요.</p>`) +
+    form(
+      "/ideas",
+      token,
+      `${hidden}<input type="hidden" name="action" value="affine"><input type="hidden" name="v" value="${esc(c.savedAt)}">` +
+        `<div class="ixm"><input name="url" type="url" maxlength="300" value="${esc(c.affine ?? "")}" placeholder="${AFFINE}…" aria-label="짭노션 주소"><button>주소 저장</button></div>`,
+    );
   const doc = c.doc ? `<a class="ixg" href="/?tab=docs&amp;d=${esc(c.doc)}">문서로 보기 →</a>` : "";
   const todoc =
     c.col === "ready"
@@ -48,8 +59,8 @@ function card(c: Idea, open: boolean, token: string | null): string {
       : "";
   return (
     `<details class="ixd" id="i-${esc(c.id)}"${open ? " open" : ""}><summary><b>${esc(c.title)}</b>` +
-    `<span class="ixg">${tagLine(c)}${c.tags.length ? " · " : ""}${day(c.at)}${c.doc ? " · 문서" : ""}</span></summary>` +
-    `${c.note ? `<p>${esc(c.note)}</p>` : ""}<span class="ixg">적은 날 ${day(c.at)} · 고친 날 ${day(c.savedAt)}</span> ${doc}${move}${edit}${todoc}</details>`
+    `<span class="ixg">${tagLine(c)}${c.tags.length ? " · " : ""}${day(c.at)}${c.doc ? " · 문서" : ""}${c.affine ? " · 짭노션" : ""}</span></summary>` +
+    `${c.note ? `<p>${esc(c.note)}</p>` : ""}<span class="ixg">적은 날 ${day(c.at)} · 고친 날 ${day(c.savedAt)}</span> ${doc}${affine}${move}${edit}${todoc}</details>`
   );
 }
 

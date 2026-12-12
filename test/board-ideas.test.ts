@@ -74,6 +74,28 @@ test("a card opens to its note, moves, refuses a stale edit with 409, and only f
   expect(await page(s.url, `&d=${id}`)).toContain("문서 다시 넘기기");
 });
 
+test("a card keeps only a 짭노션 address, opens it in a new tab, refuses a stale save with 409 and can clear it", async () => {
+  const s = start();
+  const { id, csrf } = await jotted(s, "긴 회고 글");
+  const send = (form: Record<string, string>) =>
+    post(s.url, "/ideas", { csrf, id, action: "affine", ...form }, tailnet());
+  expect(await page(s.url, `&d=${id}`)).toContain("짭노션에서 페이지를 만들고");
+  expect((await send({ v: AT, url: "https://evil.example/workspace/x" })).status).toBe(400);
+  expect((await send({ v: AT, url: "https://fedora.tail7da0ac.ts.net:8452.evil.example/" })).status).toBe(400);
+  expect((await send({ v: "2000-01-01T00:00:00.000Z", url: "" })).status).toBe(409);
+  const url = "https://fedora.tail7da0ac.ts.net:8452/workspace/29a149d7-fc66-4b24-9978-c7c50a88af0c/Hk3xQ";
+  const saved = await send({ v: AT, url });
+  expect(saved.status).toBe(303);
+  expect(saved.headers.get("location")).toBe(`/?tab=ideas&d=${id}`);
+  expect(readIdeas(s.home)[0]?.affine).toBe(url);
+  const open = await page(s.url, `&d=${id}`);
+  expect(open).toContain(`<a class="ixa" href="${url}" target="_blank" rel="noopener noreferrer">`);
+  expect(open).toContain(" · 짭노션</span>");
+  const savedAt = readIdeas(s.home)[0]?.savedAt ?? "";
+  expect((await send({ v: savedAt, url: "" })).status).toBe(303);
+  expect(readIdeas(s.home)[0]).not.toHaveProperty("affine");
+});
+
 test("writes need the board's CSRF token, and a bad tag or an unknown card is refused", async () => {
   const s = start();
   expect((await post(s.url, "/ideas", { csrf: "x", action: "add", text: "a" }, tailnet())).status).toBe(403);
