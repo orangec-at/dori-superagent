@@ -6,7 +6,7 @@ import { dayOf, type Entry, STATUSES, type Status } from "./ledger.ts";
  * (today on top) in the pane, and the picked line's details and path beside them on a wide screen. A phone shows the
  * pane under the list, one card per line, the picked line's details above them. Colors are the theme's variables only.
  */
-export const LEDGER_STYLE = `@media (max-width:767px){body:not(.has-c) .app.lg .pane{display:flex;min-height:0}}.app.lg .pane{padding-top:12px}
+export const LEDGER_STYLE = `.app.lg .pane{padding-top:12px}
 .lgw{display:grid;gap:var(--sp-3);padding:0 var(--sp-3) var(--sp-4)}@media (min-width:1100px){.lgw{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.lgd{order:2;position:sticky;top:12px}}
 .lgh{margin:var(--sp-3) 2px var(--sp-2);font-size:var(--fs-md);font-weight:700}.lgh span{margin-left:6px;color:var(--muted);font-size:var(--fs-sm);font-weight:400}
 .lgr{display:grid;grid-template-columns:3.4em minmax(0,1fr) minmax(0,15em) 9.5em;gap:var(--sp-2) var(--sp-3);align-items:start;margin:6px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:var(--text);box-shadow:var(--sh-1)}

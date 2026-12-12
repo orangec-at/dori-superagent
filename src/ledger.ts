@@ -69,7 +69,8 @@ export function readLedger(home: string): Entry[] {
   const byId = new Map<string, Entry>();
   for (const e of events(home)) {
     const was = byId.get(e.id);
-    if (!was && e.rev !== 1) continue;
+    // Two writers that read the same rev both append; only the first of them continues the line.
+    if (e.rev !== (was?.rev ?? 0) + 1) continue;
     const base: Entry = was ?? {
       id: e.id,
       at: e.at,

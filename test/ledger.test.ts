@@ -82,6 +82,32 @@ test("a lane line follows its lane, a bot line its delegations, and a later hand
   expect(by("1113-01")?.status).toBe("done");
 });
 
+test("a bot line closed by hand or followed by a newer line for that bot ignores the bot's later delegations", () => {
+  const h = home();
+  ledgerAdd(h, iso(0), { said: "그림체", bot: "bido" });
+  ledgerAdd(h, iso(1), { said: "아이콘", bot: "bido" });
+  ledgerSet(h, "1113-01", iso(2), { status: "done" });
+  appendFileSync(join(h, "delegate-runs.jsonl"), `${JSON.stringify({ at: iso(3), agent: "bido", text: "x" })}\n`);
+  const by = (id: string) => ledgerView(h).find((e) => e.id === id);
+  expect(by("1113-01")?.status).toBe("done");
+  expect(by("1113-02")?.status).toBe("working");
+  ledgerAdd(h, iso(4), { said: "새 일", bot: "bido" });
+  appendFileSync(join(h, "delegate-runs.jsonl"), `${JSON.stringify({ at: iso(5), agent: "bido", text: "y" })}\n`);
+  expect(by("1113-02")?.path.at(-1)?.note).toBe("bido 위임 1건");
+});
+
+test("a lane already ready when linked counts from the line, and a second writer of the same rev is dropped", () => {
+  const h = home();
+  mkdirSync(join(h, "lanes"));
+  writeFileSync(join(h, "lanes", "old.json"), JSON.stringify({ status: "ready", lastActivityAt: NOW - 60_000 }));
+  ledgerAdd(h, iso(0), { said: "이미 끝난 lane", lane: "old" });
+  expect(ledgerView(h)[0]?.status).toBe("waiting");
+  const file = join(h, "ledger", "2026-11-13.jsonl");
+  appendFileSync(file, `${JSON.stringify({ id: "1113-01", rev: 1, at: iso(1), said: "같은 id 두 번째" })}\n`);
+  appendFileSync(file, `${JSON.stringify({ id: "1113-01", rev: 3, at: iso(2), result: "rev 건너뜀" })}\n`);
+  expect(readLedger(h)[0]).toMatchObject({ said: "이미 끝난 lane", rev: 1, result: "" });
+});
+
 test("the 장부 tab shows today's lines first with their status, the picked line's details and path, read only", async () => {
   const s = start();
   ledgerAdd(s.home, iso(-24 * 60), { said: "어제 일", status: "done" });

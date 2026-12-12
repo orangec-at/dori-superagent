@@ -19,6 +19,8 @@ function atOf(a: Args, now: number): string {
 
 const fields = (a: Args) => {
   const status = one(a, "status");
+  if ((a.flags.get("link")?.length ?? 0) > 1)
+    throw new Refusal("one --link at a time: run ledger set again for the next");
   const pick = (k: string) => (one(a, k) !== undefined ? { [k]: one(a, k) } : {});
   return {
     ...pick("to"),

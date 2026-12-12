@@ -25,12 +25,15 @@ const lines = (path: string): Record<string, unknown>[] =>
         })
     : [];
 
-function laneStep(home: string, key: string): Step | null {
+/** The lane's status as a step, never before the line was said (a lane already ready when linked still counts). */
+function laneStep(home: string, key: string, since: string): Step | null {
   try {
     const l = JSON.parse(readFileSync(join(home, "lanes", `${key}.json`), "utf8")) as Record<string, unknown>;
     const status = LANE[String(l["status"])];
     const at = Number(l["lastActivityAt"]);
-    return status && Number.isFinite(at) ? { at: new Date(at).toISOString(), status, by: "lane", note: key } : null;
+    if (!status || !Number.isFinite(at)) return null;
+    const when = new Date(at).toISOString();
+    return { at: when > since ? when : since, status, by: "lane", note: key };
   } catch {
     return null;
   }
@@ -51,9 +54,10 @@ function runsOf(home: string): Runs {
   return { starts, ends };
 }
 
-function botSteps(runs: Runs, bot: string, since: string): Step[] {
+/** The bot's delegations started from `since` until `until` (the next line naming that bot, or the lead closing it). */
+function botSteps(runs: Runs, bot: string, since: string, until: string): Step[] {
   const [agent, pin] = bot.split("@");
-  const mine = runs.starts.filter((r) => r.agent === agent && (pin ? r.at === pin : r.at >= since));
+  const mine = runs.starts.filter((r) => r.agent === agent && (pin ? r.at === pin : r.at >= since && r.at < until));
   if (mine.length === 0) return [];
   const ended = mine.flatMap((r) => runs.ends.get(`${r.at}|${r.agent}`) ?? []);
   const first: Step = { at: mine[0]!.at, status: "working", by: "bot", note: `${agent} 위임 ${mine.length}건` };
@@ -69,11 +73,16 @@ function botSteps(runs: Runs, bot: string, since: string): Step[] {
 /** Every entry, the newest said first, its path merged with its lane's or bot's steps and its status the last step's. */
 export function ledgerView(home: string): Entry[] {
   const runs = runsOf(home);
-  return readLedger(home).map((e) => {
-    const auto = [
-      ...(e.lane ? [laneStep(home, e.lane) ?? []].flat() : []),
-      ...(e.bot ? botSteps(runs, e.bot, e.at) : []),
-    ];
+  const all = readLedger(home);
+  const agentOf = (e: Entry): string | undefined => e.bot?.split("@")[0];
+  const untilOf = (e: Entry): string => {
+    const next = all.filter((x) => x.at > e.at && agentOf(x) === agentOf(e)).map((x) => x.at);
+    const closed = e.path.filter((p) => p.status === "done" || p.status === "dropped").map((p) => p.at);
+    return [...next, ...closed, "9999"].sort()[0]!;
+  };
+  return all.map((e) => {
+    const lane = e.lane ? laneStep(home, e.lane, e.at) : null;
+    const auto = [...(lane ? [lane] : []), ...(e.bot ? botSteps(runs, e.bot, e.at, untilOf(e)) : [])];
     if (auto.length === 0) return e;
     const path = [...e.path, ...auto].sort((a, b) => a.at.localeCompare(b.at));
     return { ...e, path, status: path.at(-1)!.status };
