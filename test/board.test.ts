@@ -3,25 +3,42 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readAsk } from "../src/asks.ts";
 import { serveBoard } from "../src/board.ts";
+import { THEME_SCRIPT, THEME_SCRIPT_SRC } from "../src/board-theme.ts";
 import { Refusal } from "../src/refusal.ts";
 import { CONFIG, HOST, NOW, post, start, tailnet, tokenOf } from "./board-setup.ts";
 
 test("the first screen is the lead conversation: open asks inside it, escaped, above the composer", async () => {
   const { url } = start();
   const res = await fetch(`${url}/`, { headers: tailnet() });
-  expect(res.headers.get("content-security-policy")).toContain("default-src 'none'; script-src 'self';");
+  expect(res.headers.get("content-security-policy")).toContain("default-src 'none'; script-src 'self' 'sha256-");
   expect(res.headers.get("referrer-policy")).toBe("same-origin");
   const html = await res.text();
   expect(html.indexOf('class="ask"')).toBeLessThan(html.indexOf('action="/request"'));
   expect(html).toContain('<li class="rec"><b>A.</b> Umami &lt;b&gt;무료&lt;/b&gt; <em>추천</em></li>');
   expect(html).toContain('value="A">추천대로 (A)</button>');
-  expect([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0])).toEqual(['<script src="/board.js" defer>']);
+  expect([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0])).toEqual([
+    "<script>",
+    '<script src="/board.js" defer>',
+  ]);
   expect(html).toContain('<a class="row on" href="/?c=lead">');
   expect(html).toContain('href="/?c=lead#ask-vg-analytics"');
   expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
   const anon = await (await fetch(`${url}/`)).text();
   expect(anon).toContain("<fieldset disabled>");
   expect(anon).not.toMatch(/name="csrf" value="[0-9a-f]+"/);
+});
+
+test("the theme button sits by the title and the saved choice is applied in the head, allowed by its CSP hash", async () => {
+  const { url } = start();
+  const res = await fetch(`${url}/`, { headers: tailnet() });
+  const html = await res.text();
+  const head = html.slice(0, html.indexOf("</head>"));
+  expect(head).toContain(`<script>${THEME_SCRIPT}</script>`);
+  expect(head.indexOf(THEME_SCRIPT)).toBeLessThan(head.indexOf("<style>"));
+  expect(res.headers.get("content-security-policy")).toContain(`script-src 'self' ${THEME_SCRIPT_SRC};`);
+  const digest = new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64");
+  expect(THEME_SCRIPT_SRC).toBe(`'sha256-${digest}'`);
+  expect(html).toMatch(/<header class="lh"><b>[^<]*<\/b><button class="thm" type="button"/);
 });
 
 test("a decision button sends the decide envelope to the lead and marks the card sent", async () => {

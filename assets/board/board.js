@@ -345,6 +345,27 @@
     url.searchParams.delete("sent");
     location.replace(url.pathname + url.search);
   }
+  // The small button by the title: 자동 (the system's scheme) -> 라이트 -> 다크, kept in this browser only. The head's
+  // inline script puts the saved choice on <html> before the first paint; this only cycles it.
+  const THEMES = [null, "light", "dark"];
+  const DARK_BG = "#12181a";
+  const LIGHT_BG = "#fbfbfa";
+  document.querySelector(".thm")?.addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = THEMES[(THEMES.indexOf(root.dataset.theme ?? null) + 1) % THEMES.length];
+    for (const m of document.querySelectorAll('meta[name="theme-color"]'))
+      m.setAttribute(
+        "content",
+        next === "light" ? LIGHT_BG : next === "dark" ? DARK_BG : m.media.includes("light") ? LIGHT_BG : DARK_BG,
+      );
+    try {
+      if (next) localStorage.setItem("board-theme", next);
+      else localStorage.removeItem("board-theme");
+    } catch {}
+    if (next) root.dataset.theme = next;
+    else delete root.dataset.theme;
+  });
+
   setInterval(poll, POLL_MS);
   document.addEventListener("visibilitychange", poll);
 
