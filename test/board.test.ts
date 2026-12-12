@@ -123,11 +123,17 @@ test("a lead that cannot be reached is not a 5xx: the board says it was not sent
 test("the board serves the web app manifest and its icons, and only listens on loopback", async () => {
   const { url, store } = start();
   const manifest = (await (await fetch(`${url}/manifest.webmanifest`, { headers: tailnet() })).json()) as {
+    short_name: string;
     display: string;
-    icons: unknown[];
+    theme_color: string;
+    icons: { src: string }[];
   };
-  expect(manifest.display).toBe("standalone");
-  expect(manifest.icons).toHaveLength(2);
+  expect([manifest.short_name, manifest.display, manifest.theme_color, manifest.icons.map((i) => i.src)]).toEqual([
+    "도리 보드",
+    "standalone",
+    "#101c3a",
+    ["/icon-192.png", "/icon-512.png"],
+  ]);
   const docs = (await (await fetch(`${url}/docs.webmanifest`, { headers: tailnet() })).json()) as {
     short_name: string;
     start_url: string;
@@ -149,9 +155,12 @@ test("the board serves the web app manifest and its icons, and only listens on l
   expect(head(await (await fetch(`${url}/`, { headers: tailnet() })).text())).toEqual([
     "/manifest.webmanifest",
     "/icon-180.png",
-    "/icon-192.png",
+    "/icon-32.png",
+    "/icon-16.png",
   ]);
   for (const icon of [
+    "/icon-16.png",
+    "/icon-32.png",
     "/icon-180.png",
     "/icon-192.png",
     "/icon-512.png",
