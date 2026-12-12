@@ -194,7 +194,7 @@ A fork PR's `pull_request` workflow can wait for a maintainer's approval, fail t
 
 ### Hooks for your own tooling
 
-`$DORI_HOME/config.json` may name argv templates under `hooks`: `onReady`, `onReport`, `onLost`, `onLeadRotation` and `onLeadRateLimited` run in the background when those events happen (with `{key}`, `{text}` and `{evidence}` filled in per argument; `onLeadRateLimited` gets the chat messages the lead's model provider refused with a rate limit, once each, taken from what the inbox delivered, with `{key}` = `lead` and `{evidence}` the lead's pane), and `reviewCommand` replaces the built-in reviewer as long as it prints the same column-zero `VERDICT: CLEAR` or `VERDICT: BLOCK` line (a trailing reason is allowed) or the whole-line emphasised form. `DORI_PROMPTS_DIR` points the harness at your own copies of the prompts.
+`$DORI_HOME/config.json` may name argv templates under `hooks`: `onReady`, `onReport`, `onLost`, `onLeadRotation` and `onLeadRateLimited` run in the background when those events happen (with `{key}`, `{text}` and `{evidence}` filled in per argument; `onLeadRateLimited` gets the chat messages the lead's model provider refused with a rate limit or an expired sign-in, once each, taken from what the inbox delivered, with `{key}` = `lead` and `{evidence}` the lead's pane), and `reviewCommand` replaces the built-in reviewer as long as it prints the same column-zero `VERDICT: CLEAR` or `VERDICT: BLOCK` line (a trailing reason is allowed) or the whole-line emphasised form. `DORI_PROMPTS_DIR` points the harness at your own copies of the prompts.
 
 ## Dori mode in depth
 
