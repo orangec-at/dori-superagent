@@ -7,7 +7,7 @@ import type { LinksRead } from "./board-links-file.ts";
 import { linksList } from "./board-links-html.ts";
 import type { LiveState } from "./board-live.ts";
 import { liveTab } from "./board-live-html.ts";
-import { officeTab } from "./board-office-html.ts";
+import { officeNav } from "./board-office-hq.ts";
 import type { Timeline } from "./board-timeline.ts";
 import { timelineTab } from "./board-timeline-html.ts";
 import { avatar, rowMission, statusPill } from "./board-mission-html.ts";
@@ -53,7 +53,7 @@ export type View = {
   p: string | null;
   d: string | null;
   k?: TaskFilter | null;
-  by?: "team" | null;
+  by?: "machine" | null;
   s?: string | null;
   /** On the 확인 필요 tab, the project sub tab (null: 전체). */
   proj?: string | null;
@@ -75,9 +75,9 @@ export function viewOf(params: URLSearchParams): View {
     c: params.get("c"),
     m: params.get("m"),
     p: tab === "proj" || tab === "docs" || tab === "ideas" ? params.get("p") : null,
-    d: tab === "chan" || tab === "docs" || tab === "ideas" ? params.get("d") : null,
+    d: tab === "chan" || tab === "docs" || tab === "ideas" || tab === "office" ? params.get("d") : null,
     k: tab === "proj" ? (FILTERS.find(([x]) => x === k)?.[0] ?? null) : null,
-    by: tab === "office" && params.get("by") === "team" ? "team" : null,
+    by: tab === "office" && params.get("by") === "machine" ? "machine" : null,
     s: tab === "sheets" ? params.get("s") : null,
     proj: tab === "asks" ? params.get("proj") : null,
   };
@@ -91,7 +91,8 @@ export function hrefOf(v: View, over: Partial<View> = {}): string {
   if (n.c) q.set("c", n.c);
   if (n.m) q.set("m", n.m);
   if ((n.tab === "proj" || n.tab === "docs" || n.tab === "ideas") && n.p) q.set("p", n.p);
-  if ((n.tab === "chan" || n.tab === "docs" || n.tab === "ideas") && n.d) q.set("d", n.d);
+  if (n.tab === "office" && n.by) q.set("by", n.by);
+  if ((n.tab === "chan" || n.tab === "docs" || n.tab === "ideas" || n.tab === "office") && n.d) q.set("d", n.d);
   if (n.tab === "sheets" && n.s) q.set("s", n.s);
   if (n.tab === "asks" && n.proj) q.set("proj", n.proj);
   if (n.tab === "proj" && n.k && n.k !== "all") q.set("k", n.k);
@@ -216,7 +217,7 @@ export function listPane(
   const prCount = rows.reduce((n, r) => n + (r.kind === "lane" ? r.prs.length : 0), 0);
   const backlogCount = projects.reduce((n, g) => n + g.backlog.length, 0);
   // The 문서 and 아이디어 tabs' p and d (a filter, an open item) mean nothing on another tab, nor theirs on them.
-  const own = (t: Tab): boolean => t === "docs" || t === "ideas";
+  const own = (t: Tab): boolean => t === "docs" || t === "ideas" || t === "office";
   const clear = (t: Tab): Partial<View> => (own(t) || own(v.tab) ? { p: null, d: null } : {});
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
@@ -226,7 +227,7 @@ export function listPane(
       : v.tab === "live"
         ? liveTab(s.live ?? null, s.avatars, now)
         : v.tab === "office"
-          ? officeTab(s.live ?? null, s.avatars, v.by === "team", { asks: s.checks, now, token })
+          ? officeNav(s.live ?? null, s.checks)
           : v.tab === "timeline"
             ? timelineTab(s.timelines ?? [])
             : (RENDERED as readonly Tab[]).includes(v.tab)
