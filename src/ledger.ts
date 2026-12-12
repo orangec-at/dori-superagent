@@ -1,4 +1,14 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { Refusal } from "./refusal.ts";
 
@@ -56,7 +66,13 @@ function events(home: string): Event[] {
         .flatMap((l) => {
           try {
             const e = JSON.parse(l) as Event;
-            return typeof e.id === "string" && typeof e.rev === "number" && typeof e.at === "string" ? [e] : [];
+            const ok =
+              typeof e.id === "string" &&
+              typeof e.rev === "number" &&
+              typeof e.at === "string" &&
+              Number.isFinite(Date.parse(e.at)) &&
+              (e.status === undefined || STATUS_OF.get(e.status) === e.status);
+            return ok ? [e] : [];
           } catch {
             return [];
           }
@@ -115,8 +131,26 @@ function checked(f: Fields): Fields {
 }
 
 function append(home: string, e: Event): void {
-  mkdirSync(dir(home), { recursive: true });
   appendFileSync(join(dir(home), `${dayOf(e.at)}.jsonl`), `${JSON.stringify(e)}\n`);
+}
+
+/** Runs a read-then-append under ledger/.lock, so two writers never take the same id or rev; a lock left over 10 s is stale. */
+function locked<T>(home: string, write: () => T): T {
+  mkdirSync(dir(home), { recursive: true });
+  const lock = join(dir(home), ".lock");
+  if (existsSync(lock) && Date.now() - statSync(lock).mtimeMs > 10_000) unlinkSync(lock);
+  let fd: number;
+  try {
+    fd = openSync(lock, "wx");
+  } catch {
+    throw new Refusal("another dori ledger write is running: try again");
+  }
+  try {
+    return write();
+  } finally {
+    closeSync(fd);
+    unlinkSync(lock);
+  }
 }
 
 /** Writes a line said at `at` and returns its id, `MMDD-NN` for the n-th line of that KST day. */
@@ -124,22 +158,26 @@ export function ledgerAdd(home: string, at: string, f: Fields): string {
   const c = checked(f);
   if (!c.said) throw new Refusal("missing what was said: dori ledger add <one short line>");
   const day = dayOf(at).slice(5).replace("-", "");
-  const n = readLedger(home).filter((e) => e.id.startsWith(`${day}-`)).length + 1;
-  const id = `${day}-${String(n).padStart(2, "0")}`;
-  append(home, { id, rev: 1, at, status: "new", ...c });
-  return id;
+  return locked(home, () => {
+    const n = readLedger(home).filter((e) => e.id.startsWith(`${day}-`)).length + 1;
+    const id = `${day}-${String(n).padStart(2, "0")}`;
+    append(home, { id, rev: 1, at, status: "new", ...c });
+    return id;
+  });
 }
 
 /** Changes a line; `rev`, when given, must still be its revision (another writer changed it in between: refused). */
 export function ledgerSet(home: string, id: string, now: string, f: Fields, rev?: number): number {
-  const e = readLedger(home).find((x) => x.id === id);
-  if (!e) throw new Refusal(`no ledger line ${id}`);
-  if (rev !== undefined && rev !== e.rev)
-    throw new Refusal(`conflict: ${id} is at rev ${e.rev}, not ${rev}; read it again`);
   const c = checked(f);
   if (Object.keys(c).length === 0)
     throw new Refusal("nothing to set: give --status, --result, --to, --link, --lane or --bot");
-  if (c.link && e.links.length >= LINKS_MAX) throw new Refusal(`a line keeps at most ${LINKS_MAX} links`);
-  append(home, { id, rev: e.rev + 1, at: now, ...c });
-  return e.rev + 1;
+  return locked(home, () => {
+    const e = readLedger(home).find((x) => x.id === id);
+    if (!e) throw new Refusal(`no ledger line ${id}`);
+    if (rev !== undefined && rev !== e.rev)
+      throw new Refusal(`conflict: ${id} is at rev ${e.rev}, not ${rev}; read it again`);
+    if (c.link && e.links.length >= LINKS_MAX) throw new Refusal(`a line keeps at most ${LINKS_MAX} links`);
+    append(home, { id, rev: e.rev + 1, at: now, ...c });
+    return e.rev + 1;
+  });
 }

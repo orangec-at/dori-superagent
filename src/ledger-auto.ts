@@ -75,14 +75,16 @@ export function ledgerView(home: string): Entry[] {
   const runs = runsOf(home);
   const all = readLedger(home);
   const agentOf = (e: Entry): string | undefined => e.bot?.split("@")[0];
-  const untilOf = (e: Entry): string => {
-    const next = all.filter((x) => x.at > e.at && agentOf(x) === agentOf(e)).map((x) => x.at);
-    const closed = e.path.filter((p) => p.status === "done" || p.status === "dropped").map((p) => p.at);
-    return [...next, ...closed, "9999"].sort()[0]!;
-  };
+  const untilOf = (e: Entry): string =>
+    [...all.filter((x) => x.at > e.at && agentOf(x) === agentOf(e)).map((x) => x.at), "9999"].sort()[0]!;
   return all.map((e) => {
+    // A line the lead closed last stays closed: a lane touches lastActivityAt on every duty pass while it works.
+    const last = e.path.at(-1);
+    const closedAt = last && (last.status === "done" || last.status === "dropped") ? last.at : "9999";
     const lane = e.lane ? laneStep(home, e.lane, e.at) : null;
-    const auto = [...(lane ? [lane] : []), ...(e.bot ? botSteps(runs, e.bot, e.at, untilOf(e)) : [])];
+    const auto = [...(lane ? [lane] : []), ...(e.bot ? botSteps(runs, e.bot, e.at, untilOf(e)) : [])].filter(
+      (s) => s.at <= closedAt,
+    );
     if (auto.length === 0) return e;
     const path = [...e.path, ...auto].sort((a, b) => a.at.localeCompare(b.at));
     return { ...e, path, status: path.at(-1)!.status };

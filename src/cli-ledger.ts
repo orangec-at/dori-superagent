@@ -13,8 +13,9 @@ function atOf(a: Args, now: number): string {
   if (v === undefined) return new Date(now).toISOString();
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v);
   if (!m) throw new Refusal("--at must be HH:MM (KST, today)");
-  const day = dayOf(new Date(now).toISOString());
-  return new Date(Date.parse(`${day}T${m[1]}:${m[2]}:00Z`) - KST).toISOString();
+  const at = Date.parse(`${dayOf(new Date(now).toISOString())}T${m[1]}:${m[2]}:00Z`) - KST;
+  if (at > now) throw new Refusal(`--at ${v} is later than now`);
+  return new Date(at).toISOString();
 }
 
 const fields = (a: Args) => {

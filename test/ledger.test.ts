@@ -77,8 +77,14 @@ test("a lane line follows its lane, a bot line its delegations, and a later hand
   end(iso(4), "failed");
   expect(by("1113-02")?.path.at(-1)).toMatchObject({ status: "done", by: "bot", note: "실패 1건" });
   ledgerSet(h, "1113-01", iso(5), { status: "dropped" });
-  expect(by("1113-01")?.status).toBe("waiting");
-  ledgerSet(h, "1113-01", iso(20), { status: "done" });
+  writeFileSync(
+    join(h, "lanes", "jaeil-app.json"),
+    JSON.stringify({ status: "working", lastActivityAt: NOW + 15 * 60_000 }),
+  );
+  expect(by("1113-01")?.status).toBe("dropped");
+  ledgerSet(h, "1113-01", iso(20), { status: "working" });
+  expect(by("1113-01")?.status).toBe("working");
+  ledgerSet(h, "1113-01", iso(21), { status: "done" });
   expect(by("1113-01")?.status).toBe("done");
 });
 
@@ -106,6 +112,13 @@ test("a lane already ready when linked counts from the line, and a second writer
   appendFileSync(file, `${JSON.stringify({ id: "1113-01", rev: 1, at: iso(1), said: "같은 id 두 번째" })}\n`);
   appendFileSync(file, `${JSON.stringify({ id: "1113-01", rev: 3, at: iso(2), result: "rev 건너뜀" })}\n`);
   expect(readLedger(h)[0]).toMatchObject({ said: "이미 끝난 lane", rev: 1, result: "" });
+  appendFileSync(
+    file,
+    `${JSON.stringify({ id: "1113-01", rev: 2, at: "x" })}\n${JSON.stringify({ id: "1113-01", rev: 2, at: iso(3), status: "<b>" })}\n`,
+  );
+  expect(readLedger(h)[0]?.rev).toBe(1);
+  writeFileSync(join(h, "ledger", ".lock"), "");
+  expect(() => ledgerAdd(h, iso(4), { said: "동시에" })).toThrow(Refusal);
 });
 
 test("the 장부 tab shows today's lines first with their status, the picked line's details and path, read only", async () => {
