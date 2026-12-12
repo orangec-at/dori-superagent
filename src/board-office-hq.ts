@@ -51,7 +51,7 @@ function column(stage: Stage, title: string, hint: string, a: Agenda): string {
     .slice(0, SHOWN)
     .map((x) => {
       const meta = `${x.project ?? ""}${x.project ? " · " : ""}${stage === "sent" ? `답 ${x.sent?.choice ?? ""} · ${ago(a.now, x.sent?.at ?? a.now)}` : askWhen(x, a.now)}`;
-      return `<a class="kc${x.id === a.pick ? " on" : ""}" href="${esc(officeHref(a.by, "d", x.id))}" data-ask="${esc(x.id)}"><b>${esc(x.question)}</b><span>${esc(meta)}</span></a>`;
+      return `<a class="kc${x.id === a.pick ? " on" : ""}" href="${esc(officeHref(a.by, "d", x.id))}" data-ask="${esc(x.id)}"><b title="${esc(x.question)}">${esc(x.question)}</b><span>${esc(meta)}</span></a>`;
     })
     .join("");
   const more = asks.length > SHOWN ? `<a class="amore" href="/?tab=asks">+${asks.length - SHOWN}건 더</a>` : "";

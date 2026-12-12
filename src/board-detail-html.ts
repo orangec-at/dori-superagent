@@ -16,7 +16,7 @@ export const DETAIL_STYLE = `.av.lg{width:52px;height:52px;font-size:20px}.av.xl
 .sa>span:last-child{max-width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sa .ic{position:absolute;top:38px;right:4px;margin:0}
 .detail{display:none}.dh{display:flex;flex-direction:column;align-items:center;gap:4px;margin:6px 0 14px;text-align:center}.dh b{font-size:var(--fs-lg)}
 .detail h4{margin:16px 2px 6px;font-size:var(--fs-sm);color:var(--muted);font-weight:600}.routines{list-style:none;margin:0;padding:0}
-.routines li{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line)}.routines .ck{color:var(--green)}.routines .off{color:var(--muted)}
+.routines li{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line)}.routines .ck{color:var(--green-t)}.routines .off{color:var(--muted)}
 .routines b{display:block;font-weight:600;font-size:var(--fs-sm)}.dm{display:flex;gap:6px;align-items:baseline;padding:6px 2px;color:var(--text);font-size:var(--fs-sm)}
 .dm span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who{display:flex;gap:10px;align-items:center;padding:6px 2px;color:var(--text)}
 .mav,.hav,.ls,.dt,.dtb,.dts{display:none}
@@ -94,7 +94,7 @@ export function detailPane(
     ? `<h4>참여한 미션</h4>${mine
         .map(
           (m) =>
-            `<a class="dm" href="${esc(missionHref(m.id))}">${statusPill(m.status)}<span class="t">${esc(m.title)}</span><span class="meta">${ago(now, m.at)}</span></a>`,
+            `<a class="dm" href="${esc(missionHref(m.id))}">${statusPill(m.status)}<span class="t" title="${esc(m.title)}">${esc(m.title)}</span><span class="meta">${ago(now, m.at)}</span></a>`,
         )
         .join("")}`
     : "";
