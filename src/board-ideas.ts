@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { bodyPost, type IdeaBody } from "./board-idea-body.ts";
+
+export { IDEA_BODY_MAX } from "./board-idea-body.ts";
 import { addDoc } from "./docs.ts";
 
 /**
@@ -26,8 +29,10 @@ export type Idea = {
   savedAt: string;
   /** The 문서 tab id it was handed over as. */
   doc?: string;
-  /** The 짭노션 (self-hosted AFFiNE) page the long writing lives in, pasted by hand; always under `AFFINE`. */
+  /** A 짭노션 (self-hosted AFFiNE) page pasted before the modal editor; kept and shown read-only, no longer set. */
   affine?: string;
+  /** Only on the card a page opens: what its modal editor starts from (never written to board.json). */
+  body?: IdeaBody;
 };
 
 type Out = {
@@ -42,8 +47,8 @@ const NOTE_MAX = 800;
 const TAGS_MAX = 8;
 const CARDS_MAX = 500;
 const ID = /^[0-9a-f]{8}$/;
-/** Only a 짭노션 address is kept, so the card's open button never leads anywhere else. */
-export const AFFINE = "https://fedora.tail7da0ac.ts.net:8452/";
+/** Only a 짭노션 address is kept, so the card's old link never leads anywhere else. */
+const AFFINE = "https://fedora.tail7da0ac.ts.net:8452/";
 const AFFINE_MAX = 300;
 const affineOk = (v: string): boolean =>
   v.startsWith(AFFINE) && v.length <= AFFINE_MAX && URL.canParse(v) && !/[\s"'<>]/.test(v);
@@ -104,8 +109,8 @@ const docText = (c: Idea): string =>
 /**
  * POST /ideas, reached only after the board's writer, origin and CSRF checks passed (the same as /sheets).
  * `add` jots a quick memo into 씨앗 (its `#words` become tags); `move` puts a card in another column; `edit` rewrites
- * the title, note and tags when `v` is still the card's version, else 409; `affine` sets or (empty) clears its 짭노션
- * address under the same version check; `todoc` hands a 쓸 준비 card to the 문서 tab.
+ * the title, tags and (when sent) note while `v` is still the card's version, else 409; `body` saves the modal editor's
+ * blocks (board-idea-body.ts); `todoc` hands a 쓸 준비 card to the 문서 tab.
  */
 export function ideasPost(home: string, now: number, form: URLSearchParams, o: Out): Response {
   const action = form.get("action") ?? "";
@@ -133,6 +138,7 @@ export function ideasPost(home: string, now: number, form: URLSearchParams, o: O
   const id = form.get("id") ?? "";
   const card = cards.find((c) => c.id === id);
   if (!card) return o.reject("idea", "unknown idea", 404);
+  if (action === "body") return bodyPost(home, now, id, form, o);
   const put = (next: Idea): void =>
     writeIdeas(
       home,
@@ -149,23 +155,13 @@ export function ideasPost(home: string, now: number, form: URLSearchParams, o: O
     if (form.get("v") !== card.savedAt)
       return o.reject("rev", "conflict: this idea changed since this page opened, reload it", 409);
     const title = oneLine(form.get("title") ?? "");
-    const note = (form.get("note") ?? "").replace(/\r\n/g, "\n").trim();
+    const note = (form.get("note") ?? card.note).replace(/\r\n/g, "\n").trim();
     const tags = tagsOf(form.get("tags") ?? "");
     if (!title) return o.reject("title", "the title must not be empty", 400);
     if (title.length > TITLE_MAX || note.length > NOTE_MAX) return o.reject("length", "idea too long", 413);
     if (!tags) return o.reject("tags", `at most ${TAGS_MAX} tags of letters, digits, _ or -`, 400);
     put({ ...card, title, note, tags, savedAt });
     o.log(`BOARD_IDEA edit ${id}`);
-    return back(id);
-  }
-  if (action === "affine") {
-    if (form.get("v") !== card.savedAt)
-      return o.reject("rev", "conflict: this idea changed since this page opened, reload it", 409);
-    const url = (form.get("url") ?? "").trim();
-    if (url && !affineOk(url)) return o.reject("url", `only a 짭노션 address starting with ${AFFINE}`, 400);
-    const { affine: _, ...rest } = card;
-    put({ ...rest, ...(url ? { affine: url } : {}), savedAt });
-    o.log(`BOARD_IDEA affine ${id} ${url ? "set" : "clear"}`);
     return back(id);
   }
   if (action !== "todoc") return o.reject("action", "unknown ideas action", 400);

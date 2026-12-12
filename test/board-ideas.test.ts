@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readBody } from "../src/board-idea-body.ts";
 import { readIdeas, tagsOf } from "../src/board-ideas.ts";
 import { NOW, post, start, tailnet, tokenOf } from "./board-setup.ts";
 
@@ -55,9 +56,10 @@ test("a card opens to its note, moves, refuses a stale edit with 409, and only f
   expect(edit.status).toBe(303);
   expect(edit.headers.get("location")).toBe(`/?tab=ideas&d=${id}`);
   const open = await page(s.url, `&d=${id}`);
-  expect(open).toContain(`<details class="ixd" id="i-${id}" open>`);
-  expect(open).toContain("명상 타이머 &lt;글&gt;");
-  expect(open).toContain("<p>첫 줄\n둘째 줄</p>");
+  expect(open).toContain('<dialog class="ixe" open');
+  expect(open).toContain("<b>명상 타이머 &lt;글&gt;</b></a>");
+  expect(open).toContain('"text":"첫 줄\\u003cbr>둘째 줄"');
+  expect(await page(s.url)).not.toContain("<dialog");
   expect(open).not.toContain("보드 문서로 넘기기");
   expect((await send({ action: "edit", v: "2000-01-01T00:00:00.000Z", title: "덮어쓰기" })).status).toBe(409);
   expect((await send({ action: "todoc" })).status).toBe(409);
@@ -74,26 +76,42 @@ test("a card opens to its note, moves, refuses a stale edit with 409, and only f
   expect(await page(s.url, `&d=${id}`)).toContain("문서 다시 넘기기");
 });
 
-test("a card keeps only a 짭노션 address, opens it in a new tab, refuses a stale save with 409 and can clear it", async () => {
+test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the note and shows an old 짭노션 link read-only", async () => {
   const s = start();
   const { id, csrf } = await jotted(s, "긴 회고 글");
-  const send = (form: Record<string, string>) =>
-    post(s.url, "/ideas", { csrf, id, action: "affine", ...form }, tailnet());
-  expect(await page(s.url, `&d=${id}`)).toContain("짭노션에서 페이지를 만들고");
-  expect((await send({ v: AT, url: "https://evil.example/workspace/x" })).status).toBe(400);
-  expect((await send({ v: AT, url: "https://fedora.tail7da0ac.ts.net:8452.evil.example/" })).status).toBe(400);
-  expect((await send({ v: "2000-01-01T00:00:00.000Z", url: "" })).status).toBe(409);
-  const url = "https://fedora.tail7da0ac.ts.net:8452/workspace/29a149d7-fc66-4b24-9978-c7c50a88af0c/Hk3xQ";
-  const saved = await send({ v: AT, url });
-  expect(saved.status).toBe(303);
-  expect(saved.headers.get("location")).toBe(`/?tab=ideas&d=${id}`);
-  expect(readIdeas(s.home)[0]?.affine).toBe(url);
+  const url = "https://fedora.tail7da0ac.ts.net:8452/workspace/29a149d7/Hk3xQ";
+  const file = join(s.home, "ideas", "board.json");
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  raw.cards[0] = { ...raw.cards[0], note: "옛 메모 <b>", affine: url };
+  writeFileSync(file, JSON.stringify(raw));
   const open = await page(s.url, `&d=${id}`);
-  expect(open).toContain(`<a class="ixa" href="${url}" target="_blank" rel="noopener noreferrer">`);
-  expect(open).toContain(" · 짭노션</span>");
-  const savedAt = readIdeas(s.home)[0]?.savedAt ?? "";
-  expect((await send({ v: savedAt, url: "" })).status).toBe(303);
-  expect(readIdeas(s.home)[0]).not.toHaveProperty("affine");
+  expect(open).toContain('[{"type":"paragraph","data":{"text":"옛 메모 &lt;b&gt;"}}]');
+  expect(open).toContain(`data-rev="0"`);
+  expect(open).toContain(`예전 짭노션 링크: <a href="${url}" target="_blank" rel="noopener noreferrer">`);
+  expect(open).not.toContain('name="url"');
+  expect(open).toMatch(/<script type="module" src="\/idea-editor\.js\?v=\w+"><\/script>/);
+  const blocks = [
+    { type: "header", data: { text: "왜", level: 2 } },
+    { type: "list", data: { style: "checklist", items: [] } },
+  ];
+  const send = (rev: string, b: unknown = blocks) =>
+    post(s.url, "/ideas", { csrf, id, action: "body", rev, blocks: JSON.stringify(b) }, tailnet());
+  const first = await send("0");
+  expect(first.status).toBe(200);
+  expect(await first.json()).toEqual({ rev: 1, savedAt: AT });
+  expect(readBody(s.home, id)?.blocks).toEqual(blocks);
+  expect((await send("0")).status).toBe(409);
+  expect((await send("1", [{ type: "image", data: {} }])).status).toBe(400);
+  expect((await send("1", "x")).status).toBe(400);
+  expect((await send("1")).status).toBe(200);
+  expect(await page(s.url, `&d=${id}`)).toContain(`data-rev="2"`);
+  expect(readIdeas(s.home)[0]).toMatchObject({ note: "옛 메모 <b>", affine: url });
+  expect((await post(s.url, "/ideas", { csrf, id, action: "affine", url: "" }, tailnet())).status).toBe(400);
+  const edit = await post(s.url, "/ideas", { csrf, id, action: "edit", v: AT, title: "새 제목", tags: "" }, tailnet());
+  expect(edit.status).toBe(303);
+  expect(readIdeas(s.home)[0]).toMatchObject({ title: "새 제목", note: "옛 메모 <b>" });
+  const bundle = await fetch(`${s.url}/idea-editor.js`);
+  expect(bundle.headers.get("content-type")).toContain("text/javascript");
 });
 
 test("writes need the board's CSRF token, and a bad tag or an unknown card is refused", async () => {

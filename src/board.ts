@@ -9,7 +9,7 @@ import { appendChat } from "./board-chat.ts";
 import { chanPost } from "./board-chan.ts";
 import { COUPAS_FILES, coupasPost } from "./board-coupas.ts";
 import { readLinks } from "./board-links-file.ts";
-import { ideasPost } from "./board-ideas.ts";
+import { IDEA_BODY_MAX, ideasPost } from "./board-ideas.ts";
 import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
 import { type BoardConfig, decideEnvelope, requestEnvelope } from "./board-config.ts";
@@ -89,7 +89,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     if (site !== null && site !== "same-origin") return reject(kind, "site", "forbidden: cross-site request", 403);
     if (!(req.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded"))
       return reject(kind, "type", "unsupported content type", 415);
-    const max = kind === "sheets" ? SHEET_BODY_MAX : BODY_MAX;
+    const max = kind === "sheets" ? SHEET_BODY_MAX : kind === "ideas" ? IDEA_BODY_MAX : BODY_MAX;
     if (Number(req.headers.get("content-length") ?? "0") > max) return reject(kind, "size", "too large", 413);
     const raw = await req.text();
     if (raw.length > max) return reject(kind, "size", "too large", 413);
