@@ -170,6 +170,22 @@ describe("autopilot: a project silent for 24h is reported and handed its next ta
   });
 });
 
+describe("autopilot: a stalled 'lane …' line goes to nobody", () => {
+  test("the stall is still reported; a done lane asks the lead to check the line off", async () => {
+    const { d, brief, launched, launch } = setup(
+      { lanewind: `# lanewind\n- 담당: hongbungi\n\n## 다음 할 일\n- [ ] lane x-1212: 보드 사무실 화면\n` },
+      30 * HOUR,
+    );
+    const { startLane } = await import("../src/lanes.ts");
+    await startLane(d, "x-1212", brief, { cwd: mkdtempSync(join(tmpdir(), "dori-test-repo-")), group: "w1" });
+    d.store.saveLane({ ...d.store.lane("x-1212")!, status: "done" });
+    const lines = await autopilotTick(d, launch);
+    expect(launched).toEqual([]);
+    expect(lines.join("\n")).toContain("[REPORT lanewind 정체]");
+    expect(lines.join("\n")).toContain("lane x-1212 끝남");
+  });
+});
+
 describe("autopilot: a resting project is never stalled", () => {
   test("a '- 상태: 쉼' project gets no stall report and no hand-out", async () => {
     const rest = `# restwind\n- 담당: endo\n- 상태: 쉼 (잠시 멈춤)\n\n## 다음 할 일\n- [ ] 조사 메모 초안\n`;

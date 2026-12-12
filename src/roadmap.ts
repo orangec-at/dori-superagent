@@ -15,8 +15,8 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** `delegate`: a bot does it (documents, content, research). `pr`: a lane does it, as a backlog item ending in a PR. */
-export type TaskKind = "delegate" | "pr";
+/** `delegate`: a bot does it. `pr`: a lane does it, as a backlog item. `lane`: `lane <key>: …`, nobody is handed it. */
+export type TaskKind = "delegate" | "pr" | "lane";
 
 export type RoadmapTask = {
   readonly id: string;
@@ -141,9 +141,10 @@ const expandHome = (p: string): string => (p.startsWith("~/") ? join(homedir(), 
 export const taskId = (project: string, text: string): string =>
   createHash("sha256").update(`${project}\n${text}`).digest("hex").slice(0, 8);
 
+export const LANE_LINE = /^lane\s+([a-z0-9-]+):/;
 function parseTask(project: string, mark: string, rest: string): RoadmapTask {
-  const kind: TaskKind = /^\[pr\]\s*/i.test(rest) ? "pr" : "delegate";
   const text = rest.replace(/^\[pr\]\s*/i, "").trim();
+  const kind: TaskKind = LANE_LINE.test(text) ? "lane" : /^\[pr\]\s*/i.test(rest) ? "pr" : "delegate";
   const bot = /(?:^|\s)@([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(text)?.[1];
   const blocked = personOnly(text);
   return {

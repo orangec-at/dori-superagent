@@ -48,6 +48,15 @@ describe("autopilot: idle bots get the next roadmap task", () => {
     expect(launched).toHaveLength(1);
   });
 
+  test("a 'lane x-1212: …' line is never handed to an idle bot", async () => {
+    const { d, launched, launch, run } = setup({
+      lanewind: `# lanewind\n- 담당: hongbungi\n\n## 다음 할 일\n- [ ] lane x-1212: 보드 사무실 화면\n`,
+    });
+    run("hongbungi", NOON_KST - 4 * HOUR, NOON_KST - 3 * HOUR);
+    await autopilotTick(d, launch);
+    expect(launched).toEqual([]);
+  });
+
   test("by default it runs around the clock: 03:00 KST still hands out work", async () => {
     const { d, launched, launch, w } = setup({ coupas: COUPAS }, HOUR, ["hongbungi"]);
     w.clock = THREE_AM_KST;

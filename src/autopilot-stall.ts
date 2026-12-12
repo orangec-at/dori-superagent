@@ -7,7 +7,7 @@ import type { Deps } from "./harness.ts";
 import type { Assignment, DelegateRun, ProjectActivity } from "./autopilot-store.ts";
 import { taskTag } from "./autopilot-outcomes.ts";
 import { recordAssignment, writeBrief } from "./autopilot-store.ts";
-import type { Roadmap, RoadmapTask } from "./roadmap.ts";
+import { LANE_LINE, type Roadmap, type RoadmapTask } from "./roadmap.ts";
 import { KEY_RE } from "./store-types.ts";
 
 export const STALL_HOURS = 24;
@@ -94,7 +94,8 @@ export const taskContext = (r: Roadmap): string =>
 
 /**
  * Hands out a stalled project's next task. A `pr` task becomes a backlog item (autostart opens its lane in the same
- * duty pass); a delegate task goes to its bot through `launch`. Returns what was created, for the lead's report.
+ * duty pass); a delegate task goes to its bot through `launch`; a `lane` line goes to nobody. Returns what was created
+ * (or, for a `lane` line whose lane is done, a request to check it off), for the lead's report.
  */
 export function handOut(
   d: Deps,
@@ -105,6 +106,11 @@ export function handOut(
 ): string {
   const home = d.store.root;
   const base = { at: d.now(), project: r.project, task: t.id, text: t.text, reason: "stall" as const };
+  const lane = LANE_LINE.exec(t.text)?.[1];
+  if (t.kind === "lane" && lane !== undefined)
+    return d.store.lane(lane)?.status === "done"
+      ? `lane ${lane} 끝남: ${r.file}의 그 줄을 [x] 해 주세요`
+      : `lane ${lane} 진행 줄이라 봇에게 넘기지 않음`;
   if (t.kind === "pr") {
     const id = itemId(r, t);
     if (id === undefined) return `[pr] ${t.text}: 프로젝트 이름으로 backlog id를 만들 수 없음`;
