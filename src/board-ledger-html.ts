@@ -10,7 +10,8 @@ export const LEDGER_STYLE = `@media (max-width:767px){body:not(.has-c) .app.lg .
 .lgw{display:grid;gap:var(--sp-3);padding:0 var(--sp-3) var(--sp-4)}@media (min-width:1100px){.lgw{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.lgd{order:2;position:sticky;top:12px}}
 .lgh{margin:var(--sp-3) 2px var(--sp-2);font-size:var(--fs-md);font-weight:700}.lgh span{margin-left:6px;color:var(--muted);font-size:var(--fs-sm);font-weight:400}
 .lgr{display:grid;grid-template-columns:3.4em minmax(0,1fr) minmax(0,15em) 9.5em;gap:var(--sp-2) var(--sp-3);align-items:start;margin:6px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:var(--text);box-shadow:var(--sh-1)}
-.lgr.on{border-color:var(--link)}.lgr b{font-weight:600}.lgt{color:var(--muted);font-variant-numeric:tabular-nums}.lgn,.lgo{display:block;color:var(--muted);font-size:var(--fs-sm)}.lgo{color:var(--text)}
+@media (min-width:768px) and (max-width:1599px){.lgr{grid-template-columns:3.4em minmax(0,1fr) auto}.lgr>:nth-child(3){grid-column:2;grid-row:2}}
+.lgr{word-break:keep-all;overflow-wrap:anywhere}.lgr.on{border-color:var(--link)}.lgr b{font-weight:600}.lgt{color:var(--muted);font-variant-numeric:tabular-nums}.lgn,.lgo{display:block;color:var(--muted);font-size:var(--fs-sm)}.lgo{color:var(--text)}
 .lgl{display:flex;flex-wrap:wrap;gap:6px;font-size:var(--fs-sm)}.lgl span{color:var(--muted)}
 @media (max-width:767px){.lgr{grid-template-columns:3em minmax(0,1fr)}.lgr>:nth-child(n+3){grid-column:2}}
 .lgs{--c:var(--idle);display:inline-block;padding:2px 9px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--text);font-size:var(--fs-xs);white-space:nowrap}

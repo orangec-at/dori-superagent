@@ -38,12 +38,12 @@ export const REQUEST_MAX = 2000;
 const STYLE = `.app{min-height:100dvh}.list{background:var(--list);padding:max(10px,env(safe-area-inset-top)) 8px 32px}
 .pane{display:flex;flex-direction:column;min-height:100dvh;min-width:0}
 .has-c .list{display:none}body:not(.has-c) .pane{display:none}
-.sec{font-size:var(--fs-sm);font-weight:600;color:var(--muted);margin:14px 10px 2px}.sec .needs{color:var(--needs)}details.sec summary{cursor:pointer}
+.sec{font-size:var(--fs-sm);font-weight:600;color:var(--muted);margin:14px 10px 2px}.sec .needs{color:var(--needs-t)}details.sec summary{cursor:pointer}
 .row{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:var(--r-sm);color:var(--text)}a.row:hover,.row.on{background:var(--on)}
 .rb{min-width:0;flex:1}.rt{display:flex;gap:8px;align-items:baseline}.rt b{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rs{display:block;color:var(--muted);font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.proj{color:var(--muted)}
-.ago{color:var(--muted);font-size:var(--fs-xs);white-space:nowrap}.pr,.repo{font-size:var(--fs-xs);color:var(--needs);white-space:nowrap}.repo{color:var(--muted);background:var(--panel);padding:0 6px;border-radius:var(--r-xs)}
-.w.s-needs{color:var(--needs)}.w.s-unread{color:var(--green)}.w.s-working{color:var(--blue)}
+.ago{color:var(--muted);font-size:var(--fs-xs);white-space:nowrap}.pr,.repo{font-size:var(--fs-xs);color:var(--needs-t);white-space:nowrap}.repo{color:var(--muted);background:var(--panel);padding:0 6px;border-radius:var(--r-xs)}
+.w.s-needs{color:var(--needs-t)}.w.s-unread{color:var(--green-t)}.w.s-working{color:var(--blue)}
 .ic{flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;display:grid;place-items:center;font:700 12px/1 system-ui;color:#111}
 .ic.s-needs{background:var(--needs)}.ic.h-error{background:var(--red)}.ic.s-unread{background:none}.ic.s-unread::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--green)}
 .ic.s-working:not(.h-error){border:2px solid var(--blue);border-right-color:transparent;animation:spin 1.4s linear infinite}
@@ -53,7 +53,7 @@ const STYLE = `.app{min-height:100dvh}.list{background:var(--list);padding:max(1
 background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .back{font-size:20px;padding:2px 8px 2px 0;color:var(--muted)}.title{min-width:0;flex:1}.title b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thread{flex:1;width:100%;max-width:800px;margin:0 auto;padding:16px 16px 8px;display:flex;flex-direction:column;gap:14px}
-h3.needs{margin:0;font-size:var(--fs-md);color:var(--needs)}.msg{display:flex;flex-direction:column;overflow-wrap:anywhere}.msg.me{align-items:flex-end}
+h3.needs{margin:0;font-size:var(--fs-md);color:var(--needs-t)}.msg{display:flex;flex-direction:column;overflow-wrap:anywhere}.msg.me{align-items:flex-end}
 .bubble{background:var(--bubble);border-radius:var(--r-lg);padding:9px 14px;max-width:85%;white-space:pre-wrap}.text{white-space:pre-wrap}
 .msg .meta{margin-top:3px}.meta.bad{color:var(--red)}.ev{margin:2px 0;font-size:var(--fs-sm);overflow-wrap:anywhere}
 .work{color:var(--muted);font-size:var(--fs-sm)}.work summary{cursor:pointer;list-style:none}.work summary::before{content:"›";display:inline-block;margin-right:6px;transition:transform .15s}
@@ -62,14 +62,14 @@ overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospa
 .prs summary{cursor:pointer;font-weight:600}.prs ul{margin:6px 0 0;padding-left:18px}.note{color:var(--muted);font-size:var(--fs-sm);margin:6px 10px}
 .ask{background:color-mix(in srgb,var(--needs) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--needs) 45%,transparent);border-radius:var(--r);padding:12px 14px;box-shadow:var(--sh-1)}
 .asks .ask{overflow-wrap:anywhere}.proj-sec{margin:12px 2px 6px;font-size:var(--fs-sm);font-weight:600;color:var(--muted);overflow-wrap:anywhere}.proj-sec span{font-weight:400}
-.guide{margin:4px 2px 8px;color:var(--needs);font-size:var(--fs-sm);font-weight:600}.atable{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
+.guide{margin:4px 2px 8px;color:var(--needs-t);font-size:var(--fs-sm);font-weight:600}.atable{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel)}
 .arow+.arow{border-top:1px solid var(--line)}.arow>summary{list-style:none;display:grid;grid-template-columns:1.4em minmax(0,3.6em) minmax(0,1fr) minmax(0,4.6em) 2.4em;gap:6px;align-items:center;padding:10px 8px;min-height:44px;box-sizing:border-box;cursor:pointer;font-size:var(--fs-sm)}.arow>summary::-webkit-details-marker{display:none}
-.arow>summary>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.an{color:var(--needs);text-align:right}.aa,.ag{color:var(--muted)}.ag{text-align:right}.ar{color:var(--needs)}.arow[open]>summary{background:color-mix(in srgb,var(--needs) 9%,var(--panel))}.arow>.ask{border:0;border-radius:0;box-shadow:none}
+.arow>summary>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.an{color:var(--needs-t);text-align:right}.aa,.ag{color:var(--muted)}.ag{text-align:right}.ar{color:var(--needs-t)}.arow[open]>summary{background:color-mix(in srgb,var(--needs) 9%,var(--panel))}.arow>.ask{border:0;border-radius:0;box-shadow:none}
 .bulk{margin:0 0 8px}.bulk .primary{min-height:44px}.bnote{margin:6px 2px 0;font-size:var(--fs-sm)}.bulkd{max-width:min(92vw,560px);border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:inherit}.bulkd ol{max-height:50vh;overflow:auto;padding-left:20px;font-size:var(--fs-sm)}.bq{font-weight:700;margin:0 0 8px}
-.ask.tidy .q{font-size:var(--fs-lg,1.05em);margin:0 0 4px}.ask.tidy .more{margin:0 0 8px;font-size:var(--fs-sm)}.ask.tidy .more summary{cursor:pointer;color:var(--muted)}.ask.tidy .recbtn{flex:1 1 100%;min-height:48px;font-weight:700;text-align:left;white-space:normal}.kicker{margin:0 0 4px;color:var(--needs);font-size:var(--fs-sm)}.q{font-weight:600;margin:0 0 6px}.ask .target{margin:0 0 6px;font-size:var(--fs-sm);color:var(--muted)}.opts{margin:0 0 10px;padding-left:20px}
-.opts em{color:var(--needs);font-style:normal;font-size:var(--fs-xs)}fieldset{border:0;margin:0;padding:0;min-width:0}.buttons{display:flex;flex-wrap:wrap;gap:8px}
-fieldset:disabled button,fieldset:disabled textarea{opacity:.45}
-.sent{color:var(--green);font-weight:600;margin:8px 0 0}.fnote{margin:8px 0 0;font-size:var(--fs-sm);color:var(--muted)}.fnote.bad{color:var(--red)}
+.ask.tidy .q{font-size:var(--fs-lg,1.05em);margin:0 0 4px}.ask.tidy .more{margin:0 0 8px;font-size:var(--fs-sm)}.ask.tidy .more summary{cursor:pointer;color:var(--muted)}.ask.tidy .recbtn{flex:1 1 100%;min-height:48px;font-weight:700;text-align:left;white-space:normal}.kicker{margin:0 0 4px;color:var(--needs-t);font-size:var(--fs-sm)}.q{font-weight:600;margin:0 0 6px}.ask .target{margin:0 0 6px;font-size:var(--fs-sm);color:var(--muted)}.opts{margin:0 0 10px;padding-left:20px}
+.opts em{color:var(--needs-t);font-style:normal;font-size:var(--fs-xs)}fieldset{border:0;margin:0;padding:0;min-width:0}.buttons{display:flex;flex-wrap:wrap;gap:8px}
+fieldset:disabled textarea{opacity:.45}fieldset:disabled button{background:var(--bubble);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.sent{color:var(--green-t);font-weight:600;margin:8px 0 0}.fnote{margin:8px 0 0;font-size:var(--fs-sm);color:var(--muted)}.fnote.bad{color:var(--red)}
 .flash{margin:8px 12px;border-radius:var(--r-sm);padding:9px 12px;background:color-mix(in srgb,var(--green) 18%,var(--bg))}.flash.bad{background:color-mix(in srgb,var(--red) 22%,var(--bg))}
 .composer{position:sticky;bottom:0;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%)}
 .box{max-width:800px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-pill);padding:7px 7px 7px 16px}
@@ -208,7 +208,7 @@ ${
 <link rel="icon" href="/icon-32.png" sizes="32x32"><link rel="icon" href="/icon-16.png" sizes="16x16">`
 }<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${LEDGER_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
-<div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : ledgerOn ? " pj lg" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
+<div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : ledgerOn ? " pj lg" : docView ? " pj dc" : projView || chanView || sheetView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
 <aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><button class="thm" type="button" aria-label="화면 테마 바꾸기 (자동·라이트·다크)" title="화면 테마"></button><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
 ${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(ledgerOn ? { ledger: ledgerTab(o.ledger ?? []) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${

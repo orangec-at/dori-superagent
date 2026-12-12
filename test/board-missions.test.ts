@@ -168,7 +168,7 @@ test("the mission tab lists missions; a mission opens as a map and a timeline; r
   const bot = await (await fetch(`${url}/?c=bot:panbungi`, { headers: tailnet() })).text();
   expect(bot).toContain('<section class="mcard inline"><p class="mk">미션 <span class="st st-ok">완료</span></p>');
   expect(bot).toContain(`<a href="/?m=${encodeURIComponent(ASSIGN)}#mtop">협업 흐름 보기 →</a>`);
-  expect(bot).toContain('<span class="rm">🎯 완료 · V1 답글 초안</span>');
+  expect(bot).toContain('<span class="rm" title="V1 답글 초안">🎯 완료 · V1 답글 초안</span>');
   const res = await post(url, "/request", { csrf: await tokenOf(url), c: "lane:vg-web", text: "PR 봐 줘" }, tailnet());
   expect(res.status).toBe(303);
   expect(sent[0]).toContain("(lane:vg-web) PR 봐 줘");
