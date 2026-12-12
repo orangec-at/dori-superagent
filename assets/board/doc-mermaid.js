@@ -1,13 +1,14 @@
 // The 문서 tab's diagrams: each <pre class="mermaid"> (a ```mermaid fence, its source as text) is drawn by the board's
 // own mermaid bundle (assets/board/vendor), loaded before this script only on a document that has one. It runs once,
-// explicitly, in strict mode (no script or click handler in a diagram), in the dark theme unless the system is light,
-// as the board's colors are. A diagram first fits the column whole; one wider than that opens at its own size on a tap,
+// explicitly, in strict mode (no script or click handler in a diagram), in the board's light or dark: the one pinned
+// by the theme button, else the system's (a diagram drawn before the button is tapped changes on the next load). A diagram first fits the column whole; one wider than that opens at its own size on a tap,
 // to scroll sideways, and fits again on the next. A block that cannot be drawn keeps its source text with a short note.
 (async () => {
   const mermaid = globalThis.mermaid;
   const blocks = [...document.querySelectorAll(".md pre.mermaid")];
   if (!mermaid || blocks.length === 0) return;
-  const light = matchMedia("(prefers-color-scheme: light)").matches;
+  const pinned = document.documentElement.dataset.theme;
+  const light = pinned ? pinned === "light" : matchMedia("(prefers-color-scheme: light)").matches;
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",

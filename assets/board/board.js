@@ -345,6 +345,42 @@
     url.searchParams.delete("sent");
     location.replace(url.pathname + url.search);
   }
+  // The small button by the title: 자동 (the system's scheme) -> 라이트 -> 다크, kept in this browser only. The head's
+  // inline script puts the saved choice on <html> before the first paint; this only cycles it. An ```openui frame is drawn
+  // in the board's colors on a clear background, so it asks for the choice and is told each change (doc-openui.js).
+  const THEMES = [null, "light", "dark"];
+  const THEME_NAMES = { light: "라이트", dark: "다크" };
+  const DARK_BG = "#12181a";
+  const LIGHT_BG = "#fbfbfa";
+  const root = document.documentElement;
+  const themeButton = document.querySelector(".thm");
+  const tellFrame = (w) => w?.postMessage({ doriTheme: root.dataset.theme ?? null }, "*");
+  const nameTheme = () => {
+    const name = `화면 테마: ${THEME_NAMES[root.dataset.theme] ?? "자동(기기 따름)"}`;
+    themeButton?.setAttribute("aria-label", `${name} · 눌러서 바꾸기`);
+    themeButton?.setAttribute("title", name);
+  };
+  nameTheme();
+  addEventListener("message", (e) => {
+    if (e.data?.doriThemeAsk === true) tellFrame(e.source);
+  });
+  themeButton?.addEventListener("click", () => {
+    const next = THEMES[(THEMES.indexOf(root.dataset.theme ?? null) + 1) % THEMES.length];
+    for (const m of document.querySelectorAll('meta[name="theme-color"]'))
+      m.setAttribute(
+        "content",
+        next === "light" ? LIGHT_BG : next === "dark" ? DARK_BG : m.media.includes("light") ? LIGHT_BG : DARK_BG,
+      );
+    try {
+      if (next) localStorage.setItem("board-theme", next);
+      else localStorage.removeItem("board-theme");
+    } catch {}
+    if (next) root.dataset.theme = next;
+    else delete root.dataset.theme;
+    nameTheme();
+    for (const f of document.querySelectorAll("iframe.oui")) tellFrame(f.contentWindow);
+  });
+
   setInterval(poll, POLL_MS);
   document.addEventListener("visibilitychange", poll);
 
