@@ -100,6 +100,10 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               TARGET_SAME <sha> answer=A (exit 0), TARGET_CHANGED <old> <new> (2),
                                               TARGET_MISSING (3), TARGET_CONSUMED (4) or ASK_UNANSWERED (5);
                                               ask close <id> --consumed marks the approval used (docs/asks.md)
+  dori ledger add <what was said> [--to WHERE] [--lane KEY] [--bot AGENT[@START]] [--status S] [--result R]
+                 [--link L] [--at HH:MM]       one line on the board's 장부 tab (DORI_HOME/ledger/<day>.jsonl), prints
+                                              LEDGER <id> rev=1; ledger set <id> [--rev N] [same flags] changes it (a stale
+                                              --rev is refused); ledger list; a --lane or --bot line follows its records
   dori doc add <file.md|file.html> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name] [--image F.png ...]
                                               put a markdown document on the board's 문서 tab (DORI_HOME/docs/<id>.md; the
                                               same id again keeps the old one in docs/.history/<id>/) and print

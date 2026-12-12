@@ -16,6 +16,8 @@ import type { VaultView } from "./board-vault.ts";
 import { VAULT_STYLE, vaultPane, vaultTab } from "./board-vault-html.ts";
 import type { Idea } from "./board-ideas.ts";
 import { IDEAS_STYLE, ideasPane, ideasTab } from "./board-ideas-html.ts";
+import type { Entry } from "./ledger.ts";
+import { LEDGER_STYLE, ledgerPane, ledgerTab } from "./board-ledger-html.ts";
 import type { SheetsView } from "./board-sheets.ts";
 import { SHEETS_STYLE, sheetHead, sheetPane, sheetsTab } from "./board-sheets-html.ts";
 import type { Timeline } from "./board-timeline.ts";
@@ -115,6 +117,8 @@ export type PageOptions = {
   docs?: DocsView | null;
   /** The idea cards, read only for the 아이디어 tab. */
   ideas?: Idea[] | null;
+  /** The 장부 lines with their lanes' and bots' status, read only for the 장부 tab. */
+  ledger?: Entry[] | null;
   /** The vault's index as the open 옵시디언 tab shows it. */
   vault?: VaultView | null;
   /** The last collection of the computers, read only for the 머신 tab. */
@@ -139,6 +143,7 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
   const sheetView = o.view.tab === "sheets" && !mission && !o.view.c;
   const docView = o.view.tab === "docs" && !mission && !o.view.c;
   const ideaView = o.view.tab === "ideas" && !mission && !o.view.c;
+  const ledgerOn = o.view.tab === "ledger" && !mission && !o.view.c;
   const officeView = o.view.tab === "office" && !mission;
   const open = Boolean(
     o.view.c ||
@@ -163,7 +168,8 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
     chanView ||
     sheetView ||
     docView ||
-    ideaView;
+    ideaView ||
+    ledgerOn;
   // A message from a mission is about its row the operator acts on, else its first bot or lane: the lead sees which.
   const about = mission
     ? (mission.needs ?? mission.actors.find((a) => /^(bot|lane|standing):/.test(a.id))?.id ?? "lead")
@@ -200,11 +206,11 @@ ${
 <link rel="icon" href="/docs-icon-32.png" sizes="32x32"><link rel="icon" href="/docs-icon-192.png" sizes="192x192">`
     : `<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/icon-32.png" sizes="32x32"><link rel="icon" href="/icon-16.png" sizes="16x16">`
-}<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
+}<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${LEDGER_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
-<div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
+<div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : ledgerOn ? " pj lg" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
 <aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><button class="thm" type="button" aria-label="화면 테마 바꾸기 (자동·라이트·다크)" title="화면 테마"></button><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
-${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
+${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(ledgerOn ? { ledger: ledgerTab(o.ledger ?? []) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${
     officeView
       ? officeTab(o.live ?? null, s.avatars, o.view.by !== "machine", {
@@ -218,23 +224,25 @@ ${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null
         ? linksPane(o.links ?? null, s.avatars)
         : ideaView
           ? ideasPane(o.ideas ?? [], o.view.p, o.view.d, o.token)
-          : sheetView
-            ? sheetPane(o.sheets ?? null, o.token)
-            : docView
-              ? docPane(o.docs ?? null)
-              : timeView
-                ? timelinePane(o.timelines ?? [])
-                : coupasView
-                  ? coupasPane(o.coupas ?? null, now, o.token)
-                  : vaultView && o.vault
-                    ? vaultPane(o.vault)
-                    : machView
-                      ? machinesPane(o.machines ?? null, now)
-                      : chanView
-                        ? `${open ? flash : ""}${picked ? channelPane(picked[0], picked[1], s, o.token, now, back) : `<p class="note">채널을 고르면 메시지가 보여요.</p>`}`
-                        : projView
-                          ? `${open ? flash : ""}${(proj ?? s.projects[0]) ? projectPane((proj ?? s.projects[0])!, s, d, o.view, now, back, o.token) : `<p class="note">진행 중인 프로젝트가 없어요.</p>`}`
-                          : `${open ? flash : ""}${mission ? missionPane(mission, now, back) : record(t, now, o.token, back, card ? missionCard(card, "inline") : "", rowFace(r, s.avatars))}
+          : ledgerOn
+            ? ledgerPane(o.ledger ?? [], o.view.d, now)
+            : sheetView
+              ? sheetPane(o.sheets ?? null, o.token)
+              : docView
+                ? docPane(o.docs ?? null)
+                : timeView
+                  ? timelinePane(o.timelines ?? [])
+                  : coupasView
+                    ? coupasPane(o.coupas ?? null, now, o.token)
+                    : vaultView && o.vault
+                      ? vaultPane(o.vault)
+                      : machView
+                        ? machinesPane(o.machines ?? null, now)
+                        : chanView
+                          ? `${open ? flash : ""}${picked ? channelPane(picked[0], picked[1], s, o.token, now, back) : `<p class="note">채널을 고르면 메시지가 보여요.</p>`}`
+                          : projView
+                            ? `${open ? flash : ""}${(proj ?? s.projects[0]) ? projectPane((proj ?? s.projects[0])!, s, d, o.view, now, back, o.token) : `<p class="note">진행 중인 프로젝트가 없어요.</p>`}`
+                            : `${open ? flash : ""}${mission ? missionPane(mission, now, back) : record(t, now, o.token, back, card ? missionCard(card, "inline") : "", rowFace(r, s.avatars))}
 ${composer}`
   }</main>${bare ? "" : `${mission ? missionDetail(mission) : officeView && o.view.d ? askAside(s.checks, o.view.d, now, o.token) : detailPane(r, card, s.routines, s.missions, now, s.avatars)}<label class="dts" for="dt" aria-hidden="true"></label>`}</div><a id="news" href="${esc(hrefOf(o.view))}" hidden>새 소식이 있어요 · 눌러서 보기</a>
 </body></html>
