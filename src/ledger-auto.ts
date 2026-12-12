@@ -1,0 +1,81 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Entry, readLedger, type Status, type Step } from "./ledger.ts";
+
+/**
+ * The 장부 tab's entries with the status their own records give them: a line naming a lane follows
+ * DORI_HOME/lanes/<key>.json (working or waiting: 진행 중, ready: 재일 님 확인 대기, done: 끝), a line naming a bot
+ * follows that bot's delegations started since the line was said (delegate-runs.jsonl starts, delegations.jsonl ends:
+ * one still running is 진행 중, all ended is 끝). Nothing is written back; whichever moved last, the lead's
+ * `dori ledger set` or the record, decides the status.
+ */
+const LANE: Record<string, Status> = { working: "working", waiting: "working", ready: "waiting", done: "done" };
+
+const lines = (path: string): Record<string, unknown>[] =>
+  existsSync(path)
+    ? readFileSync(path, "utf8")
+        .split("\n")
+        .flatMap((l) => {
+          try {
+            const v: unknown = JSON.parse(l);
+            return typeof v === "object" && v !== null ? [v as Record<string, unknown>] : [];
+          } catch {
+            return [];
+          }
+        })
+    : [];
+
+function laneStep(home: string, key: string): Step | null {
+  try {
+    const l = JSON.parse(readFileSync(join(home, "lanes", `${key}.json`), "utf8")) as Record<string, unknown>;
+    const status = LANE[String(l["status"])];
+    const at = Number(l["lastActivityAt"]);
+    return status && Number.isFinite(at) ? { at: new Date(at).toISOString(), status, by: "lane", note: key } : null;
+  } catch {
+    return null;
+  }
+}
+
+type Runs = { starts: { agent: string; at: string }[]; ends: Map<string, { at: string; ok: boolean }> };
+
+function runsOf(home: string): Runs {
+  const ends = new Map<string, { at: string; ok: boolean }>();
+  for (const e of lines(join(home, "delegations.jsonl")))
+    ends.set(`${String(e["at"])}|${String(e["agent"])}`, {
+      at: typeof e["endedAt"] === "string" ? e["endedAt"] : String(e["at"]),
+      ok: e["outcome"] === "ok",
+    });
+  const starts = lines(join(home, "delegate-runs.jsonl")).flatMap((r) =>
+    typeof r["agent"] === "string" && typeof r["at"] === "string" ? [{ agent: r["agent"], at: r["at"] }] : [],
+  );
+  return { starts, ends };
+}
+
+function botSteps(runs: Runs, bot: string, since: string): Step[] {
+  const [agent, pin] = bot.split("@");
+  const mine = runs.starts.filter((r) => r.agent === agent && (pin ? r.at === pin : r.at >= since));
+  if (mine.length === 0) return [];
+  const ended = mine.flatMap((r) => runs.ends.get(`${r.at}|${r.agent}`) ?? []);
+  const first: Step = { at: mine[0]!.at, status: "working", by: "bot", note: `${agent} 위임 ${mine.length}건` };
+  if (ended.length < mine.length) return [first];
+  const failed = ended.filter((e) => !e.ok).length;
+  const last = ended
+    .map((e) => e.at)
+    .sort()
+    .at(-1)!;
+  return [first, { at: last, status: "done", by: "bot", note: failed ? `실패 ${failed}건` : "위임 끝" }];
+}
+
+/** Every entry, the newest said first, its path merged with its lane's or bot's steps and its status the last step's. */
+export function ledgerView(home: string): Entry[] {
+  const runs = runsOf(home);
+  return readLedger(home).map((e) => {
+    const auto = [
+      ...(e.lane ? [laneStep(home, e.lane) ?? []].flat() : []),
+      ...(e.bot ? botSteps(runs, e.bot, e.at) : []),
+    ];
+    if (auto.length === 0) return e;
+    const path = [...e.path, ...auto].sort((a, b) => a.at.localeCompare(b.at));
+    return { ...e, path, status: path.at(-1)!.status };
+  });
+}

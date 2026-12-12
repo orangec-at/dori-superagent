@@ -30,6 +30,7 @@ export type Tab =
   | "sheets"
   | "docs"
   | "ideas"
+  | "ledger"
   | "vault"
   | "agent"
   | "proj"
@@ -58,12 +59,11 @@ export type View = {
   /** On the 확인 필요 tab, the project sub tab (null: 전체). */
   proj?: string | null;
 };
-const TABS =
-  "asks live office machines timeline coupas sheets docs ideas vault agent proj chan mission pr backlog map".split(
-    " ",
-  ) as readonly Tab[];
+const TABS = Object.keys(TAB_LABELS) as readonly Tab[];
 /** The tabs whose list body the page renders and passes in (the 프로젝트 and 채널 tabs need the messenger copies). */
-const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "ideas", "vault", "machines"] as const;
+const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "ideas", "ledger", "vault", "machines"] as const;
+/** The tabs whose `d` names an open item. */
+const WITH_D = (t: string | null): boolean => t !== null && ["chan", "docs", "ideas", "ledger", "office"].includes(t);
 
 export function viewOf(params: URLSearchParams): View {
   const tab = params.get("tab");
@@ -75,7 +75,7 @@ export function viewOf(params: URLSearchParams): View {
     c: params.get("c"),
     m: params.get("m"),
     p: tab === "proj" || tab === "docs" || tab === "ideas" ? params.get("p") : null,
-    d: tab === "chan" || tab === "docs" || tab === "ideas" || tab === "office" ? params.get("d") : null,
+    d: WITH_D(tab) ? params.get("d") : null,
     k: tab === "proj" ? (FILTERS.find(([x]) => x === k)?.[0] ?? null) : null,
     by: tab === "office" && params.get("by") === "machine" ? "machine" : null,
     s: tab === "sheets" ? params.get("s") : null,
@@ -92,7 +92,7 @@ export function hrefOf(v: View, over: Partial<View> = {}): string {
   if (n.m) q.set("m", n.m);
   if ((n.tab === "proj" || n.tab === "docs" || n.tab === "ideas") && n.p) q.set("p", n.p);
   if (n.tab === "office" && n.by) q.set("by", n.by);
-  if ((n.tab === "chan" || n.tab === "docs" || n.tab === "ideas" || n.tab === "office") && n.d) q.set("d", n.d);
+  if (WITH_D(n.tab) && n.d) q.set("d", n.d);
   if (n.tab === "sheets" && n.s) q.set("s", n.s);
   if (n.tab === "asks" && n.proj) q.set("proj", n.proj);
   if (n.tab === "proj" && n.k && n.k !== "all") q.set("k", n.k);
@@ -217,7 +217,7 @@ export function listPane(
   const prCount = rows.reduce((n, r) => n + (r.kind === "lane" ? r.prs.length : 0), 0);
   const backlogCount = projects.reduce((n, g) => n + g.backlog.length, 0);
   // The 문서 and 아이디어 tabs' p and d (a filter, an open item) mean nothing on another tab, nor theirs on them.
-  const own = (t: Tab): boolean => t === "docs" || t === "ideas" || t === "office";
+  const own = (t: Tab): boolean => t === "docs" || t === "ideas" || t === "ledger" || t === "office";
   const clear = (t: Tab): Partial<View> => (own(t) || own(v.tab) ? { p: null, d: null } : {});
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
@@ -245,5 +245,5 @@ export function listPane(
                         : workTab(rows, v, now, selected, s.cards, s.avatars);
   const active = s.missions.filter((m) => m.status !== "완료").length;
   const busy = s.agents.filter((a) => a.state === "working").length;
-  return `<nav class="tabs">${tab("work", 0)}${tab("asks", s.checks.length)}${tab("live", 0)}${tab("office", 0)}${tab("timeline", 0)}${tab("agent", busy)}${tab("proj", 0)}${tab("chan", 0)}${tab("mission", active)}${tab("pr", prCount)}${tab("backlog", backlogCount)}${tab("map", 0)}${tab("coupas", 0)}${tab("sheets", 0)}${tab("docs", 0)}${tab("ideas", 0)}${tab("vault", 0)}${tab("machines", 0)}</nav>${body}`;
+  return `<nav class="tabs">${tab("work", 0)}${tab("asks", s.checks.length)}${tab("live", 0)}${tab("office", 0)}${tab("timeline", 0)}${tab("agent", busy)}${tab("proj", 0)}${tab("chan", 0)}${tab("mission", active)}${tab("pr", prCount)}${tab("backlog", backlogCount)}${tab("map", 0)}${tab("coupas", 0)}${tab("sheets", 0)}${tab("docs", 0)}${tab("ideas", 0)}${tab("ledger", 0)}${tab("vault", 0)}${tab("machines", 0)}</nav>${body}`;
 }
