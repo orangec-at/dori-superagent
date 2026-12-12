@@ -19,7 +19,7 @@
     "ci": "bun run check && bun run typecheck && bun run knip && bun run lint:loc && bun run test:tmp",
     "test:tmp": "bun scripts/check-tmp-leak.ts",
     "build:sheets": "rm -rf assets/board/sheets && bun build web/sheets.ts --outdir assets/board/sheets --target browser --format esm --splitting --minify --entry-naming '[name].[ext]' --chunk-naming 'chunk-[hash].[ext]' --define 'process.env.NODE_ENV=\"production\"'",
-    "build:ideas": "bun build web/idea-editor.ts --outfile assets/board/idea-editor.js --target browser --format esm --minify"
+    "build:ideas": "bun build web/idea-editor.ts --outfile assets/board/idea-editor.js --target browser --format esm --minify --define 'process.env.NODE_ENV=\"production\"'"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

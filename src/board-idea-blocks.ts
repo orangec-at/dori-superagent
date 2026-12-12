@@ -7,6 +7,8 @@ export type Block = { type: string; data: Record<string, unknown> };
 type Item = { content: string; meta: { checked?: boolean }; items: Item[] };
 
 const TEXT_MAX = 20_000;
+/** The numbering an ordered list of @editorjs/list v2 may use. */
+const COUNTERS = new Set(["numeric", "lower-roman", "upper-roman", "lower-alpha", "upper-alpha"]);
 const DEPTH_MAX = 5;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length <= TEXT_MAX ? v : null);
@@ -73,7 +75,10 @@ export function cleanBlock(b: unknown): Block | null {
       const style = d["style"];
       const items = itemsOf(d["items"], 0);
       if (!items || (style !== "unordered" && style !== "ordered" && style !== "checklist")) return null;
-      return { type: "list", data: { style, meta: {}, items } };
+      const m = isObject(d["meta"]) ? d["meta"] : {};
+      const start = Number.isSafeInteger(m["start"]) && (m["start"] as number) > 0 ? { start: m["start"] } : {};
+      const counter = COUNTERS.has(String(m["counterType"])) ? { counterType: m["counterType"] } : {};
+      return { type: "list", data: { style, meta: style === "ordered" ? { ...start, ...counter } : {}, items } };
     }
     default:
       return null;

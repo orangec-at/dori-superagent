@@ -104,7 +104,15 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
   expect((await send("1", [{ type: "image", data: {} }])).status).toBe(400);
   expect((await send("1", "x")).status).toBe(400);
   expect((await send("1")).status).toBe(200);
-  expect(await page(s.url, `&d=${id}`)).toContain(`data-rev="2"`);
+  const SID = "0f8e2a7c-1b3d-4e5f-9a6b-7c8d9e0f1a2b";
+  const withSid = (rev: string, sid: string) =>
+    post(s.url, "/ideas", { csrf, id, action: "body", rev, sid, blocks: JSON.stringify(blocks) }, tailnet());
+  expect((await withSid("2", SID)).status).toBe(200);
+  expect(await (await withSid("2", SID)).json()).toEqual({ rev: 4, savedAt: AT });
+  expect((await withSid("3", "1f8e2a7c-1b3d-4e5f-9a6b-7c8d9e0f1a2b")).status).toBe(409);
+  expect((await send("2")).status).toBe(409);
+  expect((await send("4")).status).toBe(200);
+  expect(await page(s.url, `&d=${id}`)).toContain(`data-rev="5"`);
   expect(readIdeas(s.home)[0]).toMatchObject({ note: "옛 메모 <b>", affine: url });
   expect((await post(s.url, "/ideas", { csrf, id, action: "affine", url: "" }, tailnet())).status).toBe(400);
   const edit = await post(s.url, "/ideas", { csrf, id, action: "edit", v: AT, title: "새 제목", tags: "" }, tailnet());
@@ -121,15 +129,15 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
     { type: "list", data: { style: "checklist", items: [{ content: "할 일", meta: { checked: true }, items: [] }] } },
     { type: "code", data: { code: "<b>그대로</b>" } },
   ];
-  expect((await send("2", dirty)).status).toBe(200);
+  expect((await send("5", dirty)).status).toBe(200);
   expect(readBody(s.home, id)?.blocks[0]).toEqual({
     type: "paragraph",
     data: {
       text: 'a&lt;img src=x onerror=alert(1)><b>굵게</b><a>j</a><a href="https://e.x/">링크</a>&lt;h1 onclick=x>',
     },
   });
-  expect((await send("3", [{ type: "header", data: { text: "x", level: 1 } }])).status).toBe(400);
-  expect((await send("3", [{ type: "paragraph", data: { text: "가".repeat(60_000) } }])).status).toBe(413);
+  expect((await send("6", [{ type: "header", data: { text: "x", level: 1 } }])).status).toBe(400);
+  expect((await send("6", [{ type: "paragraph", data: { text: "가".repeat(60_000) } }])).status).toBe(413);
   expect((await post(s.url, "/ideas", { csrf, id, action: "move", col: "ready" }, tailnet())).status).toBe(303);
   const done = await post(s.url, "/ideas", { csrf, id, action: "todoc" }, tailnet());
   const docId = new URL(done.headers.get("location") ?? "", s.url).searchParams.get("d");

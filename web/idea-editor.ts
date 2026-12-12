@@ -26,6 +26,11 @@ if (dialog && holder && close && status) {
   dialog.close();
   dialog.showModal();
   let dirty = false;
+  /**
+   * Kept until a save is answered: a retry after an answer lost on the way names the save the board already took, so
+   * the board continues from it instead of refusing it as a conflict.
+   */
+  let sid = crypto.randomUUID();
   let stopped = false;
   let saving: Promise<void> | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,11 +79,13 @@ if (dialog && holder && close && status) {
       action: "body",
       id,
       rev: String(rev),
+      sid,
       blocks: JSON.stringify(out.blocks),
     });
     const res = await fetch("/ideas", { method: "POST", body, cache: "no-store" }).catch(() => null);
     if (res?.ok) {
       rev = ((await res.json()) as { rev: number }).rev;
+      sid = crypto.randomUUID();
       say("저장됨");
     } else if (!res || res.status >= 500) {
       retry();
@@ -104,11 +111,14 @@ if (dialog && holder && close && status) {
     await saving;
   }
 
-  /** Once saving stopped, unsaved edits cannot be kept: closing asks first instead of dropping them silently. */
+  /** Whatever kept the last save from landing, closing with unsaved edits asks first instead of dropping them. */
   const leave = async (): Promise<void> => {
     clearTimeout(timer);
+    // An edit made just before closing may not have reached onChange yet: closing always saves what the editor holds.
+    if (csrf !== "") dirty = true;
     await save();
-    if (stopped && dirty && !confirm("저장되지 않은 내용이 있어요. 그래도 닫을까요?")) return;
+    if (dirty && !confirm("저장되지 않은 내용이 있어요. 그래도 닫을까요?")) return;
+    clearTimeout(timer);
     dirty = false;
     location.href = close.href;
   };

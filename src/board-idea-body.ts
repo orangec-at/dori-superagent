@@ -7,7 +7,9 @@ import { type Block, cleanBlock } from "./board-idea-blocks.ts";
  * the saves. A save names the rev its page opened and is refused with 409 while the file holds another, the same way a
  * sheet is (board-sheets.ts), so two open pages never overwrite each other.
  */
-export type IdeaBody = { rev: number; savedAt: string; blocks: Block[] };
+export type IdeaBody = { rev: number; savedAt: string; blocks: Block[]; sid?: string };
+/** The id a page's saves carry until one is answered (web/idea-editor.ts). */
+const SID = /^[0-9a-f-]{36}$/;
 const BLOCKS_MAX = 1000;
 /** A form body carrying the blocks: urlencoded Korean travels as 9 bytes a character, so this is ~50k characters. */
 export const IDEA_BODY_MAX = 512 * 1024;
@@ -28,7 +30,8 @@ export function readBody(home: string, id: string): IdeaBody | null {
     const v: unknown = JSON.parse(readFileSync(file(home, id), "utf8"));
     if (!isObject(v) || !Number.isSafeInteger(v["rev"]) || typeof v["savedAt"] !== "string") return null;
     const blocks = blocksOf(v["blocks"]);
-    return blocks && { rev: v["rev"] as number, savedAt: v["savedAt"], blocks };
+    const sid = typeof v["sid"] === "string" ? { sid: v["sid"] } : {};
+    return blocks && { rev: v["rev"] as number, savedAt: v["savedAt"], blocks, ...sid };
   } catch {
     return null;
   }
@@ -54,15 +57,24 @@ export function bodyPost(
   form: URLSearchParams,
   o: Out & { headers: Record<string, string> },
 ): Response {
-  const was = readBody(home, id)?.rev ?? 0;
-  if (form.get("rev") !== String(was))
+  const saved = readBody(home, id);
+  const was = saved?.rev ?? 0;
+  const sid = form.get("sid") ?? "";
+  // The page's own last save, sent again because its answer was lost: it continues from that save.
+  const ours = SID.test(sid) && saved?.sid === sid && form.get("rev") === String(was - 1);
+  if (form.get("rev") !== String(was) && !ours)
     return o.reject("rev", "conflict: this idea was saved elsewhere since this page opened, reload it", 409);
   let blocks: Block[] | null = null;
   try {
     blocks = blocksOf(JSON.parse(form.get("blocks") ?? ""));
   } catch {}
   if (!blocks) return o.reject("blocks", "blocks must be a list of known editor blocks", 400);
-  const body: IdeaBody = { rev: was + 1, savedAt: new Date(now).toISOString(), blocks };
+  const body: IdeaBody = {
+    rev: was + 1,
+    savedAt: new Date(now).toISOString(),
+    blocks,
+    ...(SID.test(sid) ? { sid } : {}),
+  };
   mkdirSync(join(home, "ideas"), { recursive: true });
   writeFileSync(`${file(home, id)}.tmp`, JSON.stringify(body));
   renameSync(`${file(home, id)}.tmp`, file(home, id));
