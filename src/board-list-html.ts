@@ -226,7 +226,7 @@ export function listPane(
       : v.tab === "live"
         ? liveTab(s.live ?? null, s.avatars, now)
         : v.tab === "office"
-          ? officeTab(s.live ?? null, s.avatars, v.by === "team")
+          ? officeTab(s.live ?? null, s.avatars, v.by === "team", { asks: s.checks, now, token })
           : v.tab === "timeline"
             ? timelineTab(s.timelines ?? [])
             : (RENDERED as readonly Tab[]).includes(v.tab)
