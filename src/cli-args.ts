@@ -125,6 +125,9 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               A Grok Bot (kind grokbot): POST to its webhook on its host, then print
                                               the answer file it writes (moved to outbox/done/); non-200 fails at once
                 [--mission ID]                tag the run with a mission id the board groups its work under
+                [--wait-idle [--wait-timeout S]] first wait until that bot has no delegation running (checked every
+                                              10s, one WAITING_IDLE line); DELEGATE_WAIT_TIMEOUT exit 124 after S
+                                              (default 7200s)
   dori grok create <name> --job J [--timeout S]
                                               ask the first Grok Bot to make a new bot with its own webhook routine;
                                               once ~/.dori-grok/<name>.env exists, print AGENT_ENTRY <agents.json entry>
@@ -153,6 +156,7 @@ const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   "auto",
   "consumed",
   "clear",
+  "wait-idle",
 ]);
 
 export function parse(argv: readonly string[]): Args {
