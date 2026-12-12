@@ -77,7 +77,7 @@ function readState(root: string): readonly string[] | undefined {
 
 /**
  * One duty pass: each batch the inbox delivered to the lead is judged once, at the first pass that finds the lead's turn
- * over. The chat messages of a batch the screen shows refused with a rate-limit error go to hooks.onLeadRateLimited as
+ * over. The chat messages of a batch the screen shows refused with a rate-limit or expired sign-in error go to hooks.onLeadRateLimited as
  * `{text}` (one message per paragraph, as the inbox received it), so a fallback can answer them. The first pass only
  * records what was delivered before it: a duty loop that starts late does not answer old messages.
  */
