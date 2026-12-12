@@ -1,8 +1,16 @@
 // A ```openui block's sandboxed frame (src/doc-frame.ts): the OpenUI Lang source in #oui-src is drawn by the board's
 // own OpenUI bundle (assets/board/vendor), loaded just before this script. Once drawn the source text hides; a block
 // that cannot be drawn (no bundle, a parse or render error, nothing drawn) keeps its source with a short note. The
-// frame posts its height so the board sets it (assets/board/doc-frame.js).
+// frame posts its height so the board sets it (assets/board/doc-frame.js). It is drawn in the board's colors on a
+// clear background, so it takes the light or dark the operator pinned on the board (assets/board/board.js).
 (() => {
+  addEventListener("message", (e) => {
+    if (e.source !== parent || !e.data || !("doriTheme" in e.data)) return;
+    const t = e.data.doriTheme;
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+  });
+  parent.postMessage({ doriThemeAsk: true }, "*");
   const post = () => parent.postMessage({ doriDocHeight: Math.ceil(document.documentElement.scrollHeight) }, "*");
   new ResizeObserver(post).observe(document.documentElement);
   const fail = (why) => {
