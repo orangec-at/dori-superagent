@@ -12,11 +12,11 @@ const STEPS_SHOWN = 60;
 export const MISSION_STYLE = `.av{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:600 12px/1 system-ui;
 color:#0d1214;background:hsl(var(--h) 62% 68%)}img.av{object-fit:cover;background:var(--panel)}.av.sm{width:20px;height:20px;font-size:10.5px}.avs{display:inline-flex}.avs .av{margin-left:-6px;border:2px solid var(--list)}
 .avs .av:first-child{margin-left:0}.st{font-size:var(--fs-xs);padding:1px 8px;border-radius:var(--r-pill);background:var(--panel);white-space:nowrap}
-.st-run{color:var(--blue)}.st-ok{color:var(--green)}.st-stuck{color:var(--red)}.st-idle{color:var(--muted)}.st-needs{color:var(--needs)}
+.st-run{color:var(--blue)}.st-ok{color:var(--green-t)}.st-stuck{color:var(--red)}.st-idle{color:var(--muted)}.st-needs{color:var(--needs-t)}
 .rm{display:block;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcard{border:1px dashed var(--line);border-radius:var(--r);padding:10px 14px;background:var(--panel);font-size:var(--fs-sm);overflow-wrap:anywhere}
 .mcard p{margin:2px 0}.mcard .k{color:var(--muted);display:inline-block;min-width:64px;font-size:var(--fs-xs)}.mcard .mk{display:flex;gap:8px;align-items:center;font-weight:600}
-.mneeds{display:block;color:var(--text)}.mneeds b{color:var(--needs)}
+.mneeds{display:block;color:var(--text)}.mneeds b{color:var(--needs-t)}
 .map{overflow-x:auto;padding:4px 0 8px}.grid{display:grid;row-gap:10px;padding-bottom:8px}
 .ll{background:linear-gradient(var(--line),var(--line)) center/2px 100% no-repeat}
 .mh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 10px;background:var(--bg);text-align:center;color:var(--text)}
@@ -34,7 +34,7 @@ border-radius:var(--r-sm);background:var(--panel);color:var(--text);font-size:va
 .tl li::before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--idle);border:2px solid var(--bg)}
 .tl li.ts-ok::before{background:var(--green)}.tl li.ts-stuck::before{background:var(--red)}.tl li.ts-needs::before{background:var(--needs)}
 .tl .tw{display:flex;gap:6px;align-items:center;font-size:var(--fs-sm)}.tl .tw i{color:var(--muted);font-style:normal}.tl p{margin:3px 0 0;font-size:var(--fs-sm);overflow-wrap:anywhere}
-.tl li.ts-needs p{color:var(--needs)}
+.tl li.ts-needs p{color:var(--needs-t)}
 @media (min-width:900px){.tl{display:none}}@media (max-width:899px){.map{display:none}}`;
 
 const STATUS_CLASS: Record<MissionStatus, string> = { 대기: "idle", 진행: "run", 완료: "ok", 막힘: "stuck" };
@@ -73,7 +73,7 @@ ${c.note ? `<p><span class="k">규칙</span>${esc(c.note)}</p>` : ""}<p><span cl
 
 /** The mission line under a row in the list. */
 export const rowMission = (c: MissionCard | undefined): string =>
-  c ? `<span class="rm">🎯 ${esc(c.status)} · ${esc(c.mission)}</span>` : "";
+  c ? `<span class="rm" title="${esc(c.mission)}">🎯 ${esc(c.status)} · ${esc(c.mission)}</span>` : "";
 
 function stepLabel(s: Step, by: Map<string, Actor>, now: number): string {
   return `${avatar(by.get(s.from)!, "sm")}<span>${linked(s.href, esc(s.what))} <span class="meta">${ago(now, s.at)}</span></span>`;
