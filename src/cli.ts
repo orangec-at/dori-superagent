@@ -19,6 +19,7 @@ import { runMigrate } from "./migrate.ts";
 import { serveDashboard } from "./serve.ts";
 import { runBoardCommand } from "./cli-board.ts";
 import { runMachines } from "./cli-machines.ts";
+import { runLedger } from "./cli-ledger.ts";
 import { runHandoff, runWatchdog } from "./cli-watch.ts";
 import { refuseForStanding, runLead } from "./cli-lead.ts";
 import { ReplyError, reply } from "./reply.ts";
@@ -29,7 +30,7 @@ import { parseRef } from "./runtime/types.ts";
 import { runWorktree } from "./worktree.ts";
 import type { Role } from "./store-types.ts";
 const COMMANDS = new Set(
-  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog machines worktree".split(
+  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog machines worktree ledger".split(
     " ",
   ),
 );
@@ -191,6 +192,8 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
     case "board":
     case "doc":
       return runBoardCommand(d, a, cmd, x);
+    case "ledger":
+      return runLedger(d, a, x);
     case "machines":
       return runMachines(d, x);
     case "reply": {
