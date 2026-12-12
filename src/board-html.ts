@@ -30,7 +30,7 @@ import { PROJECTS_STYLE, projectPane, projectsList } from "./board-projects-html
 import type { BoardState } from "./board-state.ts";
 import type { Thread } from "./board-thread.ts";
 import { esc, form, record } from "./board-thread-html.ts";
-import { THEME_STYLE } from "./board-theme.ts";
+import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
 import { mergedView } from "./channel-source.ts";
 
 export const REQUEST_MAX = 2000;
@@ -197,7 +197,7 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${sheetView ? ", maximum-scale=1, user-scalable=no" : ""}, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#12181a" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)"><script>${THEME_SCRIPT}</script>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="도리 보드"><meta name="board-version" content="${esc(o.version)}">
 ${
@@ -209,7 +209,7 @@ ${
 }<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${LEDGER_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
 <div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : ledgerOn ? " pj lg" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
-<aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
+<aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><button class="thm" type="button" aria-label="화면 테마 바꾸기 (자동·라이트·다크)" title="화면 테마"></button><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
 ${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(ledgerOn ? { ledger: ledgerTab(o.ledger ?? []) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${
     officeView

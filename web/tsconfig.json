@@ -5,5 +5,5 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": []
   },
-  "include": ["sheets.ts"]
+  "include": ["sheets.ts", "idea-editor.ts"]
 }

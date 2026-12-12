@@ -1,5 +1,6 @@
 import { readCoupas } from "./board-coupas.ts";
 import type { View } from "./board-list-html.ts";
+import { openingBody } from "./board-idea-body.ts";
 import { readIdeas } from "./board-ideas.ts";
 import { ledgerView } from "./ledger-auto.ts";
 import { sheetsView } from "./board-sheets.ts";
@@ -16,7 +17,10 @@ export const tabReads = (home: string, view: View, vault: VaultRead) => ({
   coupas: view.tab === "coupas" ? readCoupas(home) : null,
   sheets: view.tab === "sheets" ? sheetsView(home, view.s ?? null) : null,
   docs: view.tab === "docs" ? docsView(home, view.p, view.d) : null,
-  ideas: view.tab === "ideas" ? readIdeas(home) : null,
+  ideas:
+    view.tab === "ideas"
+      ? readIdeas(home).map((c) => (c.id === view.d ? { ...c, body: openingBody(home, c.id, c.note) } : c))
+      : null,
   ledger: view.tab === "ledger" ? ledgerView(home) : null,
   vault: view.tab === "vault" ? vaultView(vault.source, vault.params, vault.allowed, vault.now) : null,
   machines: view.tab === "machines" ? readMachines(home) : null,
