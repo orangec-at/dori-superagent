@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { autopilotDir, autopilotStopped, readState } from "./autopilot-store.ts";
 import { HOUR } from "./loop-audit.ts";
 import { STALL_HOURS } from "./autopilot-stall.ts";
+import { loadRoadmaps } from "./roadmap.ts";
 
 /**
  * `autopilot 1h: assigned N, completed N, failed N | stalled: a, b`, or undefined when assignments.jsonl is missing or
@@ -31,8 +32,13 @@ export function autopilotLine(home: string, now: number): string | undefined {
     else if (a.kind === "completed") n.completed++;
     else if (a.kind === "release") n.failed++;
   }
+  const resting = new Set(
+    loadRoadmaps(home)
+      .filter((r) => r.rest)
+      .map((r) => r.project),
+  );
   const stalled = Object.entries(readState(home).stallReportedAt)
-    .filter(([, at]) => typeof at === "number" && now - at < STALL_HOURS * HOUR)
+    .filter(([p, at]) => typeof at === "number" && now - at < STALL_HOURS * HOUR && !resting.has(p))
     .map(([project]) => project)
     .sort();
   return (
