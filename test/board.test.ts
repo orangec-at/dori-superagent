@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readAsk } from "../src/asks.ts";
 import { serveBoard } from "../src/board.ts";
-import { THEME_SCRIPT, THEME_SCRIPT_SRC } from "../src/board-theme.ts";
+import { THEME_SCRIPT, THEME_SCRIPT_SRC, whenLight } from "../src/board-theme.ts";
 import { Refusal } from "../src/refusal.ts";
 import { CONFIG, HOST, NOW, post, start, tailnet, tokenOf } from "./board-setup.ts";
 
@@ -39,6 +39,16 @@ test("the theme button sits by the title and the saved choice is applied in the 
   const digest = new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64");
   expect(THEME_SCRIPT_SRC).toBe(`'sha256-${digest}'`);
   expect(html).toMatch(/<header class="lh"><b>[^<]*<\/b><button class="thm" type="button"/);
+  expect(html).toContain(":root[data-theme=light]{color-scheme:light;--bg:#fbfbfa;");
+  expect(html).toContain(":root[data-theme=dark]{color-scheme:dark}");
+  expect(html).toContain(":root[data-theme=light] .of{--fl1:#e9e2d4;");
+  expect(html).not.toContain("@media (prefers-color-scheme:light){.of");
+});
+
+test("whenLight scopes css to the system's light unless dark is pinned, or to light pinned", () => {
+  expect(whenLight(" .x", "a:1")).toBe(
+    "@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .x{a:1}}:root[data-theme=light] .x{a:1}",
+  );
 });
 
 test("a decision button sends the decide envelope to the lead and marks the card sent", async () => {

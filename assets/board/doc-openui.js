@@ -7,8 +7,13 @@
   addEventListener("message", (e) => {
     if (e.source !== parent || !e.data || !("doriTheme" in e.data)) return;
     const t = e.data.doriTheme;
-    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-    else delete document.documentElement.dataset.theme;
+    const html = document.documentElement;
+    // data-openui-theme: the OpenUI stylesheet's own switch for its component colors.
+    if (t === "light" || t === "dark") html.dataset.theme = html.dataset.openuiTheme = t;
+    else {
+      delete html.dataset.theme;
+      delete html.dataset.openuiTheme;
+    }
   });
   parent.postMessage({ doriThemeAsk: true }, "*");
   const post = () => parent.postMessage({ doriDocHeight: Math.ceil(document.documentElement.scrollHeight) }, "*");
