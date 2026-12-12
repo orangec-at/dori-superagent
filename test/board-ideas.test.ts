@@ -32,7 +32,7 @@ test("a quick memo lands in 씨앗 with its #words as tags, and the tag chips fi
   });
   const all = await page(s.url);
   expect(all).toContain('<a class="tab on" href="/?tab=ideas">아이디어</a>');
-  expect(all).toContain('<div class="app ix">');
+  expect(all).toContain('<div class="app pj ix">');
   expect(all).toContain("<h3>씨앗 <span>2</span></h3>");
   expect(all).toContain("<h3>쓸 준비 <span>0</span></h3>");
   const only = await page(s.url, `&p=${encodeURIComponent("보드")}`);

@@ -2,10 +2,11 @@ import { COLUMNS, type Idea } from "./board-ideas.ts";
 import { esc, form } from "./board-thread-html.ts";
 
 /**
- * The 아이디어 tab takes the whole width (the pane beside the list stays empty): the quick memo, the tag chips, then
- * the four columns side by side, which a phone swipes through one column at a time.
+ * The 아이디어 tab keeps the board's shell: the quick memo and tag chips under the tabs in the left column, the four
+ * columns side by side in the wide pane. A phone, whose pane is hidden while nothing is open, shows that pane under the
+ * list on this tab and swipes through the columns one at a time.
  */
-export const IDEAS_STYLE = `.app.ix{grid-template-columns:minmax(0,1fr)}.app.ix .pane{display:none}.app.ix .list{position:static;height:auto;overflow:visible;border-right:0;max-width:none}
+export const IDEAS_STYLE = `@media (max-width:767px){body:not(.has-c) .app.ix .pane{display:flex;min-height:0}}.app.ix .pane{padding-top:12px}
 .ixq{display:flex;gap:8px;margin:4px 6px 10px}.ixq input{flex:1;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:inherit}
 .ixt{display:flex;flex-wrap:wrap;gap:6px;margin:0 6px 10px}.ixt a{padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-pill);font-size:var(--fs-sm);color:var(--text)}.ixt a.on{background:var(--text);color:var(--bg)}
 .ixb{display:flex;gap:12px;overflow-x:auto;padding:0 6px 16px;scroll-snap-type:x mandatory}.ixc{flex:0 0 270px;scroll-snap-align:start;padding:8px;border-radius:var(--r);background:var(--bubble)}@media (max-width:599px){.ixc{flex-basis:84vw}}
@@ -52,8 +53,8 @@ function card(c: Idea, open: boolean, token: string | null): string {
   );
 }
 
-/** The whole tab: quick memo, tag chips (`t`, the view's `p`, filters), and the columns; `i` (the view's `d`) is the card a write came back to. */
-export function ideasTab(cards: Idea[], t: string | null, i: string | null, token: string | null): string {
+/** The left column under the tabs: the quick memo and the tag chips (`t`, the view's `p`, is the one filtering). */
+export function ideasTab(cards: Idea[], t: string | null, token: string | null): string {
   const quick = form(
     "/ideas",
     token,
@@ -63,11 +64,16 @@ export function ideasTab(cards: Idea[], t: string | null, i: string | null, toke
   const chips = tags.length
     ? `<nav class="ixt" aria-label="태그"><a${t ? "" : ' class="on"'} href="${hrefOf(null)}">전체</a>${tags.map((x) => `<a${x === t ? ' class="on"' : ""} href="${esc(hrefOf(x))}">#${esc(x)}</a>`).join("")}</nav>`
     : "";
+  const empty = cards.length ? "" : `<p class="note">아직 아이디어가 없어요. 한 줄 적고 [추가]를 눌러요.</p>`;
+  return `${quick}${chips}${empty}`;
+}
+
+/** The pane: the four columns, the cards `t` filters; `i` (the view's `d`) is the card a write came back to, open. */
+export function ideasPane(cards: Idea[], t: string | null, i: string | null, token: string | null): string {
   const shown = t ? cards.filter((c) => c.tags.includes(t)) : cards;
   const cols = COLUMNS.map(([k, n]) => {
     const list = shown.filter((c) => c.col === k);
     return `<section class="ixc"><h3>${n} <span>${list.length}</span></h3>${list.map((c) => card(c, c.id === i, token)).join("")}</section>`;
   }).join("");
-  const empty = cards.length ? "" : `<p class="note">아직 아이디어가 없어요. 한 줄 적고 [추가]를 눌러요.</p>`;
-  return `${quick}${chips}${empty}<div class="ixb">${cols}</div>`;
+  return `<div class="ixb">${cols}</div>`;
 }

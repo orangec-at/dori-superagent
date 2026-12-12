@@ -14,7 +14,7 @@ import type { DocsView } from "./docs.ts";
 import type { VaultView } from "./board-vault.ts";
 import { VAULT_STYLE, vaultPane, vaultTab } from "./board-vault-html.ts";
 import type { Idea } from "./board-ideas.ts";
-import { IDEAS_STYLE, ideasTab } from "./board-ideas-html.ts";
+import { IDEAS_STYLE, ideasPane, ideasTab } from "./board-ideas-html.ts";
 import type { SheetsView } from "./board-sheets.ts";
 import { SHEETS_STYLE, sheetHead, sheetPane, sheetsTab } from "./board-sheets-html.ts";
 import type { Timeline } from "./board-timeline.ts";
@@ -200,14 +200,14 @@ ${
 <link rel="icon" href="/icon-192.png">`
 }<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
-<div class="app${linksView ? " lk" : ideaView ? " ix" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox" aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
+<div class="app${linksView ? " lk" : ideaView ? " pj ix" : projView || chanView || sheetView || docView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox" aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
 <aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header>
-${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.view.d, o.token) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
+${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${
     linksView
       ? linksPane(o.links ?? null, s.avatars)
       : ideaView
-        ? ""
+        ? ideasPane(o.ideas ?? [], o.view.p, o.view.d, o.token)
         : sheetView
           ? sheetPane(o.sheets ?? null, o.token)
           : docView
