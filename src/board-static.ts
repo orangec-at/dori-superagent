@@ -45,6 +45,21 @@ const gzipped = new Map<string, Uint8Array<ArrayBuffer>>();
 let version: string | null | undefined;
 let mermaidVersion: string | null | undefined;
 let openuiVersion: string | null | undefined;
+/** The 아이디어 card's block editor (bun run build:ideas, Editor.js bundled from web/idea-editor.ts). */
+const IDEA_EDITOR = "idea-editor.js";
+let ideaVersion: string | null | undefined;
+
+/** The URL of the idea editor bundle with a hash of it, so a new build is fetched; null when it is not built. */
+export function ideaEditorSrc(): string | null {
+  if (ideaVersion === undefined) {
+    try {
+      ideaVersion = Bun.hash(readFileSync(join(ASSETS, IDEA_EDITOR))).toString(36);
+    } catch {
+      ideaVersion = null;
+    }
+  }
+  return ideaVersion === null ? null : `/${IDEA_EDITOR}?v=${ideaVersion}`;
+}
 
 /** A hash of sheets.js and sheets.css the page puts in their URLs, so a new build is fetched; null when not built. */
 export function sheetsAssets(): string | null {
@@ -109,6 +124,7 @@ function bundleFile(file: string, type: string, req: Request): Response | null {
 export function staticResponse(path: string, req: Request): Response | null {
   const sheet = SHEET_FILE.exec(path);
   if (sheet) return bundleFile(join(SHEETS, `${sheet[1]}.${sheet[2]}`), TYPES[sheet[2]!]!, req);
+  if (path === `/${IDEA_EDITOR}`) return bundleFile(join(ASSETS, IDEA_EDITOR), TYPES["js"]!, req);
   if (path === `/vendor/${MERMAID}`) return bundleFile(join(VENDOR, MERMAID), TYPES["js"]!, req);
   if (path === `/vendor/${OPENUI_JS}`) return bundleFile(join(VENDOR, OPENUI_JS), TYPES["js"]!, req);
   if (path === `/vendor/${OPENUI_CSS}`) return bundleFile(join(VENDOR, OPENUI_CSS), TYPES["css"]!, req);
