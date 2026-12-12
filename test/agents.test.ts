@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { delegate, delegateCommand, loadAgents } from "../src/agents.ts";
 import { main } from "../src/cli.ts";
+import { runDelegate } from "../src/cli-agents.ts";
+import { parse } from "../src/cli-args.ts";
 import type { Exec, ExecResult } from "../src/runtime/exec.ts";
 import { setup } from "./harness-setup.ts";
 
@@ -160,4 +162,59 @@ test("dori agents avatars runs the picture sync; dori delegate --mission writes 
   expect(out).toEqual(["NO_AVATAR endo", "NO_AVATAR hongbungi", "ok\n"]);
   expect(none.calls.map((c) => c.cmd)).toEqual(["sh", "sh", "ssh", "ssh"]);
   expect(log(d.store.root)).toEqual([expect.objectContaining({ agent: "endo", mission: "vg-launch" })]);
+});
+
+test("dori delegate --wait-idle goes at once when idle, waits out a running one, and exits 124 past --wait-timeout", async () => {
+  const { d } = setup();
+  const dir = d.store.root;
+  writeFileSync(join(dir, "agents.json"), JSON.stringify(AGENTS));
+  let clock = NOW;
+  const iso = (t: number) => new Date(t).toISOString();
+  // A run of endo started a minute ago with a 30-minute timeout, still going.
+  const busy = { at: iso(NOW - 60_000), agent: "endo", text: "earlier", until: iso(NOW + 1_800_000) };
+  const err: string[] = [];
+  const [e, w] = [console.error, process.stdout.write];
+  console.error = (...a: unknown[]) => void err.push(a.join(" "));
+  process.stdout.write = (() => true) as typeof process.stdout.write;
+  const ok = runner({ code: 0, stdout: "done\n", stderr: "" });
+  const run = (argv: string[], wait: (ms: number) => Promise<void>) =>
+    runDelegate({ ...d, exec: ok.exec, now: () => clock }, parse(["delegate", ...argv]), "endo", wait);
+  const never = async () => {
+    throw new Error("must not wait");
+  };
+  try {
+    expect(await run(["endo", "--text", "idle", "--wait-idle"], never)).toBe(0);
+    expect(ok.calls.length).toBe(1);
+
+    writeFileSync(join(dir, "delegate-runs.jsonl"), `${JSON.stringify(busy)}\n`);
+    writeFileSync(join(dir, "delegations.jsonl"), "");
+    const waits: number[] = [];
+    const endsAfterTwo = async (ms: number) => {
+      waits.push(ms);
+      clock += ms;
+      if (waits.length === 2)
+        writeFileSync(
+          join(dir, "delegations.jsonl"),
+          `${JSON.stringify({ at: busy.at, agent: "endo", outcome: "ok", endedAt: iso(clock) })}\n`,
+        );
+    };
+    expect(await run(["endo", "--text", "next", "--wait-idle"], endsAfterTwo)).toBe(0);
+    expect(waits).toEqual([10_000, 10_000]);
+    expect(ok.calls.length).toBe(2);
+
+    writeFileSync(join(dir, "delegate-runs.jsonl"), `${JSON.stringify({ ...busy, until: iso(clock + 3_600_000) })}\n`);
+    writeFileSync(join(dir, "delegations.jsonl"), "");
+    const tick = async (ms: number) => {
+      clock += ms;
+    };
+    expect(await run(["endo", "--text", "late", "--wait-idle", "--wait-timeout", "25"], tick)).toBe(124);
+    expect(ok.calls.length).toBe(2);
+  } finally {
+    [console.error, process.stdout.write] = [e, w];
+  }
+  expect(err).toEqual([
+    `WAITING_IDLE endo: a delegation since ${busy.at} is running (earlier); up to 7200s`,
+    `WAITING_IDLE endo: a delegation since ${busy.at} is running (earlier); up to 25s`,
+    "DELEGATE_WAIT_TIMEOUT endo: still busy after 25s",
+  ]);
 });

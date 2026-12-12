@@ -3,6 +3,7 @@ import { agentLine, agentsPath, DELEGATE_EXIT, type Delegation, delegate, loadAg
 import { syncAvatars } from "./board-avatars.ts";
 import { runLinks } from "./cli-board.ts";
 import { type Args, need, one, textOf } from "./cli-args.ts";
+import { botActivity, delegateRuns } from "./autopilot-store.ts";
 import { hostPath } from "./grokbot.ts";
 import type { Deps } from "./harness.ts";
 import { Refusal } from "./refusal.ts";
@@ -39,12 +40,57 @@ function printDelegation(name: string, r: Delegation): number {
   return DELEGATE_EXIT[r.outcome];
 }
 
-/** `dori delegate <name> --text T [--timeout S] [--mission ID]`. */
-export async function runDelegate(d: Deps, a: Args, x: string | undefined): Promise<number> {
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const WAIT_POLL_MS = 10_000;
+
+/**
+ * Waits until `name` has no running delegation (botActivity over delegate-runs.jsonl and delegations.jsonl), checking
+ * every pollMs; prints one WAITING_IDLE line when it has to wait. False when limitMs passes first.
+ */
+async function waitIdle(
+  home: string,
+  name: string,
+  limitMs: number,
+  o: { now: () => number; wait?: (ms: number) => Promise<void>; pollMs?: number },
+): Promise<boolean> {
+  const start = o.now();
+  const poll = o.pollMs ?? WAIT_POLL_MS;
+  let said = false;
+  for (;;) {
+    const now = o.now();
+    const runs = delegateRuns(home);
+    if (!botActivity(runs, now).get(name)?.busy) return true;
+    const run = runs.findLast((r) => r.agent === name && r.endedAt === undefined && r.until > now);
+    const left = start + limitMs - now;
+    if (left <= 0) return false;
+    if (!said)
+      console.error(
+        `WAITING_IDLE ${name}: a delegation since ${new Date(run?.at ?? now).toISOString()} is running (${run?.text.slice(0, 60) ?? ""}); up to ${Math.ceil(left / 1000)}s`,
+      );
+    said = true;
+    await (o.wait ?? sleep)(Math.min(poll, left));
+  }
+}
+
+/** `dori delegate <name> --text T [--timeout S] [--mission ID] [--wait-idle [--wait-timeout S]]`. */
+export async function runDelegate(
+  d: Deps,
+  a: Args,
+  x: string | undefined,
+  wait?: (ms: number) => Promise<void>,
+): Promise<number> {
   const name = need(x, "agent name");
   const ms = timeoutMs(a);
   const text = await textOf(a);
   const mission = one(a, "mission");
+  if (one(a, "wait-idle") !== undefined) {
+    const limit = Number(one(a, "wait-timeout") ?? "7200");
+    if (!(limit > 0)) throw new Refusal("--wait-timeout must be a positive number of seconds");
+    if (!(await waitIdle(d.store.root, name, limit * 1000, { now: d.now, ...(wait ? { wait } : {}) }))) {
+      console.error(`DELEGATE_WAIT_TIMEOUT ${name}: still busy after ${limit}s`);
+      return 124;
+    }
+  }
   const r = await delegate(d.exec, name, text, {
     home: d.store.root,
     timeoutMs: ms,
