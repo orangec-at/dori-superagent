@@ -53,10 +53,22 @@ if (dialog && holder && close && status) {
     },
   });
 
+  const retry = (): void => {
+    dirty = true;
+    say("저장 못 함 — 잠시 뒤 다시 시도해요");
+    clearTimeout(timer);
+    timer = setTimeout(() => void save(), RETRY_MS);
+  };
+
+  /**
+   * One save. Only a network failure or a 5xx is retried; a 409 or another refusal stops saving and keeps `dirty`, so
+   * closing still asks before the unsaved edits are dropped.
+   */
   async function send(): Promise<void> {
-    dirty = false;
     say("저장 중…");
-    const out = await editor.save();
+    const out = await editor.save().catch(() => null);
+    if (!out) return retry();
+    dirty = false;
     const body = new URLSearchParams({
       csrf,
       action: "body",
@@ -68,14 +80,16 @@ if (dialog && holder && close && status) {
     if (res?.ok) {
       rev = ((await res.json()) as { rev: number }).rev;
       say("저장됨");
-    } else if (res?.status === 409) {
-      stopped = true;
-      say("다른 곳에서 고쳐졌어요 — 새로고침하세요");
+    } else if (!res || res.status >= 500) {
+      retry();
     } else {
+      stopped = true;
       dirty = true;
-      say("저장 못 함 — 잠시 뒤 다시 시도해요");
-      clearTimeout(timer);
-      timer = setTimeout(() => void save(), RETRY_MS);
+      say(
+        res.status === 409
+          ? "다른 곳에서 고쳐졌어요 — 새로고침하세요"
+          : `저장 거절됨(${res.status}) — ${(await res.text()).trim().slice(0, 80)}`,
+      );
     }
   }
 
@@ -90,11 +104,11 @@ if (dialog && holder && close && status) {
     await saving;
   }
 
-  /** After a 409, edits made since cannot be saved: closing asks first instead of dropping them silently. */
+  /** Once saving stopped, unsaved edits cannot be kept: closing asks first instead of dropping them silently. */
   const leave = async (): Promise<void> => {
     clearTimeout(timer);
     await save();
-    if (stopped && dirty && !confirm("충돌 뒤에 쓴 내용은 저장되지 않았어요. 그래도 닫을까요?")) return;
+    if (stopped && dirty && !confirm("저장되지 않은 내용이 있어요. 그래도 닫을까요?")) return;
     dirty = false;
     location.href = close.href;
   };

@@ -11,19 +11,22 @@ const DEPTH_MAX = 5;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === "string" && v.length <= TEXT_MAX ? v : null);
 
-const TAG = /<\/?([a-z]+)\b([^>]*)>/gi;
+/** An allowed tag (its attributes still to be cut), or any other `<`, which is escaped. */
+const TAG = /<(\/?)(b|i|br|a)(\s[^<>]*)?>|</gi;
 const HREF = /\bhref\s*=\s*"(https?:\/\/[^"<>\s]+)"/i;
 
-/** Inline HTML with only <b>, <i>, <br> and <a href="http(s)…"> left, every attribute but that href dropped. */
+/**
+ * Inline HTML with only <b>, <i>, <br> and <a href="http(s)…"> left as tags, every attribute but that href dropped;
+ * every other `<` becomes `&lt;`, so no other tag (whatever its name) can be rebuilt from what is left.
+ */
 export function inline(html: string): string {
-  return html.replace(TAG, (tag, name: string, attrs: string) => {
+  return html.replace(TAG, (_, slash: string | undefined, name: string | undefined, attrs: string | undefined) => {
+    if (!name) return "&lt;";
     const n = name.toLowerCase();
-    const close = tag.startsWith("</");
-    if (n === "b" || n === "i") return close ? `</${n}>` : `<${n}>`;
-    if (n === "br") return close ? "" : "<br>";
-    if (n !== "a") return "";
-    if (close) return "</a>";
-    const href = HREF.exec(attrs)?.[1];
+    if (n === "b" || n === "i") return `<${slash}${n}>`;
+    if (n === "br") return slash ? "" : "<br>";
+    if (slash) return "</a>";
+    const href = HREF.exec(attrs ?? "")?.[1];
     return href ? `<a href="${href}">` : "<a>";
   });
 }

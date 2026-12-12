@@ -114,7 +114,7 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
     {
       type: "paragraph",
       data: {
-        text: 'a<img src=x onerror=alert(1)><b style="x">굵게</b><a href="javascript:x">j</a><a href="https://e.x/" onclick="y">링크</a>',
+        text: 'a<img src=x onerror=alert(1)><b style="x">굵게</b><a href="javascript:x">j</a><a href="https://e.x/" onclick="y">링크</a><h1 onclick=x>',
         extra: 1,
       },
     },
@@ -124,14 +124,17 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
   expect((await send("2", dirty)).status).toBe(200);
   expect(readBody(s.home, id)?.blocks[0]).toEqual({
     type: "paragraph",
-    data: { text: 'a<b>굵게</b><a>j</a><a href="https://e.x/">링크</a>' },
+    data: {
+      text: 'a&lt;img src=x onerror=alert(1)><b>굵게</b><a>j</a><a href="https://e.x/">링크</a>&lt;h1 onclick=x>',
+    },
   });
   expect((await send("3", [{ type: "header", data: { text: "x", level: 1 } }])).status).toBe(400);
+  expect((await send("3", [{ type: "paragraph", data: { text: "가".repeat(60_000) } }])).status).toBe(413);
   expect((await post(s.url, "/ideas", { csrf, id, action: "move", col: "ready" }, tailnet())).status).toBe(303);
   const done = await post(s.url, "/ideas", { csrf, id, action: "todoc" }, tailnet());
   const docId = new URL(done.headers.get("location") ?? "", s.url).searchParams.get("d");
   expect(readFileSync(join(s.home, "docs", `${docId}.md`), "utf8")).toContain(
-    "# 새 제목\n\na**굵게**j[링크](https://e.x/)\n\n- [x] 할 일\n\n```\n<b>그대로</b>\n```\n",
+    "# 새 제목\n\na<img src=x onerror=alert(1)>**굵게**j[링크](https://e.x/)<h1 onclick=x>\n\n- [x] 할 일\n\n```\n<b>그대로</b>\n```\n",
   );
   const bundle = await fetch(`${s.url}/idea-editor.js`);
   expect(bundle.headers.get("content-type")).toContain("text/javascript");
