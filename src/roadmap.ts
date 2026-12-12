@@ -46,6 +46,8 @@ export type Roadmap = {
   readonly tasks: readonly RoadmapTask[];
   /** The file's last edit: an edited roadmap counts as activity. */
   readonly editedAt: number;
+  /** Set by a `- 상태: 쉼` line: the project is resting, so it is never reported stalled or handed stall work. */
+  readonly rest?: true;
 };
 
 const FIELDS: Record<string, "goal" | "owners" | "repo" | "path" | "keywords" | "doneWhen"> = {
@@ -163,6 +165,7 @@ export function parseRoadmap(project: string, file: string, text: string, edited
   const tasks: RoadmapTask[] = [];
   let title = project;
   let section = "";
+  let rest = false;
   for (const line of text.split(/\r?\n/)) {
     const h1 = /^#\s+(.+)$/.exec(line);
     if (h1) title = h1[1]!.trim();
@@ -174,6 +177,7 @@ export function parseRoadmap(project: string, file: string, text: string, edited
       continue;
     }
     const field = /^[-*]\s+([^:：]+)[:：]\s*(.*)$/.exec(line);
+    if (field && field[1]!.trim() === "상태" && field[2]!.trim().startsWith("쉼")) rest = true;
     const key = field ? FIELDS[field[1]!.trim()] : undefined;
     if (key && !(/마일스톤|milestone/.test(section) || /다음|next/.test(section))) fields[key] = field![2]!.trim();
     else if (/마일스톤|milestone/.test(section) && /^[-*]\s+/.test(line)) milestones.push(line.replace(/^[-*]\s+/, ""));
@@ -191,6 +195,7 @@ export function parseRoadmap(project: string, file: string, text: string, edited
     milestones,
     tasks,
     editedAt,
+    ...(rest ? { rest: true as const } : {}),
   };
 }
 

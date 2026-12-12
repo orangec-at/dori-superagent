@@ -107,3 +107,10 @@ describe("project roadmaps", () => {
     expect(parseRoadmap("p", "f", "- 담당: endo, -oProxy, a b\n", 0).owners).toEqual(["endo"]);
   });
 });
+
+describe("parseRoadmap: rest", () => {
+  test("a '- 상태: 쉼' line marks the project resting; other states do not", () => {
+    expect(parseRoadmap("p", "p.md", "# p\n- 상태: 쉼 (집중A)\n", 0).rest).toBe(true);
+    expect(parseRoadmap("p", "p.md", "# p\n- 상태: 진행\n", 0).rest).toBeUndefined();
+  });
+});

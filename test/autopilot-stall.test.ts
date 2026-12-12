@@ -169,3 +169,15 @@ describe("autopilot: a project silent for 24h is reported and handed its next ta
     expect((await lastActivity(d, r, [], [], 5)).source).toBe("lane inside-lane");
   });
 });
+
+describe("autopilot: a resting project is never stalled", () => {
+  test("a '- 상태: 쉼' project gets no stall report and no hand-out", async () => {
+    const rest = `# restwind\n- 담당: endo\n- 상태: 쉼 (잠시 멈춤)\n\n## 다음 할 일\n- [ ] 조사 메모 초안\n`;
+    const { d, home, launched, launch, run } = setup({ restwind: rest }, 30 * HOUR, ["endo"]);
+    run("endo", NOON_KST - HOUR, NOON_KST - 30 * 60_000, "별도 조사");
+    const lines = await autopilotTick(d, launch);
+    expect(lines).toEqual([]);
+    expect(launched).toEqual([]);
+    expect(readState(home).stallReportedAt).toEqual({});
+  });
+});
