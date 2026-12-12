@@ -110,9 +110,8 @@ export const FLOOR_OF: Record<string, string> = {
   "yoga-studio": "biz",
   "dori-superagent": "dev",
 };
-/** A team's floor in the building, top first; a team not named here has no floor sign and sits below them. */
+/** A team's floor under the leads' roof (RF), top first; a team not named here has no floor sign and sits below them. */
 const FLOORS: [string, string][] = [
-  ["lead", "RF"],
   ["dev", "3F"],
   ["video-design", "2F"],
   ["biz", "1F"],
@@ -142,9 +141,12 @@ function agendaList(asks: Ask[], a: Agenda, shown: number, head: string): string
   return `<div class="agenda">${head}${cards}${more}</div>`;
 }
 
-/** 대표실 on top: the one count is every open ask of jaeil's; its cards are the asks no floor owns (all, by machine). */
-function hq(a: Agenda, byFloor: boolean): string {
-  const own = byFloor ? a.asks.filter((x) => !FLOOR_OF[x.project ?? ""]) : a.asks;
+/**
+ * 대표실 on top: the one count is every open ask of jaeil's; its cards are the asks no shown floor owns (`floors`: the
+ * team rooms drawn, none by machine), so an ask whose team has no room still has a card here.
+ */
+function hq(a: Agenda, floors: Set<string>): string {
+  const own = a.asks.filter((x) => !floors.has(FLOOR_OF[x.project ?? ""] ?? ""));
   const guide = a.token
     ? "버튼을 누르면 확인 필요 탭과 같은 답이 가요."
     : "읽기 전용이에요. 허용된 계정·기기로 열어야 답할 수 있어요.";
@@ -189,7 +191,7 @@ function teamOffice(live: LiveState, imgs: Record<string, string>, agenda: Agend
   const label = (name: string): string => live.bots.find((b) => b.name === name)?.label ?? name;
   const desks = (bots: BotLive[]): string => bots.map((b) => seat(b, imgs, { dual: dual.has(b.name) })).join("");
   const lead = split.lead.length
-    ? room('data-team="lead"', "조율", `lead ${split.lead.length}`, desks(split.lead), "", floorSign("lead"))
+    ? room('data-team="lead"', "조율", `lead ${split.lead.length}`, desks(split.lead), "", "RF")
     : "";
   const floorAsks = (id: string): string => {
     const own = agenda?.asks.filter((x) => FLOOR_OF[x.project ?? ""] === id) ?? [];
@@ -243,5 +245,5 @@ export function officeTab(
         )
         .join("");
   const foot = `<p class="note">자리를 누르면 그 봇과의 대화로 가요. '지금' 탭과 같은 기록으로 판단하고 30초마다 저절로 새로 읽어요.</p>`;
-  return `${teams ? toggle(byTeam) : ""}${head}${agenda ? hq(agenda, floors) : ""}<div class="of">${rooms}</div>${foot}`;
+  return `${teams ? toggle(byTeam) : ""}${head}${agenda ? hq(agenda, floors ? new Set(teamRooms(live.bots, live.teams?.teams ?? []).teams.map((r) => r.team.id)) : new Set()) : ""}<div class="of">${rooms}</div>${foot}`;
 }

@@ -63,6 +63,16 @@ test("by team, each ask of jaeil's sits on its project's floor, the unowned in �
   expect(html).toContain('<span class="fl">3F</span><b>개발팀</b>');
 });
 
+test("an ask whose floor team has no room stays in 대표실; by machine 대표실 holds them all, the rest counted", () => {
+  const noBiz: LiveState = { ...live, teams: { teams: [live.teams!.teams[1]!], pairs: null, failed: null } };
+  const byTeam = officeTab(noBiz, {}, true, { asks: [ask("dh-1", "drawhatha")], now: NOW, token: "t" });
+  expect(byTeam.slice(byTeam.indexOf("data-hq"), byTeam.indexOf('<div class="of">'))).toContain('id="ask-dh-1"');
+  const byMachine = officeTab(live, {}, false, { asks, now: NOW, token: "t" });
+  expect(byMachine.match(/<article class="ask tidy"/g)).toHaveLength(2);
+  expect(byMachine).toContain('<a class="amore" href="/?tab=asks">+2건 더');
+  expect(byMachine).not.toContain("올라온 안건");
+});
+
 test("an agenda card names every option beside its buttons and posts to /decide; read only, the buttons are disabled", () => {
   const html = officeTab(live, {}, false, { asks: [ask("dh-1", "drawhatha")], now: NOW, token: null });
   expect(html).toContain("<b>A.</b> 진행");
