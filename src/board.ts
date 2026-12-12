@@ -9,6 +9,7 @@ import { appendChat } from "./board-chat.ts";
 import { chanPost } from "./board-chan.ts";
 import { COUPAS_FILES, coupasPost } from "./board-coupas.ts";
 import { readLinks } from "./board-links-file.ts";
+import { ideasPost } from "./board-ideas.ts";
 import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
 import { type BoardConfig, decideEnvelope, requestEnvelope } from "./board-config.ts";
@@ -32,7 +33,7 @@ import type { Store } from "./store.ts";
 import type { VaultSource } from "./vault-index.ts";
 
 const BODY_MAX = 8 * 1024;
-const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets"] as const;
+const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas"] as const;
 
 export type BoardOptions = {
   host: string;
@@ -61,10 +62,9 @@ const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => u
 /**
  * Serves the phone board. Reads are open to anyone who reaches the loopback port (tailscale serve limits that to the
  * tailnet, Cloudflare Access to its allowed logins). A write (POST /decide, POST /request) is accepted only from a
- * writer board-auth.ts accepts, from that writer's own https origin, with the CSRF token bound to that writer. It
- * delivers text to the lead, posts to Discord, edits the backlog (POST /backlog) and records a 쿠파스 post as posted
- * (POST /coupas, DORI_HOME/coupas-copy/posted.json only) and saves a sheet (POST /sheets, DORI_HOME/sheets only): there
- * is no merge, done or deploy path here.
+ * writer board-auth.ts accepts, from that writer's own https origin, with the CSRF token bound to that writer. It delivers
+ * text to the lead, posts to Discord, edits the backlog, marks a 쿠파스 post (DORI_HOME/coupas-copy/posted.json only), saves
+ * a sheet (DORI_HOME/sheets only) and an idea card (DORI_HOME/ideas, DORI_HOME/docs): no merge, done or deploy path.
  */
 export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
   if (!LOOPBACK_HOSTS.has(o.host))
@@ -105,6 +105,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     };
     if (kind === "chan") return chanPost(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
+    if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
     // A background answer (board.js) gets the card's new state; the checks above are the same for it.
     const card = wantsCard(req)
       ? { now: o.now(), token: tokenFor(w.id), headers: SECURITY_HEADERS, fresh: versions.fresh }
