@@ -1,7 +1,9 @@
+import { type Ask, askFor } from "./asks.ts";
+import { askWhen, decideOrder } from "./board-asks-html.ts";
 import { type BotLive, LIVE_WORD, type LiveState, type LiveStatus } from "./board-live.ts";
 import { avatar, hue } from "./board-mission-html.ts";
 import { dualMembers, PAIR_DAYS, type TeamPairs, teamRooms } from "./board-office-teams.ts";
-import { esc } from "./board-thread-html.ts";
+import { askCard, esc } from "./board-thread-html.ts";
 
 /**
  * The 사무실 tab: the 지금 tab's LiveState drawn as a 2D pixel office, one room per machine and one desk per bot in
@@ -91,7 +93,65 @@ export const OFFICE_STYLE = `.of{display:flex;flex-direction:column;gap:12px;mar
 @media (prefers-reduced-motion:reduce){.of *,.of *::before,.of *::after{animation:none!important}}
 .ofby{display:flex;gap:6px;margin:0 2px 8px;font-size:13px}.ofby a{padding:2px 10px;border:2px solid var(--line);color:var(--text);text-decoration:none}.ofby a.on{background:var(--panel);border-color:var(--link);font-weight:700}
 .pairs{margin:0;padding:4px 9px;font-size:12px;color:var(--muted);border-bottom:2px solid var(--line);background:color-mix(in srgb,var(--wall) 60%,transparent);overflow-wrap:anywhere}
-.mc{max-width:100%;font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dual{font-style:normal;margin-left:3px;padding:0 3px;border:1px solid var(--muted);font-size:10px}`;
+.mc{max-width:100%;font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dual{font-style:normal;margin-left:3px;padding:0 3px;border:1px solid var(--muted);font-size:10px}
+.hq{border:3px solid var(--line);background:var(--panel);margin:0 2px 12px;padding:10px 12px 6px}.hq h3{margin:0;font-size:15px}.hq h3 span{color:var(--needs)}.hq>.note{margin:2px 0 8px}
+.fl{background:#3b2f25;color:#f0d08a;font:700 12px/1 monospace;padding:4px 6px;margin-right:auto}.wall .fl+b{margin-right:auto}
+.agenda{display:flex;flex-direction:column;gap:8px;padding:8px;border-bottom:2px dashed var(--line);background:color-mix(in srgb,var(--needs) 7%,transparent)}.hq .agenda{border:0;padding:0 0 6px;background:none}
+.agenda>b{font-size:12px;color:var(--needs)}.agenda .ask{padding:9px 11px}.agenda .opts li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agenda .amore{font-size:12.5px}`;
+
+/**
+ * Which floor answers for an ask: its project's owning team (from the teams' own notes, kept here as code), else 대표실.
+ */
+export const FLOOR_OF: Record<string, string> = {
+  drawhatha: "biz",
+  coupas: "biz",
+  vibeguard: "biz",
+  sales: "biz",
+  "yoga-studio": "biz",
+  "dori-superagent": "dev",
+};
+/** A team's floor under the leads' roof (RF), top first; a team not named here has no floor sign and sits below them. */
+const FLOORS: [string, string][] = [
+  ["dev", "3F"],
+  ["video-design", "2F"],
+  ["biz", "1F"],
+];
+const floorSign = (team: string): string => FLOORS.find(([id]) => id === team)?.[1] ?? "";
+const floorRank = (team: string): number => {
+  const i = FLOORS.findIndex(([id]) => id === team);
+  return i < 0 ? FLOORS.length : i;
+};
+
+/** jaeil's open asks with what the cards need: the time and the board's write token (null: read-only device). */
+export type Agenda = { asks: Ask[]; now: number; token: string | null };
+const SHOWN = 2;
+
+/** An agenda strip: the first asks in decideOrder as the 확인 필요 tab's cards (same /decide buttons), the rest counted. */
+function agendaList(asks: Ask[], a: Agenda, shown: number, head: string): string {
+  if (!asks.length) return "";
+  const ordered = decideOrder(asks, a.now);
+  const cards = ordered
+    .slice(0, shown)
+    .map((x) => askCard(x, a.now, a.token, true, askWhen(x, a.now), true))
+    .join("");
+  const more =
+    ordered.length > shown
+      ? `<a class="amore" href="/?tab=asks">+${ordered.length - shown}건 더 · 확인 필요 탭에서 보기</a>`
+      : "";
+  return `<div class="agenda">${head}${cards}${more}</div>`;
+}
+
+/**
+ * 대표실 on top: the one count is every open ask of jaeil's; its cards are the asks no shown floor owns (`floors`: the
+ * team rooms drawn, none by machine), so an ask whose team has no room still has a card here.
+ */
+function hq(a: Agenda, floors: Set<string>): string {
+  const own = a.asks.filter((x) => !floors.has(FLOOR_OF[x.project ?? ""] ?? ""));
+  const guide = a.token
+    ? "버튼을 누르면 확인 필요 탭과 같은 답이 가요."
+    : "읽기 전용이에요. 허용된 계정·기기로 열어야 답할 수 있어요.";
+  return `<section class="hq" data-hq><h3>대표실 · 열린 안건 <span>${a.asks.length}</span></h3><p class="note">${guide}</p>${agendaList(own, a, SHOWN, "")}</section>`;
+}
 
 /** A desk of the 팀별 view also names its machine (the room no longer does) and says 겸임 for a bot in several teams. */
 type DeskExtra = { dual: boolean };
@@ -110,8 +170,8 @@ function seat(b: BotLive, imgs: Record<string, string>, extra?: DeskExtra): stri
 <b class="tag">${esc(b.label)}</b><span class="cap">${esc(look.caption)}</span>${extra ? `<span class="mc">${esc(zoneLabel(b.machine))}${extra.dual ? '<em class="dual">겸임</em>' : ""}</span>` : ""}</${tag}>`;
 }
 
-const room = (attr: string, sign: string, count: string, desks: string, under = ""): string =>
-  `<section class="room" ${attr}><header class="wall"><b>${esc(sign)}</b><span>${count}</span></header>${under}<div class="desks">${desks}</div></section>`;
+const room = (attr: string, sign: string, count: string, desks: string, under = "", floor = ""): string =>
+  `<section class="room" ${attr}><header class="wall">${floor ? `<span class="fl">${floor}</span>` : ""}<b>${esc(sign)}</b><span>${count}</span></header>${under}<div class="desks">${desks}</div></section>`;
 
 /** The line under a team's sign: its last 7 days' count and busiest pair, by Korean name; nothing when unread. */
 function pairLine(p: TeamPairs | undefined, label: (name: string) => string): string {
@@ -120,25 +180,35 @@ function pairLine(p: TeamPairs | undefined, label: (name: string) => string): st
   return `<p class="pairs">최근 ${PAIR_DAYS}일 주고받은 일 ${p.total}건${top}</p>`;
 }
 
-/** The 팀별 rooms: the leads on top, a room per team, then 팀 없음; each desk names its machine. */
-function teamOffice(live: LiveState, imgs: Record<string, string>): string {
+/**
+ * The 팀별 rooms as a building: the leads on the roof, then a room per team by floor, then 팀 없음; each desk names its
+ * machine and each floor shows the asks of the projects it owns over its desks.
+ */
+function teamOffice(live: LiveState, imgs: Record<string, string>, agenda: Agenda | null): string {
   const t = live.teams?.teams ?? [];
   const split = teamRooms(live.bots, t);
   const dual = dualMembers(t);
   const label = (name: string): string => live.bots.find((b) => b.name === name)?.label ?? name;
   const desks = (bots: BotLive[]): string => bots.map((b) => seat(b, imgs, { dual: dual.has(b.name) })).join("");
   const lead = split.lead.length
-    ? room('data-team="lead"', "조율", `lead ${split.lead.length}`, desks(split.lead))
+    ? room('data-team="lead"', "조율", `lead ${split.lead.length}`, desks(split.lead), "", "RF")
     : "";
-  const teams = split.teams.map(({ team, bots }) =>
-    room(
-      `data-team="${esc(team.id)}"${team.note ? ` title="${esc(team.note)}"` : ""}`,
-      team.name,
-      `${bots.length}명`,
-      desks(bots),
-      pairLine(live.teams?.pairs?.[team.id], label),
-    ),
-  );
+  const floorAsks = (id: string): string => {
+    const own = agenda?.asks.filter((x) => FLOOR_OF[x.project ?? ""] === id) ?? [];
+    return agenda ? agendaList(own, agenda, SHOWN, `<b>올라온 안건 ${own.length}</b>`) : "";
+  };
+  const teams = [...split.teams]
+    .sort((x, y) => floorRank(x.team.id) - floorRank(y.team.id))
+    .map(({ team, bots }) =>
+      room(
+        `data-team="${esc(team.id)}"${team.note ? ` title="${esc(team.note)}"` : ""}`,
+        team.name,
+        `${bots.length}명`,
+        desks(bots),
+        pairLine(live.teams?.pairs?.[team.id], label) + floorAsks(team.id),
+        floorSign(team.id),
+      ),
+    );
   const none = split.none.length
     ? room('data-team="none"', "팀 없음", `봇 ${split.none.length}`, desks(split.none))
     : "";
@@ -150,23 +220,30 @@ const toggle = (byTeam: boolean): string =>
 
 /**
  * The tab's body: the counts as on the 지금 tab, then a room per machine, or per team (`byTeam`) when board.json has
- * teams; with teams a 머신별 | 팀별 switch sits on top. `data-live` makes board.js reload it.
+ * teams; with teams a 머신별 | 팀별 switch sits on top. With `checks` (the open asks) 대표실 sits over the rooms with
+ * jaeil's asks and each team floor shows its own. `data-live` makes board.js reload it.
  */
-export function officeTab(live: LiveState | null, imgs: Record<string, string>, byTeam = false): string {
+export function officeTab(
+  live: LiveState | null,
+  imgs: Record<string, string>,
+  byTeam = false,
+  checks: Agenda | null = null,
+): string {
   if (!live?.bots.length) return `<p class="note" data-live>agents.json에 봇이 없어요.</p>`;
   const counts = ORDER.map((s) => [s, live.bots.filter((b) => b.status === s).length] as const).filter(([, n]) => n);
   const head = `<p class="agsum" data-live>${counts.map(([s, n]) => `${LIVE_WORD[s]} ${n}`).join(" · ")}</p>`;
   const teams = !!live.teams?.teams.length;
-  const rooms =
-    teams && byTeam
-      ? teamOffice(live, imgs)
-      : officeZones(live.bots)
-          .map(
-            (z) =>
-              `<section class="room" data-machine="${esc(z.label)}"><header class="wall"><b>${esc(z.label)}</b><span>${z.bots.some((b) => b.row) ? "lead · " : ""}봇 ${z.bots.filter((b) => !b.row).length}</span></header>` +
-              `<div class="desks">${z.bots.map((b) => seat(b, imgs)).join("")}</div></section>`,
-          )
-          .join("");
+  const agenda = checks && { ...checks, asks: checks.asks.filter((a) => askFor(a) === "jaeil") };
+  const floors = teams && byTeam;
+  const rooms = floors
+    ? teamOffice(live, imgs, agenda)
+    : officeZones(live.bots)
+        .map(
+          (z) =>
+            `<section class="room" data-machine="${esc(z.label)}"><header class="wall"><b>${esc(z.label)}</b><span>${z.bots.some((b) => b.row) ? "lead · " : ""}봇 ${z.bots.filter((b) => !b.row).length}</span></header>` +
+            `<div class="desks">${z.bots.map((b) => seat(b, imgs)).join("")}</div></section>`,
+        )
+        .join("");
   const foot = `<p class="note">자리를 누르면 그 봇과의 대화로 가요. '지금' 탭과 같은 기록으로 판단하고 30초마다 저절로 새로 읽어요.</p>`;
-  return `${teams ? toggle(byTeam) : ""}${head}<div class="of">${rooms}</div>${foot}`;
+  return `${teams ? toggle(byTeam) : ""}${head}${agenda ? hq(agenda, floors ? new Set(teamRooms(live.bots, live.teams?.teams ?? []).teams.map((r) => r.team.id)) : new Set()) : ""}<div class="of">${rooms}</div>${foot}`;
 }
