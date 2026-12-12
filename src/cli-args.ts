@@ -106,6 +106,9 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                                               DOC <id> <link> (board.json "publicUrl" in front, else the path alone);
                                               doc list shows them, newest first; --image (png/jpg/webp, 10 MB, repeatable)
                                               goes to docs/assets/<id>/ and shows where the text says ![alt](assets/F.png)
+  dori worktree add <repo> <key> [--branch B] [--base REF]
+                                              new lane worktree at <repo>-worktrees/<key> on lane/<key>, always
+                                              --no-track (no upstream); base defaults to origin/HEAD; prints pr=owner/repo
   dori machines collect                       read each computer of board.json machines.list (ssh, read-only, no secrets)
                                               into DORI_HOME/state/machines.json for the board's 머신 tab and send each
                                               power change once to machines.alertTo (docs/machines.md)
