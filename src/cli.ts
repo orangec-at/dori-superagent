@@ -26,9 +26,10 @@ import { refText } from "./refs.ts";
 import { runAgents, runDelegate, runGrok } from "./cli-agents.ts";
 import { ConfigError as RuntimeConfigError, RuntimeChoiceError } from "./runtime/select.ts";
 import { parseRef } from "./runtime/types.ts";
+import { runWorktree } from "./worktree.ts";
 import type { Role } from "./store-types.ts";
 const COMMANDS = new Set(
-  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog machines".split(
+  "up role start adopt report ready send inbox duty review merge done status loop backlog budget migrate serve reply agents delegate grok self-update lead ask board doc timer handoff watchdog machines worktree".split(
     " ",
   ),
 );
@@ -207,6 +208,8 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
       console.log(`REPLIED ${address}`);
       return 0;
     }
+    case "worktree":
+      return runWorktree(d.exec, a, x);
     case "agents":
       return runAgents(d, x);
     case "delegate":
