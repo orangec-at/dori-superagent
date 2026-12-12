@@ -17,6 +17,7 @@ export const TAB_LABELS: Record<Tab, string> = {
   coupas: "쿠파스",
   sheets: "시트",
   docs: "문서",
+  ideas: "아이디어",
   vault: "옵시디언",
   machines: "머신",
 };
