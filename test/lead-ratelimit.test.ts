@@ -56,6 +56,19 @@ describe("lead rate limit", () => {
     expect(deliveredToLead(d.store.root)).toHaveLength(2);
   });
 
+  test("an expired sign-in refuses the message like a rate limit", async () => {
+    const { lead, ran, deliver, tick } = rig();
+    await tick();
+    await deliver("[Discord chat=1] 도리 멈췄니?");
+    lead.screen = [
+      "[Discord chat=1] 도리 멈췄니?",
+      " Error: authentication_failed: Claude sign-in expired. Sign in again with Claude to keep using: default,",
+      " account-2. Run /login anthropic-subscription.",
+    ].join("\n");
+    expect(await tick()).toMatchObject([{ action: "lead-rate-limited" }]);
+    expect(ran).toEqual([["[Discord chat=1] 도리 멈췄니?", "w1:p1"]]);
+  });
+
   test("a resize that rewraps the screen does not report the message again", async () => {
     const { lead, ran, deliver, tick } = rig();
     await tick();
