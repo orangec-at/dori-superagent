@@ -1,4 +1,5 @@
-import { AFFINE, COLUMNS, type Idea } from "./board-ideas.ts";
+import { COLUMNS, type Idea } from "./board-ideas.ts";
+import { ideaEditorSrc } from "./board-static.ts";
 import { esc, form } from "./board-thread-html.ts";
 
 /**
@@ -11,19 +12,32 @@ export const IDEAS_STYLE = `@media (max-width:767px){body:not(.has-c) .app.ix .p
 .ixt{display:flex;flex-wrap:wrap;gap:6px;margin:0 6px 10px}.ixt a{padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-pill);font-size:var(--fs-sm);color:var(--text)}.ixt a.on{background:var(--text);color:var(--bg)}
 .ixb{display:flex;gap:12px;overflow-x:auto;padding:0 6px 16px;scroll-snap-type:x mandatory}.ixc{flex:0 0 270px;scroll-snap-align:start;padding:8px;border-radius:var(--r);background:var(--bubble)}@media (max-width:599px){.ixc{flex-basis:84vw}}
 .ixc h3{margin:2px 4px 8px;font-size:var(--fs-sm)}.ixc h3 span{color:var(--muted)}
-.ixd{margin-bottom:8px;padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);box-shadow:var(--sh-1)}.ixd summary{cursor:pointer;list-style:none}.ixd summary b{display:block}
-.ixg{font-size:var(--fs-xs);color:var(--muted)}.ixd p{white-space:pre-wrap;margin:8px 0}.ixd form{margin-top:8px}.ixd fieldset{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0}
-.ixd input,.ixd textarea,.ixd select{min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:inherit}.ixm{display:flex;gap:6px}.ixm select{flex:1}.ixm input{flex:1;min-width:0}
-.ixa{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-sm);font-weight:600}`;
+.ixd{display:block;margin-bottom:8px;padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);box-shadow:var(--sh-1);color:var(--text)}.ixd b{display:block}.ixg{font-size:var(--fs-xs);color:var(--muted)}
+.ixe{position:fixed;inset:0;z-index:50;width:min(760px,100vw);max-height:90vh;margin:auto;padding:0;border:0;border-radius:var(--r);background:var(--panel);color:var(--text);box-shadow:0 20px 60px #0005;overflow:auto}.ixe::backdrop{background:#0006}
+@media (max-width:599px){.ixe{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}
+.ixh{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}.ixh b{flex:1;font-size:20px}.ixs{font-size:var(--fs-xs);color:var(--muted)}
+.ixx{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-sm);color:var(--text)}
+.ixed{min-height:160px;padding:8px 16px 0 48px}@media (max-width:599px){.ixed{padding-left:16px}}.ixed .cdx-quote__text,.ixed .ce-code__textarea{min-height:0;height:auto}
+.ixa,.ixo{margin:8px 16px}.ixa a{word-break:break-all}.ixo summary{cursor:pointer;min-height:40px;line-height:40px}.ixo form{margin-top:8px}.ixo fieldset{display:flex;flex-direction:column;gap:6px;border:0;margin:0;padding:0}
+.ixo input,.ixo select{min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--text);font:inherit}.ixm{display:flex;gap:6px}.ixm select{flex:1}`;
 
 const KST = 9 * 3_600_000;
 const day = (iso: string): string => new Date(Date.parse(iso) + KST).toISOString().slice(5, 10).replace("-", "/");
 const tagLine = (c: Idea): string => c.tags.map((t) => `#${esc(t)}`).join(" ");
 
-const hrefOf = (t: string | null): string => `/?tab=ideas${t ? `&p=${encodeURIComponent(t)}` : ""}`;
+const hrefOf = (t: string | null, d: string | null = null): string =>
+  `/?tab=ideas${t ? `&p=${encodeURIComponent(t)}` : ""}${d ? `&d=${d}` : ""}`;
 
-/** A card: its title, tags and date; opened, its note and the forms that move, edit or hand it over. */
-function card(c: Idea, open: boolean, token: string | null): string {
+/** A card on the board: its title only; the body opens in the modal. */
+const card = (c: Idea, t: string | null): string =>
+  `<a class="ixd" id="i-${esc(c.id)}" href="${esc(hrefOf(t, c.id))}"><b>${esc(c.title)}</b></a>`;
+
+/**
+ * The opened card as a modal: the block editor (idea-editor.js, saving its blocks as the viewer types), the old 짭노션
+ * link read-only when one was pasted, and the forms that rename, retag, move or hand it over. Without a token the
+ * editor opens read-only; without script the dialog still shows, open in place.
+ */
+function modal(c: Idea, t: string | null, token: string | null): string {
   const hidden = `<input type="hidden" name="id" value="${esc(c.id)}">`;
   const move = form(
     "/ideas",
@@ -35,20 +49,8 @@ function card(c: Idea, open: boolean, token: string | null): string {
     token,
     `${hidden}<input type="hidden" name="action" value="edit"><input type="hidden" name="v" value="${esc(c.savedAt)}">` +
       `<input name="title" maxlength="120" required value="${esc(c.title)}" aria-label="제목">` +
-      `<textarea name="note" rows="4" maxlength="800" placeholder="메모" aria-label="메모">${esc(c.note)}</textarea>` +
       `<input name="tags" value="${esc(c.tags.join(" "))}" placeholder="태그 (띄어쓰기로 구분)" aria-label="태그"><button>저장</button>`,
   );
-  const affine =
-    (c.affine
-      ? `<a class="ixa" href="${esc(c.affine)}" target="_blank" rel="noopener noreferrer">↗ 짭노션에서 열기</a>`
-      : `<p class="ixg">긴 글은 짭노션에서 페이지를 만들고 그 주소를 여기 붙여 주세요.</p>`) +
-    form(
-      "/ideas",
-      token,
-      `${hidden}<input type="hidden" name="action" value="affine"><input type="hidden" name="v" value="${esc(c.savedAt)}">` +
-        `<div class="ixm"><input name="url" type="url" maxlength="300" value="${esc(c.affine ?? "")}" placeholder="${AFFINE}…" aria-label="짭노션 주소"><button>주소 저장</button></div>`,
-    );
-  const doc = c.doc ? `<a class="ixg" href="/?tab=docs&amp;d=${esc(c.doc)}">문서로 보기 →</a>` : "";
   const todoc =
     c.col === "ready"
       ? form(
@@ -57,10 +59,20 @@ function card(c: Idea, open: boolean, token: string | null): string {
           `${hidden}<input type="hidden" name="action" value="todoc"><button class="primary">${c.doc ? "문서 다시 넘기기" : "보드 문서로 넘기기"}</button>`,
         )
       : "";
+  const doc = c.doc ? `<a class="ixg" href="/?tab=docs&amp;d=${esc(c.doc)}">문서로 보기 →</a>` : "";
+  const affine = c.affine
+    ? `<p class="ixg ixa">예전 짭노션 링크: <a href="${esc(c.affine)}" target="_blank" rel="noopener noreferrer">${esc(c.affine)}</a></p>`
+    : "";
+  const body = c.body ?? { rev: 0, blocks: [] };
+  const blocks = JSON.stringify(body.blocks).replace(/</g, "\\u003c");
+  const src = ideaEditorSrc();
   return (
-    `<details class="ixd" id="i-${esc(c.id)}"${open ? " open" : ""}><summary><b>${esc(c.title)}</b>` +
-    `<span class="ixg">${tagLine(c)}${c.tags.length ? " · " : ""}${day(c.at)}${c.doc ? " · 문서" : ""}${c.affine ? " · 짭노션" : ""}</span></summary>` +
-    `${c.note ? `<p>${esc(c.note)}</p>` : ""}<span class="ixg">적은 날 ${day(c.at)} · 고친 날 ${day(c.savedAt)}</span> ${doc}${affine}${move}${edit}${todoc}</details>`
+    `<dialog class="ixe" open aria-labelledby="ixe-t"><div class="ixh"><b id="ixe-t">${esc(c.title)}</b><span class="ixs" role="status"></span>` +
+    `<a class="ixx" href="${esc(hrefOf(t))}">닫기</a></div>` +
+    `<div id="ixe" class="ixed" data-id="${esc(c.id)}" data-csrf="${esc(token ?? "")}" data-rev="${body.rev}"></div>` +
+    `<script type="application/json" id="ixe-blocks">${blocks}</script>${affine}` +
+    `<details class="ixo"><summary>제목 · 태그 · 옮기기</summary><span class="ixg">${tagLine(c)}${c.tags.length ? " · " : ""}적은 날 ${day(c.at)} · 고친 날 ${day(c.savedAt)}</span> ${doc}${edit}${move}${todoc}</details></dialog>` +
+    (src ? `<script type="module" src="${src}"></script>` : "")
   );
 }
 
@@ -79,12 +91,13 @@ export function ideasTab(cards: Idea[], t: string | null, token: string | null):
   return `${quick}${chips}${empty}`;
 }
 
-/** The pane: the four columns, the cards `t` filters; `i` (the view's `d`) is the card a write came back to, open. */
+/** The pane: the four columns, the cards `t` filters; `i` (the view's `d`) is the card open in the modal. */
 export function ideasPane(cards: Idea[], t: string | null, i: string | null, token: string | null): string {
   const shown = t ? cards.filter((c) => c.tags.includes(t)) : cards;
   const cols = COLUMNS.map(([k, n]) => {
     const list = shown.filter((c) => c.col === k);
-    return `<section class="ixc"><h3>${n} <span>${list.length}</span></h3>${list.map((c) => card(c, c.id === i, token)).join("")}</section>`;
+    return `<section class="ixc"><h3>${n} <span>${list.length}</span></h3>${list.map((c) => card(c, t)).join("")}</section>`;
   }).join("");
-  return `<div class="ixb">${cols}</div>`;
+  const open = cards.find((c) => c.id === i);
+  return `<div class="ixb">${cols}</div>${open ? modal(open, t, token) : ""}`;
 }

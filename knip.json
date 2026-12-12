@@ -9,6 +9,7 @@
     "skills/dori-mode/scripts/test/tmp-sandbox.ts",
     "scripts/check-tmp-leak.ts",
     "web/sheets.ts",
+    "web/idea-editor.ts",
     "test/sheets-touch-cdp.ts"
   ],
   "project": [
