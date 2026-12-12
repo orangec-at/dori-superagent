@@ -29,6 +29,7 @@ export type Tab =
   | "coupas"
   | "sheets"
   | "docs"
+  | "ideas"
   | "vault"
   | "agent"
   | "proj"
@@ -41,7 +42,8 @@ export type Filter = "all" | "mine" | "working";
 /**
  * What the page shows: the list tab, its filter, and the selected row or mission (null: the list alone on a phone);
  * on the 프로젝트 tab, the selected project `p` and the project's task filter `k`; on the 채널 tab, the selected channel key `d`;
- * on the 시트 tab, the open sheet `s`; on the 문서 tab, the project filter `p` and the open document `d`.
+ * on the 시트 tab, the open sheet `s`; on the 문서 tab, the project filter `p` and the open document `d`; on the 아이디어
+ * tab, the tag filter `p` and the open card `d`.
  */
 export type View = {
   tab: Tab;
@@ -56,11 +58,12 @@ export type View = {
   /** On the 확인 필요 tab, the project sub tab (null: 전체). */
   proj?: string | null;
 };
-const TABS = "asks live office machines timeline coupas sheets docs vault agent proj chan mission pr backlog map".split(
-  " ",
-) as readonly Tab[];
+const TABS =
+  "asks live office machines timeline coupas sheets docs ideas vault agent proj chan mission pr backlog map".split(
+    " ",
+  ) as readonly Tab[];
 /** The tabs whose list body the page renders and passes in (the 프로젝트 and 채널 tabs need the messenger copies). */
-const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "vault", "machines"] as const;
+const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "ideas", "vault", "machines"] as const;
 
 export function viewOf(params: URLSearchParams): View {
   const tab = params.get("tab");
@@ -71,8 +74,8 @@ export function viewOf(params: URLSearchParams): View {
     f: f === "mine" || f === "working" ? f : "all",
     c: params.get("c"),
     m: params.get("m"),
-    p: tab === "proj" || tab === "docs" ? params.get("p") : null,
-    d: tab === "chan" || tab === "docs" ? params.get("d") : null,
+    p: tab === "proj" || tab === "docs" || tab === "ideas" ? params.get("p") : null,
+    d: tab === "chan" || tab === "docs" || tab === "ideas" ? params.get("d") : null,
     k: tab === "proj" ? (FILTERS.find(([x]) => x === k)?.[0] ?? null) : null,
     by: tab === "office" && params.get("by") === "team" ? "team" : null,
     s: tab === "sheets" ? params.get("s") : null,
@@ -87,8 +90,8 @@ export function hrefOf(v: View, over: Partial<View> = {}): string {
   if (n.f !== "all") q.set("f", n.f);
   if (n.c) q.set("c", n.c);
   if (n.m) q.set("m", n.m);
-  if ((n.tab === "proj" || n.tab === "docs") && n.p) q.set("p", n.p);
-  if ((n.tab === "chan" || n.tab === "docs") && n.d) q.set("d", n.d);
+  if ((n.tab === "proj" || n.tab === "docs" || n.tab === "ideas") && n.p) q.set("p", n.p);
+  if ((n.tab === "chan" || n.tab === "docs" || n.tab === "ideas") && n.d) q.set("d", n.d);
   if (n.tab === "sheets" && n.s) q.set("s", n.s);
   if (n.tab === "asks" && n.proj) q.set("proj", n.proj);
   if (n.tab === "proj" && n.k && n.k !== "all") q.set("k", n.k);
@@ -212,8 +215,9 @@ export function listPane(
   const { projects } = s;
   const prCount = rows.reduce((n, r) => n + (r.kind === "lane" ? r.prs.length : 0), 0);
   const backlogCount = projects.reduce((n, g) => n + g.backlog.length, 0);
-  // The 문서 tab's p and d (its project filter, its open document) mean nothing on another tab, nor theirs on it.
-  const clear = (t: Tab): Partial<View> => (t === "docs" || v.tab === "docs" ? { p: null, d: null } : {});
+  // The 문서 and 아이디어 tabs' p and d (a filter, an open item) mean nothing on another tab, nor theirs on them.
+  const own = (t: Tab): boolean => t === "docs" || t === "ideas";
+  const clear = (t: Tab): Partial<View> => (own(t) || own(v.tab) ? { p: null, d: null } : {});
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
   const body =
@@ -240,5 +244,5 @@ export function listPane(
                         : workTab(rows, v, now, selected, s.cards, s.avatars);
   const active = s.missions.filter((m) => m.status !== "완료").length;
   const busy = s.agents.filter((a) => a.state === "working").length;
-  return `<nav class="tabs">${tab("work", 0)}${tab("asks", s.checks.length)}${tab("live", 0)}${tab("office", 0)}${tab("timeline", 0)}${tab("agent", busy)}${tab("proj", 0)}${tab("chan", 0)}${tab("mission", active)}${tab("pr", prCount)}${tab("backlog", backlogCount)}${tab("map", 0)}${tab("coupas", 0)}${tab("sheets", 0)}${tab("docs", 0)}${tab("vault", 0)}${tab("machines", 0)}</nav>${body}`;
+  return `<nav class="tabs">${tab("work", 0)}${tab("asks", s.checks.length)}${tab("live", 0)}${tab("office", 0)}${tab("timeline", 0)}${tab("agent", busy)}${tab("proj", 0)}${tab("chan", 0)}${tab("mission", active)}${tab("pr", prCount)}${tab("backlog", backlogCount)}${tab("map", 0)}${tab("coupas", 0)}${tab("sheets", 0)}${tab("docs", 0)}${tab("ideas", 0)}${tab("vault", 0)}${tab("machines", 0)}</nav>${body}`;
 }
