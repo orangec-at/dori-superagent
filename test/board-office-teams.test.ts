@@ -144,10 +144,10 @@ test("the 팀별 view: a room per team with its count and pair line, 겸임 and 
   ]);
   const live = await officeLive(s.store, NOW);
   const html = officeTab(live, {}, true);
-  expect(html).toContain('<a class="on" aria-current="page" href="/?tab=office&amp;by=team">팀별</a>');
-  expect(html).toContain('<section class="room" data-team="lead">');
+  expect(html).toContain('<a class="on" aria-current="page" href="/?tab=office">팀별</a>');
+  expect(html).toContain('<section class="room" id="team-lead" data-team="lead">');
   expect(html).toContain(
-    'data-team="dh-plan" title="보경 님 스레드"><header class="wall"><b>드로우하타 기획·디자인</b><span>3명</span>',
+    'id="team-dh-plan" data-team="dh-plan" title="보경 님 스레드"><header class="wall"><b>드로우하타 기획·디자인</b><span>3명</span>',
   );
   expect(html).toContain('<p class="pairs">최근 7일 주고받은 일 3건<br>기붕이·디도 2</p>');
   expect(html).toContain('<p class="pairs">최근 7일 주고받은 일 0건</p>');
@@ -158,7 +158,7 @@ test("the 팀별 view: a room per team with its count and pair line, 겸임 and 
   expect(html.indexOf('data-team="coupas"')).toBeLessThan(html.indexOf('data-team="none"'));
   expect(html).not.toContain("비밀");
   const byMachine = officeTab(live, {}, false);
-  expect(byMachine).toContain('<a class="on" aria-current="page" href="/?tab=office">머신별</a>');
+  expect(byMachine).toContain('<a class="on" aria-current="page" href="/?tab=office&amp;by=machine">머신별</a>');
   expect(byMachine).toContain('data-machine="fedora"');
   expect(byMachine).not.toContain('class="mc"');
 });
@@ -178,12 +178,12 @@ test("an unreadable delegations.jsonl drops only the pair lines and is one log l
   expect(lines[0]).toStartWith("BOARD_OFFICE_TEAMS delegations.jsonl unreadable");
 });
 
-test("the board serves ?tab=office&by=team with the team rooms", async () => {
+test("the board serves ?tab=office with the team rooms, ?tab=office&by=machine by machine", async () => {
   const s = home({ office: { teams: TEAMS } });
-  const html = await (await fetch(`${s.url}/?tab=office&by=team`, { headers: tailnet() })).text();
+  const html = await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text();
   expect(html).toContain('data-team="coupas"');
-  expect(html).toContain('href="/?tab=office">머신별</a>');
-  const plain = await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text();
+  expect(html).toContain('href="/?tab=office&amp;by=machine">머신별</a>');
+  const plain = await (await fetch(`${s.url}/?tab=office&by=machine`, { headers: tailnet() })).text();
   expect(plain).toContain('<section class="room" data-machine="fedora">');
   expect(plain).not.toContain('data-team="coupas"');
 });

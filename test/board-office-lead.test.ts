@@ -51,7 +51,7 @@ test("the lead takes the first seat, named 도리도라 with its role, its pane'
     task: "lane board-office-lead 시작",
   });
   const html = officeTab(live, {});
-  expect(html).toContain('<a class="seat o-working" href="/?c=lead" data-row="lead" data-look="typing"');
+  expect(html).toContain('<a class="seat o-working" href="/?tab=office&amp;c=lead" data-row="lead" data-look="typing"');
   expect(html).toContain('title="도리도라 (조율(lead)) · 일하는 중 · 09:30 · lane board-office-lead 시작"');
   expect(html).toContain("<i>lane board-office-lead 시작</i>");
   expect(await tabLive("live", s.store, NOW)).toMatchObject({ bots: [{ name: "yeondo" }] });
@@ -82,7 +82,7 @@ test("a pane that cannot be read, or no reader at all, is 상태 모름 and the 
   });
   expect(failed?.bots[0]).toMatchObject({ status: "unknown", word: "상태 모름", task: null, at: null });
   const html = officeTab(failed, {});
-  expect(html).toContain('<a class="seat o-unknown" href="/?c=lead"');
+  expect(html).toContain('<a class="seat o-unknown" href="/?tab=office&amp;c=lead"');
   expect(html).toContain('<span class="cap">상태 모름</span>');
   const thrown = await tabLive("office", s.store, NOW, {
     lead: () => {
@@ -93,9 +93,9 @@ test("a pane that cannot be read, or no reader at all, is 상태 모름 and the 
   expect(leadLive({ status: "gone" }, null, "fedora")).toMatchObject({ status: "unknown", word: "상태 모름" });
   expect(leadLive({ status: "blocked" }, { at: NOW, what: "x" }, "fedora").word).toBe("상태 모름 · 10:00");
   const page = await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text();
-  expect(page).toContain('href="/?c=lead"');
+  expect(page).toContain('href="/?tab=office&amp;c=lead"');
   expect(page).toContain("상태 모름");
-  expect(page).toContain('href="/?c=bot:yeondo"');
+  expect(page).toContain('href="/?tab=office&amp;c=bot:yeondo"');
 });
 
 test("after a rotation moves the lead to another pane its seat follows roles.json", async () => {
@@ -111,11 +111,11 @@ test("after a rotation moves the lead to another pane its seat follows roles.jso
   writeFileSync(join(s.home, "agents.json"), JSON.stringify(AGENTS));
   s.store.setRole("lead", { runtime: "herdr", id: "w3:p1" });
   expect(await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text()).toContain(
-    'o-idle" href="/?c=lead"',
+    'o-idle" href="/?tab=office&amp;c=lead"',
   );
   s.store.setRole("lead", { runtime: "herdr", id: "w5:p2" });
   expect(await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text()).toContain(
-    'o-idle" href="/?c=lead"',
+    'o-idle" href="/?tab=office&amp;c=lead"',
   );
   expect(asked).toEqual(["w3:p1", "w5:p2"]);
 });

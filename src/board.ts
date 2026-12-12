@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
-import { type Ask, markSent, openAsk } from "./asks.ts";
+import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import type { CertFetch } from "./board-access.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
 import { avatarResponse } from "./board-avatars.ts";
@@ -199,8 +199,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       if (req.method === "POST") {
         if (!auth.knownHost(hostnameOf(req))) return reject("write", "host", "forbidden: unknown host", 403);
         const kind = WRITES.find((k) => url.pathname === `/${k}` || (k === "chan" && url.pathname === "/discord"));
-        if (kind) return write(req, kind);
-        return text("not found", 404);
+        return kind ? write(req, kind) : text("not found", 404);
       }
       if (req.method !== "GET" && req.method !== "HEAD") return text("method not allowed", 405);
       if (!auth.knownHost(hostnameOf(req))) return reject("read", "host", "forbidden: unknown host", 403);
@@ -209,6 +208,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         const flash = url.searchParams.get("sent") ?? undefined;
         const now = o.now();
         const view = viewOf(url.searchParams);
+        if (view.tab === "office" && view.d && !("code" in w)) markOpened(store.root, view.d, now);
         const state = boardState(store, now);
         const html = boardHtml(threadOf(store, state, view.c ?? "lead"), state, now, {
           token: "code" in w ? null : tokenFor(w.id),

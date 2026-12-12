@@ -87,7 +87,9 @@ test("a seat shows the state's look and links to the bot's conversation; the tit
     },
     { "bot:yeondo": "/avatar/yeondo.png" },
   );
-  expect(html).toContain('<a class="seat o-working" href="/?c=bot:yeondo" data-bot="yeondo" data-look="typing"');
+  expect(html).toContain(
+    '<a class="seat o-working" href="/?tab=office&amp;c=bot:yeondo" data-bot="yeondo" data-look="typing"',
+  );
   expect(html).toContain("<i>공개 사례 &lt;조사&gt;</i>");
   expect(html).toContain('src="/avatar/yeondo.png"');
   expect(html).toContain('<span class="say m-bang"><i class="one">!</i></span>');
@@ -125,6 +127,6 @@ test("the 사무실 tab is served under the 지금 tab's access rules, read only
   );
   const html = await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text();
   expect(html).toContain('class="tab on" href="/?tab=office">사무실</a>');
-  expect(html).toContain('href="/?c=bot:yeondo"');
+  expect(html).toContain('href="/?tab=office&amp;c=bot:yeondo"');
   expect(html).toContain('<section class="room" data-machine="fedora">');
 });

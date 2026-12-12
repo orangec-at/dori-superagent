@@ -33,6 +33,8 @@ export type Ask = {
   answeredAt?: number;
   target?: AskTarget;
   consumedAt?: number;
+  /** When jaeil first opened its detail on the board's 사무실 tab: the 결정 칸반 shows it under 보는 중 until answered. */
+  openedAt?: number;
 };
 
 export const ASK_LIMITS = {
@@ -192,6 +194,13 @@ export function markSent(home: string, id: string, choice: string, now: number):
   const sent: Ask = { ...ask, sent: { choice, at: now }, answer: choice, answeredAt: now };
   save(home, sent);
   return sent;
+}
+
+/** Records jaeil's first look at an open ask of his; any other id, a closed ask or a second look changes nothing. */
+export function markOpened(home: string, id: string, now: number): void {
+  const ask = KEY_RE.test(id) ? readAsk(home, id) : undefined;
+  if (ask?.status !== "open" || askFor(ask) !== "jaeil" || ask.openedAt !== undefined) return;
+  save(home, { ...ask, openedAt: now });
 }
 
 /**

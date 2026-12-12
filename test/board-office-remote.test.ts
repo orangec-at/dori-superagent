@@ -124,5 +124,5 @@ test("a remote lead gets its own room with a seat that links nowhere, and the se
   const s = start({ office: { remotes: off.seats } });
   const page = await (await fetch(`${s.url}/?tab=office`, { headers: tailnet() })).text();
   expect(page).toContain('data-machine="bokdora"');
-  expect(page).toContain('href="/?c=lead"');
+  expect(page).toContain('href="/?tab=office&amp;c=lead"');
 });
