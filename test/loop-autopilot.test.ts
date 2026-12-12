@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Assignment, autopilotDir, recordAssignment, writeJson } from "../src/autopilot-store.ts";
 import { HOUR } from "../src/loop.ts";
@@ -108,6 +108,29 @@ describe("hourly loop report: autopilot line", () => {
     await stopped.tick();
     expect(autopilotLine(loopMsg(stopped.lead.received))).toBe(
       "autopilot 1h (stopped): assigned 0, completed 0, failed 0 | stalled: none",
+    );
+  });
+});
+
+describe("hourly loop report: resting projects", () => {
+  test("a project whose roadmap says '- 상태: 쉼' is left out of stalled", async () => {
+    const { w, d, lead, tick } = setup();
+    const home = d.store.root;
+    w.clock += 2 * HOUR;
+    recordAssignment(home, {
+      at: w.clock - 3 * HOUR,
+      project: "alpha",
+      task: "t1",
+      text: "task",
+      reason: "idle",
+      kind: "delegate",
+    });
+    mkdirSync(join(home, "projects"), { recursive: true });
+    writeFileSync(join(home, "projects", "beta.md"), "# beta\n- 상태: 쉼\n");
+    writeJson(home, "state.json", { activity: {}, stallReportedAt: { alpha: w.clock - HOUR, beta: w.clock - HOUR } });
+    await tick();
+    expect(autopilotLine(loopMsg(lead.received))).toBe(
+      "autopilot 1h: assigned 0, completed 0, failed 0 | stalled: alpha",
     );
   });
 });

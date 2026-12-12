@@ -131,8 +131,10 @@ async function checkStalls(d: Deps, roadmaps: readonly Roadmap[], launch: Launch
   for (const bot of pausedBots(handed, now)) busy.add(bot);
   for (const [, a] of assignmentState(handed, now).latest)
     if (a.kind === "delegate" && a.bot !== undefined && now - a.at < DELEGATE_TIMEOUT_S * 1000) busy.add(a.bot);
-  const acts = await Promise.all(roadmaps.map((r) => lastActivity(d, r, runs, handed)));
-  for (const [i, r] of roadmaps.entries()) {
+  // A resting project (`- 상태: 쉼`) is never stalled: no report and no stall hand-out.
+  const active = roadmaps.filter((r) => !r.rest);
+  const acts = await Promise.all(active.map((r) => lastActivity(d, r, runs, handed)));
+  for (const [i, r] of active.entries()) {
     const act = acts[i]!;
     state.activity[r.project] = act;
     const reported = state.stallReportedAt[r.project];
