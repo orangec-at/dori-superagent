@@ -4,11 +4,12 @@
  * text sizes --fs-xs 12 / --fs-sm 13.5 / --fs-md 15 (body) / --fs-lg 17, spacing --sp-1..5 (4 8 12 16 24),
  * corners --r-xs 6 / --r-sm 10 / --r 12 (cards) / --r-lg 16 / --r-pill, --sh-1 under a card (none in the dark), --sh-2
  * under a panel that floats, --tap the 44px touch height. Phone first: the tab bar stays on top while a list scrolls.
+ * --edge tints the scroll hint at a tab row's cut end (a shadow in light, a glow in dark).
  * --needs-t / --green-t are the needs / green hues as text on a plain surface (darker in the light scheme).
  * The operator can pin light or dark over the system's choice (THEME_SCRIPT sets <html data-theme> before the first paint).
  */
 const LIGHT = `--bg:#fbfbfa;--list:#f3f4f3;--panel:#fff;--bubble:#eceeed;--text:#1b2224;--muted:#56666a;
---line:#e1e5e4;--on:#e6eae9;--needs:#b86e00;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--idle:#a3adaf;--link:#1d4ed8;--needs-t:#8f5400;--green-t:#15803d;
+--line:#e1e5e4;--on:#e6eae9;--needs:#b86e00;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--idle:#a3adaf;--link:#1d4ed8;--needs-t:#8f5400;--green-t:#15803d;--edge:rgb(0 0 0/.28);
 --sh-1:0 1px 2px rgb(16 24 26/.06),0 1px 3px rgb(16 24 26/.04);--sh-2:0 12px 32px rgb(16 24 26/.14)`;
 
 /** `css` scoped to the light scheme: the system's light unless dark is pinned, or light pinned. `sel` follows :root. */
@@ -23,7 +24,7 @@ export const THEME_SCRIPT =
 export const THEME_SCRIPT_SRC = `'sha256-${new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
 export const THEME_STYLE = `:root{color-scheme:dark light;--bg:#12181a;--list:#0f1517;--panel:#182226;--bubble:#222d31;--text:#e6ecec;--muted:#8a9a9d;
---line:#233034;--on:#1c282c;--needs:#f5a524;--blue:#5b9cf5;--green:#4ade80;--red:#f87171;--idle:#5d6b6e;--link:#7fb2ff;--needs-t:var(--needs);--green-t:var(--green);
+--line:#233034;--on:#1c282c;--needs:#f5a524;--blue:#5b9cf5;--green:#4ade80;--red:#f87171;--idle:#5d6b6e;--link:#7fb2ff;--needs-t:var(--needs);--green-t:var(--green);--edge:rgb(255 255 255/.6);
 --sh-1:0 0 0 transparent;--sh-2:0 12px 32px rgb(0 0 0/.45);--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
 --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:17px;
 --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--r-xs:6px;--r-sm:10px;--r:12px;--r-lg:16px;--r-pill:999px;--tap:44px}
@@ -44,5 +45,5 @@ button{font:inherit;min-height:var(--tap);min-width:52px;padding:8px 14px;border
 button.primary{background:var(--needs);border-color:var(--needs);color:#1b1200;font-weight:600}
 @media (max-width:767px){.list>.tabs:not(.ptabs){position:sticky;top:max(6px,env(safe-area-inset-top));z-index:4;box-shadow:0 -12px 0 var(--list),var(--sh-1)}}
 .tabs{--fade:var(--panel);background:linear-gradient(90deg,var(--fade) 40%,transparent) left/28px 100% no-repeat local,linear-gradient(270deg,var(--fade) 40%,transparent) right/28px 100% no-repeat local,
-radial-gradient(farthest-side at 0 50%,rgb(0 0 0/.28),transparent) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgb(0 0 0/.28),transparent) right/12px 100% no-repeat scroll,var(--fade)}
+radial-gradient(farthest-side at 0 50%,var(--edge),transparent) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,var(--edge),transparent) right/12px 100% no-repeat scroll,var(--fade)}
 @media (min-width:768px){.tabs{flex-wrap:wrap}}`;

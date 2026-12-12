@@ -12,7 +12,7 @@ import { inline, renderMd } from "./docs-md.ts";
  * On a wide screen the list folds away behind « (doc-fold.js remembers it), a markdown measure widens to 54rem and an
  * HTML artifact takes the whole pane.
  */
-export const DOCS_STYLE = `.dc .rt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}.dc .ago{flex:none}
+export const DOCS_STYLE = `.dc .rt b{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.dc .rs{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}.dc .ago{flex:none}
 @media (min-width:1280px){.app.dc:not(.fold){grid-template-columns:clamp(320px,26vw,480px) minmax(0,1fr)}}
 .doc{width:100%}.doc .back{font-size:16px}
 .md{width:100%;max-width:calc(42rem + 40px);margin:0 auto;padding:22px 20px 80px;font-size:17px;line-height:1.75;word-break:keep-all;overflow-wrap:break-word}

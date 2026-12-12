@@ -18,7 +18,8 @@ export const DETAIL_STYLE = `.av.lg{width:52px;height:52px;font-size:20px}.av.xl
 .detail h4{margin:16px 2px 6px;font-size:var(--fs-sm);color:var(--muted);font-weight:600}.routines{list-style:none;margin:0;padding:0}
 .routines li{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line)}.routines .ck{color:var(--green-t)}.routines .off{color:var(--muted)}
 .routines b{display:block;font-weight:600;font-size:var(--fs-sm)}.dm{display:flex;gap:6px;align-items:baseline;padding:6px 2px;color:var(--text);font-size:var(--fs-sm)}
-.dm span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who{display:flex;gap:10px;align-items:center;padding:6px 2px;color:var(--text)}
+.dm span.t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm:hover span.t,.dm:focus-visible span.t{white-space:normal;overflow-wrap:anywhere}@media (hover:none){.dm span.t{white-space:normal;overflow-wrap:anywhere}}.who{display:flex;gap:10px;align-items:center;padding:6px 2px;color:var(--text)}
 .mav,.hav,.ls,.dt,.dtb,.dts{display:none}
 @media (min-width:768px){.list .row{border-radius:var(--r);padding:10px 12px}.list .strip{padding:4px 8px 14px}
 .rec-h{padding:12px 20px}.rec-h>.ic{display:none}.hav{display:block;flex:none}.title b{font-size:var(--fs-lg)}
