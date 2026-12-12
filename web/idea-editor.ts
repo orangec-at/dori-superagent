@@ -12,6 +12,7 @@ import List from "@editorjs/list";
 import Quote from "@editorjs/quote";
 
 const SAVE_AFTER_MS = 800;
+const RETRY_MS = 5000;
 
 const dialog = document.querySelector<HTMLDialogElement>("dialog.ixe");
 const holder = document.getElementById("ixe");
@@ -46,6 +47,7 @@ if (dialog && holder && close && status) {
     },
     onChange: () => {
       dirty = true;
+      if (stopped) return;
       clearTimeout(timer);
       timer = setTimeout(() => void save(), SAVE_AFTER_MS);
     },
@@ -71,7 +73,9 @@ if (dialog && holder && close && status) {
       say("다른 곳에서 고쳐졌어요 — 새로고침하세요");
     } else {
       dirty = true;
-      say("저장 못 함 — 다시 시도해요");
+      say("저장 못 함 — 잠시 뒤 다시 시도해요");
+      clearTimeout(timer);
+      timer = setTimeout(() => void save(), RETRY_MS);
     }
   }
 
@@ -86,9 +90,12 @@ if (dialog && holder && close && status) {
     await saving;
   }
 
+  /** After a 409, edits made since cannot be saved: closing asks first instead of dropping them silently. */
   const leave = async (): Promise<void> => {
     clearTimeout(timer);
     await save();
+    if (stopped && dirty && !confirm("충돌 뒤에 쓴 내용은 저장되지 않았어요. 그래도 닫을까요?")) return;
+    dirty = false;
     location.href = close.href;
   };
   close.addEventListener("click", (e) => {
@@ -100,6 +107,6 @@ if (dialog && holder && close && status) {
     void leave();
   });
   addEventListener("beforeunload", (e) => {
-    if ((dirty || saving) && !stopped) e.preventDefault();
+    if (dirty || saving) e.preventDefault();
   });
 }

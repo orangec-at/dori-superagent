@@ -92,7 +92,7 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
   expect(open).toMatch(/<script type="module" src="\/idea-editor\.js\?v=\w+"><\/script>/);
   const blocks = [
     { type: "header", data: { text: "왜", level: 2 } },
-    { type: "list", data: { style: "checklist", items: [] } },
+    { type: "list", data: { style: "checklist", meta: {}, items: [] } },
   ];
   const send = (rev: string, b: unknown = blocks) =>
     post(s.url, "/ideas", { csrf, id, action: "body", rev, blocks: JSON.stringify(b) }, tailnet());
@@ -110,6 +110,29 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
   const edit = await post(s.url, "/ideas", { csrf, id, action: "edit", v: AT, title: "새 제목", tags: "" }, tailnet());
   expect(edit.status).toBe(303);
   expect(readIdeas(s.home)[0]).toMatchObject({ title: "새 제목", note: "옛 메모 <b>" });
+  const dirty = [
+    {
+      type: "paragraph",
+      data: {
+        text: 'a<img src=x onerror=alert(1)><b style="x">굵게</b><a href="javascript:x">j</a><a href="https://e.x/" onclick="y">링크</a>',
+        extra: 1,
+      },
+    },
+    { type: "list", data: { style: "checklist", items: [{ content: "할 일", meta: { checked: true }, items: [] }] } },
+    { type: "code", data: { code: "<b>그대로</b>" } },
+  ];
+  expect((await send("2", dirty)).status).toBe(200);
+  expect(readBody(s.home, id)?.blocks[0]).toEqual({
+    type: "paragraph",
+    data: { text: 'a<b>굵게</b><a>j</a><a href="https://e.x/">링크</a>' },
+  });
+  expect((await send("3", [{ type: "header", data: { text: "x", level: 1 } }])).status).toBe(400);
+  expect((await post(s.url, "/ideas", { csrf, id, action: "move", col: "ready" }, tailnet())).status).toBe(303);
+  const done = await post(s.url, "/ideas", { csrf, id, action: "todoc" }, tailnet());
+  const docId = new URL(done.headers.get("location") ?? "", s.url).searchParams.get("d");
+  expect(readFileSync(join(s.home, "docs", `${docId}.md`), "utf8")).toContain(
+    "# 새 제목\n\na**굵게**j[링크](https://e.x/)\n\n- [x] 할 일\n\n```\n<b>그대로</b>\n```\n",
+  );
   const bundle = await fetch(`${s.url}/idea-editor.js`);
   expect(bundle.headers.get("content-type")).toContain("text/javascript");
 });

@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { bodyPost, type IdeaBody } from "./board-idea-body.ts";
+import { bodyPost, type IdeaBody, readBody } from "./board-idea-body.ts";
+import { blocksMarkdown } from "./board-idea-blocks.ts";
 
 export { IDEA_BODY_MAX } from "./board-idea-body.ts";
 import { addDoc } from "./docs.ts";
@@ -102,9 +103,9 @@ export function tagsOf(text: string): string[] | null {
 
 const oneLine = (v: string): string => v.replace(/\s+/g, " ").trim();
 
-/** The document a card becomes: its note under its title, its tags last. */
-const docText = (c: Idea): string =>
-  `# ${c.title}\n\n${c.note.trim() || "(메모 없음)"}\n${c.tags.length ? `\n${c.tags.map((t) => `#${t}`).join(" ")}\n` : ""}`;
+/** The document a card becomes: its editor body (else its old note) under its title, its tags last. */
+const docText = (c: Idea, body: string): string =>
+  `# ${c.title}\n\n${body.trim() || "(메모 없음)"}\n${c.tags.length ? `\n${c.tags.map((t) => `#${t}`).join(" ")}\n` : ""}`;
 
 /**
  * POST /ideas, reached only after the board's writer, origin and CSRF checks passed (the same as /sheets).
@@ -167,7 +168,13 @@ export function ideasPost(home: string, now: number, form: URLSearchParams, o: O
   if (action !== "todoc") return o.reject("action", "unknown ideas action", 400);
   if (card.col !== "ready") return o.reject("col", "only a 쓸 준비 idea becomes a document", 409);
   const doc = `${new Date(Date.parse(card.at) + KST).toISOString().slice(0, 10)}-idea-${id}`;
-  addDoc(home, docText(card), { name: `${doc}.md`, id: doc, title: card.title, project: "아이디어" }, now);
+  const saved = readBody(home, id);
+  addDoc(
+    home,
+    docText(card, saved ? blocksMarkdown(saved.blocks) : card.note),
+    { name: `${doc}.md`, id: doc, title: card.title, project: "아이디어" },
+    now,
+  );
   put({ ...card, doc, savedAt });
   o.log(`BOARD_IDEA todoc ${id} ${doc}`);
   return new Response(null, { status: 303, headers: { location: `/?tab=docs&d=${doc}`, ...o.headers } });
