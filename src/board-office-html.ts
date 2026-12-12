@@ -2,6 +2,7 @@ import { askFor } from "./asks.ts";
 import { type BotLive, LIVE_WORD, type LiveState } from "./board-live.ts";
 import { avatar, hue } from "./board-mission-html.ts";
 import { dualMembers, PAIR_DAYS, type TeamPairs, teamRooms } from "./board-office-teams.ts";
+import { whenLight } from "./board-theme.ts";
 import { esc } from "./board-thread-html.ts";
 import { type Agenda, FLOOR_OF, floorRank, floorSign, hq, ORDER, officeHref } from "./board-office-hq.ts";
 
@@ -66,7 +67,7 @@ const DESK = `<svg class="dk" ${SVG} viewBox="0 0 48 24"><rect x="2" y="0" width
 
 export const OFFICE_STYLE = `.of{display:flex;flex-direction:column;gap:12px;margin:0 2px}.room{border:3px solid var(--line);background:repeating-conic-gradient(var(--fl1) 0 25%,var(--fl2) 0 50%) 0 0/16px 16px;min-width:0}
 .of{--fl1:#1d2a2e;--fl2:#19252a;--wall:#2a3a40;--wood:#8a5a35;--wood2:#6b4426;--wood3:#d9b26a;--mon:#3a4549;--seat:#3d4f8f;--seat2:#5468b0}
-@media (prefers-color-scheme:light){.of{--fl1:#e9e2d4;--fl2:#e1d8c6;--wall:#cfc4ad;--wood:#b07a4a;--wood2:#8d5c33;--wood3:#f0d08a;--mon:#4b5559;--seat:#5a6cb8;--seat2:#7d8fd6}}
+${whenLight(" .of", "--fl1:#e9e2d4;--fl2:#e1d8c6;--wall:#cfc4ad;--wood:#b07a4a;--wood2:#8d5c33;--wood3:#f0d08a;--mon:#4b5559;--seat:#5a6cb8;--seat2:#7d8fd6")}
 .wall{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--wall);padding:5px 9px;border-bottom:3px solid var(--line);font-size:13px}.wall b{background:var(--panel);padding:1px 8px;border:2px solid var(--line);font-size:13px}.wall span{color:var(--muted);font-size:12px}
 .desks{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px 6px;padding:8px 6px 10px}
 .seat{display:flex;flex-direction:column;align-items:center;min-width:0;color:var(--text);padding:2px;border:2px solid transparent}.seat:hover,.seat:focus-visible{border-color:var(--link);outline:none}

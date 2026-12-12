@@ -4,20 +4,36 @@
  * text sizes --fs-xs 12 / --fs-sm 13.5 / --fs-md 15 (body) / --fs-lg 17, spacing --sp-1..5 (4 8 12 16 24),
  * corners --r-xs 6 / --r-sm 10 / --r 12 (cards) / --r-lg 16 / --r-pill, --sh-1 under a card (none in the dark), --sh-2
  * under a panel that floats, --tap the 44px touch height. Phone first: the tab bar stays on top while a list scrolls.
+ * The operator can pin light or dark over the system's choice (THEME_SCRIPT sets <html data-theme> before the first paint).
  */
+const LIGHT = `--bg:#fbfbfa;--list:#f3f4f3;--panel:#fff;--bubble:#eceeed;--text:#1b2224;--muted:#66767a;
+--line:#e1e5e4;--on:#e6eae9;--needs:#b86e00;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--idle:#a3adaf;--link:#1d4ed8;
+--sh-1:0 1px 2px rgb(16 24 26/.06),0 1px 3px rgb(16 24 26/.04);--sh-2:0 12px 32px rgb(16 24 26/.14)`;
+
+/** `css` scoped to the light scheme: the system's light unless dark is pinned, or light pinned. `sel` follows :root. */
+export const whenLight = (sel: string, css: string): string =>
+  `@media (prefers-color-scheme:light){:root:not([data-theme=dark])${sel}{${css}}}:root[data-theme=light]${sel}{${css}}`;
+
+/** The saved choice (localStorage, this browser only) put on <html> before anything is drawn; none follows the system. */
+export const THEME_SCRIPT =
+  "try{var t=localStorage.getItem('board-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;" +
+  "for(var m of document.querySelectorAll('meta[name=theme-color]'))m.content=t==='light'?'#fbfbfa':'#12181a'}}catch(e){}";
+/** The CSP source that lets exactly THEME_SCRIPT run inline. */
+export const THEME_SCRIPT_SRC = `'sha256-${new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64")}'`;
+
 export const THEME_STYLE = `:root{color-scheme:dark light;--bg:#12181a;--list:#0f1517;--panel:#182226;--bubble:#222d31;--text:#e6ecec;--muted:#8a9a9d;
 --line:#233034;--on:#1c282c;--needs:#f5a524;--blue:#5b9cf5;--green:#4ade80;--red:#f87171;--idle:#5d6b6e;--link:#7fb2ff;
 --sh-1:0 0 0 transparent;--sh-2:0 12px 32px rgb(0 0 0/.45);--font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
 --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--fs-xs:12px;--fs-sm:13.5px;--fs-md:15px;--fs-lg:17px;
 --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--r-xs:6px;--r-sm:10px;--r:12px;--r-lg:16px;--r-pill:999px;--tap:44px}
-@media (prefers-color-scheme:light){:root{--bg:#fbfbfa;--list:#f3f4f3;--panel:#fff;--bubble:#eceeed;--text:#1b2224;--muted:#66767a;
---line:#e1e5e4;--on:#e6eae9;--needs:#b86e00;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--idle:#a3adaf;--link:#1d4ed8;
---sh-1:0 1px 2px rgb(16 24 26/.06),0 1px 3px rgb(16 24 26/.04);--sh-2:0 12px 32px rgb(16 24 26/.14)}}
+${whenLight("", `color-scheme:light;${LIGHT}`)}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font:var(--fs-md)/1.55 var(--font);-webkit-text-size-adjust:100%}
 a{color:var(--link);text-decoration:none}.meta{color:var(--muted);font-size:var(--fs-xs)}
 :where(a,button,summary,input,select,textarea,label[for]):focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .lh{display:flex;justify-content:space-between;align-items:baseline;gap:var(--sp-2);padding:var(--sp-1) 10px 10px}.lh b{font-size:var(--fs-lg);font-weight:700;letter-spacing:-.01em}
+.thm{align-self:center;margin-right:auto;min-height:32px;min-width:32px;padding:0 8px;border:0;background:none;color:var(--muted);font-size:var(--fs-sm);line-height:1}
+.thm::before{content:"◐"}:root[data-theme=light] .thm::before{content:"☀"}:root[data-theme=dark] .thm::before{content:"☾"}.thm:hover{color:var(--text)}
 .tabs{display:flex;gap:var(--sp-1);overflow-x:auto;scrollbar-width:none;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-1);margin:0 var(--sp-1) 10px;box-shadow:var(--sh-1)}
 .tab{flex:1 0 auto;display:flex;align-items:center;justify-content:center;min-height:36px;padding:6px 10px;border-radius:var(--r-sm);color:var(--muted);font-weight:500;white-space:nowrap}
 .tab.on{background:var(--bg);color:var(--text);font-weight:600;box-shadow:var(--sh-1)}a.tab:hover:not(.on){color:var(--text)}
