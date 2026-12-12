@@ -15,6 +15,8 @@ export const text = (body: string, status: number): Response =>
   new Response(`${body}\n`, { status, headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS } });
 
 const STATIC: Record<string, [string, string]> = {
+  "/icon-16.png": ["icon-16.png", "image/png"],
+  "/icon-32.png": ["icon-32.png", "image/png"],
   "/icon-180.png": ["icon-180.png", "image/png"],
   "/icon-192.png": ["icon-192.png", "image/png"],
   "/icon-512.png": ["icon-512.png", "image/png"],
