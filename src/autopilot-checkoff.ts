@@ -1,5 +1,5 @@
 // Checking off the roadmap line of a delegation that finished. A process that exited 0 is not enough: the task's text
-// must name its output, and every output path in it must be fresh on the bot's machine: a file changed after the task
+// must name its output (a path followed by 에 써줘 or the like, or one after 산출물), and every output path in it must be fresh on the bot's machine: a file changed after the task
 // was handed out, or, for a path the task marks as its output, a folder holding such a file (a remote bot's are read
 // over ssh, autopilot-remote.ts, files only). Anything else (no path, a stale file) stays with the
 // lead, as before. See docs/autopilot.md.
@@ -17,6 +17,8 @@ import { checkOffTask, type Roadmap } from "./roadmap.ts";
  */
 const PATH = /(?<![\p{L}\p{N}_:@./~-])(?:~\/|\/)[\p{L}\p{N}_.~/-]*[\p{L}\p{N}_]/gu;
 const PARTICLE = /(?<=[A-Za-z0-9_])\p{Script=Hangul}+$/u;
+/** A particle right after a folder's closing slash ("…/폴더/에 만들어줘" names `…/폴더/`). */
+const SLASH_PARTICLE = /(?<=\/)(?:에다|에서|에|으로|로)$/u;
 /**
  * What follows an output path: an optional space and 파일, then 에 and a verb that writes ("…/a.md에 써줘", "…/a.md에
  * 저장", "…/보고서 에 써줘"), or 로/으로 and a verb that saves ("…/a.md로 저장"). Up to three words ending in 로 or 게
@@ -34,6 +36,13 @@ const WRITES_TO = new RegExp(
     String.raw`|으?로\s*${MODIFIERS}(?:저장|써|쓰|작성|기록|내보내|출력|남기|남겨))${NOT_NEGATED}${NOT_WRITTEN}`,
   "u",
 );
+
+/**
+ * Or what stands before an output path: 산출물, 산출물:, 산출물은 ("…. 산출물 ~/.dori/out/b.md"), unless a verb that reads
+ * follows the path ("산출물 ~/x.md 를 검수"): that names someone else's output as an input.
+ */
+const LABEL = /산출물\s*(?:은|는)?\s*:?\s*$/u;
+const READ_AFTER = /^\s*(?:을|를)?\s*(?:읽|보고|봐|검토|검수|확인|대조|참고)/u;
 
 const expand = (p: string): string => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 
@@ -80,8 +89,10 @@ function freshIn(dir: string, since: number, depth: number, budget: { left: numb
 /** The paths a task writes to: the marked outputs, or every path when none is marked. */
 function outputPaths(text: string): { paths: string[]; marked: boolean } {
   const named = [...text.matchAll(PATH)].map((m) => {
-    const path = m[0].replace(PARTICLE, "");
-    return { path, output: WRITES_TO.test(text.slice(m.index + path.length)) };
+    const path = m[0].replace(PARTICLE, "").replace(SLASH_PARTICLE, "");
+    const after = text.slice(m.index + path.length);
+    const labelled = LABEL.test(text.slice(0, m.index)) && !READ_AFTER.test(after);
+    return { path, output: labelled || WRITES_TO.test(after) };
   });
   const marked = named.some((p) => p.output);
   return { paths: (marked ? named.filter((p) => p.output) : named).map((p) => p.path), marked };

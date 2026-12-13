@@ -17,7 +17,7 @@ const touch = (file: string, at: number) => {
 };
 
 test("autoCheckable: several paths need a write marker on the output", () => {
-  expect(autoCheckable("~/.dori/out/a.md 를 읽고 정리. 산출물 ~/.dori/out/b.md")).toBe(false);
+  expect(autoCheckable("~/.dori/out/a.md 를 읽고 정리. 산출물 ~/.dori/out/b.md")).toBe(true);
   expect(autoCheckable("~/.dori/out/a.md 를 읽고 ~/.dori/out/b.md 에 써줘")).toBe(true);
 });
 

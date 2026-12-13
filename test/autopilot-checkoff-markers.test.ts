@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { autopilotTick, IDLE_CHECK_MS } from "../src/autopilot.ts";
+import { autoCheckable } from "../src/autopilot-checkoff.ts";
 import { readAssignments } from "../src/autopilot-store.ts";
 import { HOUR, NOON_KST, setup } from "./autopilot-setup.ts";
 import { AUTOPILOT_ENV, pinEnv } from "./env-pin.ts";
@@ -151,4 +152,42 @@ describe("autopilot check-off: output markers with words between the particle an
       expect(r.lines.some((l) => l.includes("완료"))).toBe(false);
       expect(readAssignments(r.home).some((a) => a.kind === "completed")).toBe(false);
     });
+});
+
+describe("autopilot check-off: 산출물 before a path, a particle after a folder's slash", () => {
+  test("산출물 marks the path after it unless a verb that reads follows", () => {
+    expect(autoCheckable("~/.dori/out/a.md 를 읽고 정리. 산출물: ~/.dori/out/b.md")).toBe(true);
+    expect(autoCheckable("~/.dori/out/a.md 를 읽고 정리. 산출물은 ~/.dori/out/b.md")).toBe(true);
+    expect(autoCheckable("비도 산출물 ~/.dori/out/v.mp4 를 검수하고 ~/.dori/out/c.md 도 읽기")).toBe(false);
+    expect(autoCheckable("산출물 ~/.dori/out/v.mp4 를 읽고 ~/.dori/out/c.md 와 대조")).toBe(false);
+    expect(autoCheckable("~/.dori/out/a.md 와 ~/.dori/out/b.md 를 읽고 정리")).toBe(false);
+    expect(autoCheckable("~/.dori/out/plan.md 콘티로 검토본을 ~/.dori/out/v/에 만들어줘")).toBe(true);
+  });
+
+  const labelled = (o: string) => `${o}/in.md를 읽고 정리. 산출물 ${o}/b.md`;
+  test("a fresh 산출물 output with a stale input is checked off", async () => {
+    const r = await finish(labelled, (o) => {
+      touch(`${o}/in.md`, STALE);
+      touch(`${o}/b.md`, FRESH);
+    });
+    expect(r.text()).toBe(roadmap(labelled(r.out)).replace("- [ ] ", "- [x] "));
+    expect(readAssignments(r.home).map((a) => a.kind)).toEqual(["delegate", "completed"]);
+  });
+
+  test("a missing 산출물 output stays open", async () => {
+    const r = await finish(labelled, (o) => touch(`${o}/in.md`, STALE));
+    expect(r.text()).toBe(roadmap(labelled(r.out)));
+    expect(readAssignments(r.home).some((a) => a.kind === "completed")).toBe(false);
+  });
+
+  test("a folder output written …/폴더/에 만들어줘 is checked off by a new file in it", async () => {
+    const first = (o: string) => `${o}/plan.md 콘티로 검토본을 ${o}/v/에 만들어줘`;
+    const r = await finish(first, (o) => {
+      touch(`${o}/plan.md`, STALE);
+      mkdirSync(`${o}/v`);
+      touch(`${o}/v/final.mp4`, FRESH);
+    });
+    expect(r.text()).toBe(roadmap(first(r.out)).replace("- [ ] ", "- [x] "));
+    expect(r.lines[0]).toBe(`[AUTOPILOT 완료] endo rep: ${first(r.out)} -> [x] (${r.out}/v/)`);
+  });
 });
