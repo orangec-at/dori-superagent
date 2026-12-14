@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DELEGATE_EXIT, delegate } from "../src/agents.ts";
@@ -35,19 +35,23 @@ const log = (dir: string) =>
 
 const BIDO = [...AGENTS, { name: "bido", host: "", profile: "bido", role: "video", description: "" }];
 
-async function detached(env: Record<string, string>, argv: string[]) {
+async function detached(
+  env: Record<string, string>,
+  argv: string[],
+  result: ExecResult = { code: 0, stdout: "", stderr: "" },
+) {
   const { d } = setup();
   writeFileSync(join(d.store.root, "agents.json"), JSON.stringify(BIDO));
-  const rec = runner({ code: 0, stdout: "", stderr: "" });
+  const rec = runner(result);
   const out: string[] = [];
-  const l = console.log;
-  console.log = (...a: unknown[]) => void out.push(a.join(" "));
+  const [l, e] = [console.log, console.error];
+  console.log = console.error = (...a: unknown[]) => void out.push(a.join(" "));
   try {
     const run = { ...d, exec: rec.exec, now: () => NOW };
     const code = await runDelegate(run, parse(["delegate", "bido", "--detach", ...argv]), "bido", undefined, env);
     return { d, rec, out, code, argv: rec.calls[0]?.argv ?? [] };
   } finally {
-    console.log = l;
+    [console.log, console.error] = [l, e];
   }
 }
 
@@ -139,4 +143,36 @@ test("the start line carries the pid and the log gets DELEGATE_STARTED first", a
     pid: 4242,
   });
   expect(said).toEqual(["DELEGATE_STARTED bido pid=4242"]);
+});
+
+test("dori delegate --detach makes a relative --text-file absolute and refuses what would only fail inside the unit", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dori-rel-"));
+  writeFileSync(join(dir, "brief.txt"), "지시");
+  const cwd = process.cwd();
+  process.chdir(dir);
+  try {
+    const { argv } = await detached({ PATH: "/usr/bin" }, ["--text-file", "brief.txt"]);
+    expect(argv[argv.indexOf("--text-file") + 1]).toBe(join(realpathSync(dir), "brief.txt"));
+  } finally {
+    process.chdir(cwd);
+  }
+  await expect(detached({}, ["--text", "x", "--mission", "a b"])).rejects.toThrow("--mission must match");
+  const { d } = setup();
+  writeFileSync(join(d.store.root, "agents.json"), JSON.stringify(AGENTS));
+  await expect(runDelegate(d, parse(["delegate", "nobody", "--detach", "--text", "x"]), "nobody")).rejects.toThrow(
+    "no agent nobody",
+  );
+  await expect(runDelegate(d, parse(["delegate", "endo", "--text", "x", "--text-file", "f"]), "endo")).rejects.toThrow(
+    "not both",
+  );
+});
+
+test("dori delegate --detach reports a systemd-run failure and exits 1", async () => {
+  const { code, out } = await detached({}, ["--text", "x"], {
+    code: 1,
+    stdout: "",
+    stderr: "Failed to connect to bus",
+  });
+  expect(code).toBe(1);
+  expect(out).toEqual(["DELEGATE_FAILED bido: systemd-run exited 1: Failed to connect to bus"]);
 });
