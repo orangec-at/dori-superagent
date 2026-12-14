@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { asks } from "./asks.ts";
-import { tailJson } from "./board-agents.ts";
+import { tailJson } from "./running-delegations.ts";
 import { chatTail } from "./board-chat.ts";
 import { taskTitle } from "./board-live.ts";
 import type { Store } from "./store.ts";

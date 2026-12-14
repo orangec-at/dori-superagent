@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DELEGATE_EXIT, delegate } from "../src/agents.ts";
-import { runningDelegations } from "../src/board-agents.ts";
+import { runningDelegations } from "../src/running-delegations.ts";
 import { runDelegate } from "../src/cli-agents.ts";
 import { parse } from "../src/cli-args.ts";
 import type { Exec, ExecResult } from "../src/runtime/exec.ts";

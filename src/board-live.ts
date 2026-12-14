@@ -3,7 +3,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import type { Agent } from "./agents.ts";
 import { readAssignments } from "./autopilot-store.ts";
-import { tailJson } from "./board-agents.ts";
+import { tailJson } from "./running-delegations.ts";
 import { agentsOrNone } from "./board-avatars.ts";
 import { botLabel, DELEGATION_TAIL_BYTES, decodeEscapes } from "./board-bots.ts";
 import type { GatewayLookup, GatewaySeen } from "./board-gateway.ts";

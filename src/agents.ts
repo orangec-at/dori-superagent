@@ -5,6 +5,7 @@ import { classifyFailure, type Failure, type FailureKind, RETRY_DELAYS_MS, RETRY
 import { grokPollMs, grokRun } from "./grokbot.ts";
 import { Refusal } from "./refusal.ts";
 import type { Exec, ExecResult } from "./runtime/exec.ts";
+import { procStart } from "./self-update-restart.ts";
 import { KEY_RE } from "./store-types.ts";
 
 import { type Agent, agentsPath, loadAgents } from "./agents-registry.ts";
@@ -96,7 +97,8 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
   const pid = o.pid ?? process.pid;
   appendFileSync(
     join(o.home, "delegate-runs.jsonl"),
-    `${JSON.stringify({ ...start, until: new Date(at + o.timeoutMs).toISOString(), pid })}\n`,
+    // `start` (the pid's start time) lets `dori lead rotate` tell this process from a later one that got the same pid.
+    `${JSON.stringify({ ...start, until: new Date(at + o.timeoutMs).toISOString(), pid, start: procStart(pid) })}\n`,
   );
   o.say?.(`DELEGATE_STARTED ${name} pid=${pid}`);
   // A signal stops the agent and still writes the end line, so the board and --wait-idle do not wait on a dead run.
