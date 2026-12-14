@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { dirname } from "node:path";
 import { leadCommand } from "./cli-up.ts";
+import { agentPids, heldDelegations, leadAgent } from "./lead-agent-pids.ts";
 import { shq } from "./delivery.ts";
 import type { DutyEvent } from "./duty.ts";
 import type { Deps } from "./harness.ts";
@@ -106,19 +107,13 @@ const notify = (d: Deps, c: LeadRotationConfig, now: number, line: string, file:
     void runHook(d, "onLeadRotation", { key: "lead", text: line, evidence: file });
 };
 
-/** The pids of the agent processes in front of the pane. */
-const agentPids = (probe: Probe, agent: string): number[] =>
-  (probe.foreground ?? [])
-    .filter((p) => p.name === agent || basename(p.argv[0] ?? "") === agent)
-    .flatMap((p) => (p.pid === undefined ? [] : [p.pid]));
-
 /**
  * Stops the agent in front of the lead pane and starts `dori up`'s lead command there with the handoff as first message,
  * then waits for the new agent to appear: typing the command succeeds even when the shell refuses to run it, and a
  * rotation that only typed it would leave the lead pane with no agent and the inbox held, with no notice.
  */
 async function swap(d: Deps, lead: SessionRef, probe: Probe, file: string, procs: Procs): Promise<void> {
-  const agent = basename(d.agentCmd.split(" ")[0] ?? d.agentCmd);
+  const agent = leadAgent(d);
   const pids = agentPids(probe, agent);
   if (pids.length === 0) throw new Error(`no ${agent} process in front of the lead pane ${refText(lead)}`);
   // Built before the kill: a bad config.json must fail the rotation while the old lead is still running.
@@ -155,6 +150,15 @@ async function finishHandoff(
   const quiet = (s: Partial<LeadSession>) =>
     writeSession(root, { ref: pane, startedAt: now, ...readSession(root), ...s, quietUntil: now + QUIET_MS });
   if (written && probe.status === "idle") {
+    // A delegation under the lead's agent dies with it: wait for it until handoffMinutes, then rotate and name it.
+    const held = heldDelegations(d, probe, procs);
+    const named = `위임 ${held.length}개`;
+    const heldPids = `(pid ${held.map((h) => h.pid).join(", ")})`;
+    if (held.length > 0 && now - r.at < c.handoffMinutes * 60_000) {
+      const line = `[LEAD ROTATE WAITING] ${pane}: ${named} 진행 중${heldPids}`;
+      logRotation(root, now, line);
+      return [{ pane, action: "lead-rotate-waiting", detail: line }];
+    }
     try {
       await swap(d, lead, probe, r.file, procs);
     } catch (e) {
@@ -167,8 +171,9 @@ async function finishHandoff(
     }
     clearRotation(root);
     writeSession(root, { ref: pane, startedAt: now, quietUntil: now + QUIET_MS });
-    notify(d, c, now, `[LEAD ROTATED] ${pane}: ${r.reason}; handoff ${r.file}`, r.file);
-    return [{ pane, action: "lead-rotated", detail: `${r.reason}; handoff ${r.file}` }];
+    const cut = held.length > 0 ? `; ${named} 끊김${heldPids}` : "";
+    notify(d, c, now, `[LEAD ROTATED] ${pane}: ${r.reason}${cut}; handoff ${r.file}`, r.file);
+    return [{ pane, action: "lead-rotated", detail: `${r.reason}${cut}; handoff ${r.file}` }];
   }
   if (now - r.at < c.handoffMinutes * 60_000) return [];
   clearRotation(root);

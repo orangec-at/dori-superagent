@@ -135,6 +135,13 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                 [--wait-idle [--wait-timeout S]] first wait until that bot has no delegation running (checked every
                                               10s, one WAITING_IDLE line); DELEGATE_WAIT_TIMEOUT exit 124 after S
                                               (default 7200s)
+                [--text-file F]               the instruction from file F instead of --text or stdin
+                [--detach]                    run it as a systemd user service (systemd-run --user, outlives the
+                                              lead's session) and return at once with DELEGATE_DETACHED <name>
+                                              unit=U log=L; the text goes by file, never on the command line;
+                                              stop it with systemctl --user stop U. Every run writes a start line
+                                              with its pid; a detached one prints DELEGATE_STARTED <name> pid=N first;
+                                              SIGTERM/SIGINT end it as DELEGATE_KILLED (exit 143, outcome killed)
   dori grok create <name> --job J [--timeout S]
                                               ask the first Grok Bot to make a new bot with its own webhook routine;
                                               once ~/.dori-grok/<name>.env exists, print AGENT_ENTRY <agents.json entry>
@@ -164,6 +171,7 @@ const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
   "consumed",
   "clear",
   "wait-idle",
+  "detach",
 ]);
 
 export function parse(argv: readonly string[]): Args {
