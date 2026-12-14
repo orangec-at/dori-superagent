@@ -1,6 +1,7 @@
 import { autopilotTick } from "./autopilot.ts";
 import { startNow } from "./autostart.ts";
 import { COST_SCREEN_LINES, limitFor, loadBudgets, noteCost } from "./budget.ts";
+import { pruneDelegateFiles } from "./delegate-files.ts";
 import { DeliveryUncertain, failureDetail } from "./delivery.ts";
 import type { Deps } from "./harness.ts";
 import { runHook } from "./hooks.ts";
@@ -150,6 +151,13 @@ export async function dutyTick(d: Deps): Promise<DutyEvent[]> {
     events.push(...(await startNow(d, "autostart on a duty pass")).map((t) => ({ action: "autostart", detail: t })));
   } catch (e) {
     events.push({ action: "autostart-failed", detail: failureDetail(e) });
+  }
+  try {
+    const removed = pruneDelegateFiles(d.store.root, d.now());
+    if (removed.length > 0)
+      events.push({ action: "delegate-files-pruned", detail: `${removed.length} file(s) of finished --detach runs` });
+  } catch (e) {
+    events.push({ action: "delegate-files-prune-failed", detail: failureDetail(e) });
   }
   const count = (pred: (a: string) => boolean) => events.filter((e) => pred(e.action)).length;
   d.usage.touch();

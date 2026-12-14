@@ -156,6 +156,9 @@ async function finishHandoff(
     const heldPids = `(pid ${held.map((h) => h.pid).join(", ")})`;
     if (held.length > 0 && now - r.at < c.handoffMinutes * 60_000) {
       const line = `[LEAD ROTATE WAITING] ${pane}: ${named} 진행 중${heldPids}`;
+      // The duty loop passes every minute or so: only a change in what it waits for is logged and reported.
+      if (r.waiting === line) return [];
+      writeRotation(root, { ...r, waiting: line });
       logRotation(root, now, line);
       return [{ pane, action: "lead-rotate-waiting", detail: line }];
     }

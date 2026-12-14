@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { delegate } from "../src/agents.ts";
-import { runningDelegations } from "../src/board-agents.ts";
+import { runningDelegations } from "../src/running-delegations.ts";
 import { appendChat } from "../src/board-chat.ts";
 import { boardState } from "../src/board-state.ts";
 import type { ExecResult } from "../src/runtime/exec.ts";
