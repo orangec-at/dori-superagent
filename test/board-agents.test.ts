@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { delegate } from "../src/agents.ts";
 import { runningDelegations } from "../src/board-agents.ts";
@@ -175,4 +176,15 @@ test("the 에이전트 tab lists every agent with 기록 없음 for what nothing
   expect(html).toContain(`<details class="ag" data-agent="lane:quiet">`);
   expect(row("muse")).not.toContain("기록 열기");
   expect(await (await fetch(`${url}/`, { headers: tailnet() })).text()).toContain(`href="/?tab=agent">에이전트 3</a>`);
+});
+
+test("a killed delegation is not running", () => {
+  const home = mkdtempSync(join(tmpdir(), "dori-killed-"));
+  const run = { at: iso(NOW), agent: "bido", text: "영상", until: iso(NOW + HOUR), pid: 200 };
+  writeFileSync(join(home, "delegate-runs.jsonl"), jsonl([run]));
+  writeFileSync(
+    join(home, "delegations.jsonl"),
+    jsonl([{ ...run, outcome: "killed", code: null, endedAt: iso(NOW + MIN) }]),
+  );
+  expect(runningDelegations(home)).toEqual([]);
 });

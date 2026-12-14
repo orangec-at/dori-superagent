@@ -77,7 +77,7 @@ export function tailJson(path: string): Record<string, unknown>[] {
     });
 }
 
-export type RunningDelegation = { at: string; agent: string; text: string; until: number };
+export type RunningDelegation = { at: string; agent: string; text: string; until: number; pid?: number | undefined };
 
 /**
  * Delegations started (delegate-runs.jsonl) whose end (the delegations.jsonl line with the same at and agent) is not
@@ -92,11 +92,11 @@ export function runningDelegations(home: string): RunningDelegation[] {
   const cut = existsSync(path) && statSync(path).size > DELEGATION_TAIL_BYTES && ends.length > 0;
   const oldest = cut ? Math.min(...ends.map((d) => Date.parse(d.at))) : Number.NEGATIVE_INFINITY;
   return tailJson(join(home, "delegate-runs.jsonl")).flatMap((v) => {
-    const [at, agent, until] = [v["at"], v["agent"], Date.parse(String(v["until"]))];
+    const [at, agent, until, pid] = [v["at"], v["agent"], Date.parse(String(v["until"])), v["pid"]];
     if (typeof at !== "string" || typeof agent !== "string" || Number.isNaN(until) || ended.has(`${agent} ${at}`))
       return [];
     if (!(Date.parse(at) >= oldest)) return [];
-    return [{ at, agent, text: String(v["text"] ?? ""), until }];
+    return [{ at, agent, text: String(v["text"] ?? ""), until, pid: typeof pid === "number" ? pid : undefined }];
   });
 }
 

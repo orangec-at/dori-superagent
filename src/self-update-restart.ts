@@ -1,4 +1,5 @@
 // Restarting a loop pane after a self-update: SIGTERM, wait for the pass to end, SIGKILL a hung one, start it again.
+import { readFileSync } from "node:fs";
 import { LOOP_COMMANDS } from "./cli-up.ts";
 import { shq } from "./delivery.ts";
 import type { Deps } from "./harness.ts";
@@ -9,6 +10,8 @@ export type Procs = {
   readonly kill: (pid: number, signal?: "SIGTERM" | "SIGKILL") => void;
   readonly alive: (pid: number) => boolean;
   readonly sleep: (ms: number) => Promise<void>;
+  /** The parent's pid, undefined when the process is gone (lead rotation traces delegations to the lead's agent). */
+  readonly parentOf?: (pid: number) => number | undefined;
 };
 
 export const realProcs: Procs = {
@@ -22,6 +25,16 @@ export const realProcs: Procs = {
     }
   },
   sleep: (ms) => Bun.sleep(ms),
+  parentOf: (pid) => {
+    try {
+      // /proc/<pid>/stat: `pid (comm) state ppid ...`; comm may hold spaces and parentheses, so split after the last ")".
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+      return Number.isInteger(ppid) ? ppid : undefined;
+    } catch {
+      return undefined;
+    }
+  },
 };
 
 /**
