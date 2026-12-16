@@ -26,6 +26,8 @@ test("a document's page is versioned by that document only: a board change leave
   expect(list).toMatchObject({ scope: "docs:", polled: list.v });
   expect(now.scope).toBeNull();
 
+  const record = await seen(b.url, "tab=docs&c=lead");
+  expect(record.scope).toBeNull();
   b.store.saveItem({
     id: "other",
     title: "다른 일",
@@ -41,9 +43,21 @@ test("a document's page is versioned by that document only: a board change leave
   expect(await seen(b.url, `tab=docs&d=${ID}`)).toEqual(before);
   expect(await seen(b.url, "tab=docs")).toEqual(list);
   expect((await seen(b.url, "tab=now")).v).not.toBe(now.v);
+  expect((await seen(b.url, "tab=docs&c=lead")).v).not.toBe(record.v);
 
   addDoc(b.home, "# 둘째 판\n", { title: "계획", name: "plan.md", id: ID }, NOW + 60_000);
   const after = await seen(b.url, `tab=docs&d=${ID}`);
+  expect(after.v).not.toBe(before.v);
+  expect(after.polled).toBe(after.v);
+});
+
+test("a project's filtered list moves when another project's document brings a new project chip", async () => {
+  const b = start();
+  addDoc(b.home, "a", { title: "a", name: "a.md", id: "2026-12-16-a", project: "coupas" }, NOW);
+  const before = await seen(b.url, "tab=docs&p=coupas");
+  expect(before.scope).toBe("docs:coupas");
+  addDoc(b.home, "b", { title: "b", name: "b.md", id: "2026-12-16-b", project: "dori" }, NOW);
+  const after = await seen(b.url, "tab=docs&p=coupas");
   expect(after.v).not.toBe(before.v);
   expect(after.polled).toBe(after.v);
 });

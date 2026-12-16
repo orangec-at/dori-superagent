@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { View } from "./board-list-html.ts";
 import { type Picture, stageAssets, swapAssets } from "./doc-assets.ts";
 import { Refusal } from "./refusal.ts";
 
@@ -22,8 +23,12 @@ const TITLE_MAX = 200;
 const KST = 9 * 3_600_000;
 
 export const isDocId = (id: string): boolean => ID.test(id);
-/** What a 문서 tab page shows and reloads for (board-version.ts): `doc:<id>` for an opened one, `docs:<p>` for the list. */
-export const docsScope = (p: string | null, d: string | null): string => (d ? `doc:${d}` : `docs:${p ?? ""}`);
+/**
+ * What a 문서 tab page shows and reloads for (board-version.ts): `doc:<id>` for an opened one, `docs:<p>` for the list.
+ * Null for a page that opened a record or a mission over the tab: it shows (and reloads for) the board.
+ */
+export const docsScope = ({ tab, c, m, p, d }: View): string | null =>
+  tab !== "docs" || c || m ? null : d ? `doc:${d}` : `docs:${p ?? ""}`;
 const dir = (home: string): string => join(home, "docs");
 
 function unquote(v: string): string {
