@@ -11,7 +11,7 @@ import type { MachinesFile } from "./machines-collect.ts";
 import { askAside } from "./board-office-hq.ts";
 import { OFFICE_STYLE, officeTab } from "./board-office-html.ts";
 import { DOCS_STYLE, docPane, docsTab } from "./board-docs-html.ts";
-import type { DocsView } from "./docs.ts";
+import { type DocsView, docsScope } from "./docs.ts";
 import type { VaultView } from "./board-vault.ts";
 import { VAULT_STYLE, vaultPane, vaultTab } from "./board-vault-html.ts";
 import type { Idea } from "./board-ideas.ts";
@@ -199,7 +199,7 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
 <meta name="theme-color" content="#12181a" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)"><script>${THEME_SCRIPT}</script>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="도리 보드"><meta name="board-version" content="${esc(o.version)}">
+<meta name="apple-mobile-web-app-title" content="도리 보드"><meta name="board-version" content="${esc(o.version)}">${o.view.tab === "docs" ? `<meta name="board-scope" content="${esc(docsScope(o.view.p, o.view.d))}">` : ""}
 ${
   docView
     ? `<link rel="manifest" href="/docs.webmanifest"><link rel="apple-touch-icon" href="/docs-icon-180.png">

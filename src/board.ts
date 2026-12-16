@@ -212,7 +212,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         const state = boardState(store, now);
         const html = boardHtml(threadOf(store, state, view.c ?? "lead"), state, now, {
           token: "code" in w ? null : tokenFor(w.id),
-          version: versions.of(state),
+          version: versions.page(state, view),
           view,
           links: view.tab === "map" ? readLinks(store.root) : null,
           live: await tabLive(view.tab, store, now, o.office),
@@ -231,7 +231,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       // A document's picture or HTML frame is read under the same check as the 문서 tab on `/`: a GET from a known host.
       if (url.pathname.startsWith("/docs/")) return docsResponse(store.root, url);
       if (url.pathname === "/api/version")
-        return Response.json({ v: versions.polled() }, { headers: SECURITY_HEADERS });
+        return Response.json({ v: versions.polled(url.searchParams.get("scope")) }, { headers: SECURITY_HEADERS });
       const api = READ_API[url.pathname];
       if (api) {
         const w = await auth.writer(req);

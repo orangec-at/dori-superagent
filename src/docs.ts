@@ -22,6 +22,8 @@ const TITLE_MAX = 200;
 const KST = 9 * 3_600_000;
 
 export const isDocId = (id: string): boolean => ID.test(id);
+/** What a 문서 tab page shows and reloads for (board-version.ts): `doc:<id>` for an opened one, `docs:<p>` for the list. */
+export const docsScope = (p: string | null, d: string | null): string => (d ? `doc:${d}` : `docs:${p ?? ""}`);
 const dir = (home: string): string => join(home, "docs");
 
 function unquote(v: string): string {

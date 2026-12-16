@@ -6,6 +6,9 @@
   const LIVE_MS = 30_000;
   const BUSY_MS = 30_000;
   let version = document.querySelector('meta[name="board-version"]')?.getAttribute("content") ?? "";
+  // A 문서 tab page asks only about what it shows (the opened document, or the list), not every board change.
+  const scope = document.querySelector('meta[name="board-scope"]')?.getAttribute("content");
+  const versionUrl = scope ? `/api/version?scope=${encodeURIComponent(scope)}` : "/api/version";
   const news = document.getElementById("news");
   const box = document.querySelector(".composer textarea");
   let touched = 0;
@@ -330,7 +333,7 @@
     if (document.hidden || document.querySelector("[data-sheet]")) return;
     let next = version;
     try {
-      const res = await fetch("/api/version", { cache: "no-store" });
+      const res = await fetch(versionUrl, { cache: "no-store" });
       if (res.ok) next = (await res.json()).v ?? version;
     } catch {
       return; // offline for a moment: the next tick tries again
