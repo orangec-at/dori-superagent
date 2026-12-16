@@ -1,4 +1,5 @@
 // Restarting a loop pane after a self-update: SIGTERM, wait for the pass to end, SIGKILL a hung one, start it again.
+import { readFileSync } from "node:fs";
 import { LOOP_COMMANDS } from "./cli-up.ts";
 import { shq } from "./delivery.ts";
 import type { Deps } from "./harness.ts";
@@ -9,7 +10,24 @@ export type Procs = {
   readonly kill: (pid: number, signal?: "SIGTERM" | "SIGKILL") => void;
   readonly alive: (pid: number) => boolean;
   readonly sleep: (ms: number) => Promise<void>;
+  /** The parent's pid, undefined when the process is gone (lead rotation traces delegations to the lead's agent). */
+  readonly parentOf?: (pid: number) => number | undefined;
+  /** The process's start time (see procStart), so a reused pid is not taken for the process recorded under it. */
+  readonly startOf?: (pid: number) => string | undefined;
 };
+
+/** /proc/<pid>/stat: `pid (comm) state ppid ...`; comm may hold spaces and parentheses, so fields are split after the last ")". */
+const statFields = (pid: number): string[] | undefined => {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  } catch {
+    return undefined;
+  }
+};
+
+/** The process's start time in clock ticks since boot (stat field 22); undefined when it is gone or there is no /proc. */
+export const procStart = (pid: number): string | undefined => statFields(pid)?.[19];
 
 export const realProcs: Procs = {
   kill: (pid, signal = "SIGTERM") => process.kill(pid, signal),
@@ -22,6 +40,11 @@ export const realProcs: Procs = {
     }
   },
   sleep: (ms) => Bun.sleep(ms),
+  parentOf: (pid) => {
+    const ppid = Number(statFields(pid)?.[1]);
+    return Number.isInteger(ppid) ? ppid : undefined;
+  },
+  startOf: procStart,
 };
 
 /**

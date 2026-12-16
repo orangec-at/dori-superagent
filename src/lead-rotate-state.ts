@@ -78,7 +78,15 @@ export type LeadSession = { ref: string; startedAt: number; tokens?: number; bas
  * A rotation in progress. `due`: asked for (`dori lead rotate --now`), waiting for the lead to be idle. `handoff`: the
  * lead was asked to write `file`; its inbox is held until the new session starts or the wait times out.
  */
-export type Rotation = { phase: "due" | "handoff"; ref: string; at: number; reason: string; file?: string };
+/** `waiting`: the last `[LEAD ROTATE WAITING]` line logged, so the same wait is logged once, not on every pass. */
+export type Rotation = {
+  phase: "due" | "handoff";
+  ref: string;
+  at: number;
+  reason: string;
+  file?: string;
+  waiting?: string;
+};
 
 const dir = (root: string): string => join(root, "lead");
 const sessionPath = (root: string): string => join(dir(root), "session.json");

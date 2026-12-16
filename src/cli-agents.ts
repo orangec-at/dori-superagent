@@ -1,4 +1,5 @@
-import { dirname } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { agentLine, agentsPath, DELEGATE_EXIT, type Delegation, delegate, loadAgents } from "./agents.ts";
 import { syncAvatars } from "./board-avatars.ts";
 import { runLinks } from "./cli-board.ts";
@@ -7,6 +8,7 @@ import { botActivity, delegateRuns } from "./autopilot-store.ts";
 import { hostPath } from "./grokbot.ts";
 import type { Deps } from "./harness.ts";
 import { Refusal } from "./refusal.ts";
+import { KEY_RE } from "./store-types.ts";
 import { onHost } from "./runtime/exec.ts";
 
 /** `dori agents [map|avatars]`: the bots agents.json lists, the board's 연결 tab, or their pictures. */
@@ -72,16 +74,88 @@ async function waitIdle(
   }
 }
 
-/** `dori delegate <name> --text T [--timeout S] [--mission ID] [--wait-idle [--wait-timeout S]]`. */
+/** The instruction: the file --text-file names, else --text or stdin. */
+async function instruction(a: Args): Promise<string> {
+  const file = one(a, "text-file");
+  if (file === undefined) return textOf(a);
+  if (one(a, "text") !== undefined) throw new Refusal("give --text or --text-file, not both");
+  const text = readFileSync(file, "utf8");
+  if (!text.trim()) throw new Refusal(`the instruction file ${file} is empty`);
+  return text;
+}
+
+/**
+ * `--detach`: the same delegation as a systemd user service (never `--scope`, which stays in the caller's process tree
+ * and dies with the lead's session). The text goes by file so the unit's ExecStart never holds it; only PATH and
+ * DORI_HOME are passed, never a secret. Prints `DELEGATE_DETACHED <name> unit=U log=L` and returns at once.
+ */
+async function detach(
+  d: Deps,
+  a: Args,
+  name: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
+  const home = d.store.root;
+  // Checked here: once detached, a wrong name or mission would only fail inside the unit's log.
+  if (!loadAgents(home).some((b) => b.name === name)) throw new Refusal(`no agent ${name} in ${agentsPath(home)}`);
+  const mission = one(a, "mission");
+  if (mission !== undefined && !KEY_RE.test(mission)) throw new Refusal(`--mission must match ${KEY_RE}`);
+  const unit = `dori-delegate-${name}-${d.now()}`;
+  const given = one(a, "text-file");
+  // The unit runs in DORI_HOME, so a relative path is made absolute against this cwd.
+  const file = given === undefined ? join(home, "delegate-texts", `${unit}.txt`) : resolve(given);
+  if (given === undefined) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, await textOf(a), { mode: 0o600 });
+  } else await instruction(a);
+  const log = join(home, "delegate-logs", `${unit}.log`);
+  mkdirSync(dirname(log), { recursive: true });
+  const inner = ["delegate", name, "--text-file", file, "--timeout", String(timeoutMs(a) / 1000)];
+  for (const flag of ["mission", "wait-timeout"]) {
+    const v = one(a, flag);
+    if (v !== undefined) inner.push(`--${flag}`, v);
+  }
+  if (one(a, "wait-idle") !== undefined) inner.push("--wait-idle");
+  const r = await d.exec("systemd-run", [
+    "--user",
+    "--collect",
+    "--unit",
+    unit,
+    "-p",
+    `StandardOutput=append:${log}`,
+    "-p",
+    `StandardError=append:${log}`,
+    "--setenv",
+    `PATH=${env["PATH"] ?? ""}`,
+    "--setenv",
+    `DORI_HOME=${home}`,
+    "--working-directory",
+    home,
+    "--",
+    process.execPath,
+    join(import.meta.dir, "cli.ts"),
+    ...inner,
+  ]);
+  if (r.code !== 0) {
+    console.error(`DELEGATE_FAILED ${name}: systemd-run exited ${r.code}: ${(r.stderr || r.stdout).trim()}`);
+    return 1;
+  }
+  console.log(`DELEGATE_DETACHED ${name} unit=${unit} log=${log}`);
+  return 0;
+}
+
+/** `dori delegate <name> --text T|--text-file F [--timeout S] [--mission ID] [--wait-idle [--wait-timeout S]] [--detach]`. */
 export async function runDelegate(
   d: Deps,
   a: Args,
   x: string | undefined,
   wait?: (ms: number) => Promise<void>,
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<number> {
   const name = need(x, "agent name");
+  if (one(a, "detach") !== undefined) return detach(d, a, name, env);
   const ms = timeoutMs(a);
-  const text = await textOf(a);
+  const text = await instruction(a);
   const mission = one(a, "mission");
   if (one(a, "wait-idle") !== undefined) {
     const limit = Number(one(a, "wait-timeout") ?? "7200");
@@ -95,6 +169,8 @@ export async function runDelegate(
     home: d.store.root,
     timeoutMs: ms,
     now: d.now,
+    // Under systemd (a --detach run, INVOCATION_ID set) the log gets a first line at once; a plain run prints as before.
+    ...(env["INVOCATION_ID"] ? { say: (line: string) => console.error(line) } : {}),
     ...(mission !== undefined ? { mission } : {}),
   });
   return printDelegation(name, r);
