@@ -384,6 +384,39 @@
     for (const f of document.querySelectorAll("iframe.oui")) tellFrame(f.contentWindow);
   });
 
+  // 앱으로 설치: the service worker (/sw.js, caches nothing) makes the board installable. Chrome on Android hands over
+  // beforeinstallprompt and the button opens its install sheet; iPhone Safari has no such event, so the button shows
+  // the two lines on 공유 -> 홈 화면에 추가. Already installed, or neither: the button stays hidden.
+  navigator.serviceWorker?.register("/sw.js").catch((e) => console.warn("service worker not registered", e));
+  const installButton = document.querySelector(".ins");
+  const installNote = document.querySelector(".ins-ios");
+  const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  let installPrompt = null;
+  if (installButton && !installed) {
+    if (ios) installButton.hidden = false;
+    addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      installPrompt = e;
+      installButton.hidden = false;
+    });
+    addEventListener("appinstalled", () => {
+      installButton.hidden = true;
+    });
+    installButton.addEventListener("click", async () => {
+      if (!installPrompt) {
+        if (installNote) installNote.hidden = !installNote.hidden;
+        return;
+      }
+      installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      installPrompt = null;
+      if (outcome === "accepted") installButton.hidden = true;
+    });
+  }
+
   setInterval(poll, POLL_MS);
   document.addEventListener("visibilitychange", poll);
 
