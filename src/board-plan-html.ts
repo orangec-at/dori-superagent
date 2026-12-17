@@ -12,7 +12,7 @@ export const PLAN_STYLE = `@media (max-width:767px){body:not(.has-c) .app.pl .pa
 .plt th{font-size:var(--fs-xs);font-weight:600;padding:4px 1px;color:#55524b}
 .plt td{height:64px;border:1px solid #ddd6c7;position:relative;background:#fffdf8;vertical-align:bottom;padding:0}
 .plt td.n{width:190px;font-size:var(--fs-sm);font-weight:700;padding-left:6px;vertical-align:middle;background:transparent;border:0;white-space:nowrap;touch-action:pan-x}
-.plt td.n a{color:var(--text)}.plt td.n a span{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.plt td.n a{color:var(--text);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.plt td.n a span{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
 .plt tr.top td{border-top:3px solid #1f1d1a}.plt tr.drag{opacity:.5}
 .plt .pc{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
 .plt .b{position:absolute;left:4px;right:4px;bottom:4px;border-radius:5px;max-height:calc(100% - 8px)}
@@ -68,7 +68,7 @@ function row(p: PlanProject, i: number, plan: Plan, days: string[], w: number, t
       )}</td>`;
     })
     .join("");
-  return `<tr${i === 0 ? ' class="top"' : ""} data-id="${esc(p.id)}"><td class="n"><a href="${hrefOf(w, p.id)}"><span style="background:${p.color}"></span>${i + 1}. ${esc(p.name)}</a><span class="pud">${step(i - 1, "▲", "위로")}${step(i + 1, "▼", "아래로")}</span></td>${cells}</tr>`;
+  return `<tr${i === 0 ? ' class="top"' : ""} data-id="${esc(p.id)}"><td class="n"><a href="${hrefOf(w, p.id)}" draggable="false"><span style="background:${p.color}"></span>${i + 1}. ${esc(p.name)}</a><span class="pud">${step(i - 1, "▲", "위로")}${step(i + 1, "▼", "아래로")}</span></td>${cells}</tr>`;
 }
 
 /** The open project's name, color and 끝 날짜, and its removal. */

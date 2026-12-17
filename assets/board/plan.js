@@ -9,7 +9,7 @@
   let timer = 0;
   let moved = false;
   const begin = (tr) => {
-    drag = { tr };
+    drag = { tr, from: rows().indexOf(tr) };
     tr.classList.add("drag");
     navigator.vibrate?.(20);
   };
@@ -29,23 +29,31 @@
   const end = async () => {
     clearTimeout(timer);
     if (!drag) return;
-    const { tr } = drag;
+    const { tr, from } = drag;
     drag = null;
     moved = true;
+    const to = rows().indexOf(tr);
+    if (to === from) {
+      tr.classList.remove("drag");
+      return;
+    }
     const body = new URLSearchParams({
       csrf: table.dataset.csrf ?? "",
       action: "move",
       id: tr.dataset.id ?? "",
-      to: String(rows().indexOf(tr)),
+      to: String(to),
       w: table.dataset.w ?? "0",
     });
-    await fetch("/plan", { method: "POST", body, credentials: "same-origin" });
+    const res = await fetch("/plan", { method: "POST", body, credentials: "same-origin" }).catch(() => null);
+    if (!res?.ok) alert("순서를 저장하지 못했어요. 화면을 새로 고칠게요.");
     location.reload();
   };
   for (const name of table.querySelectorAll("tr[data-id] td.n")) {
     const tr = name.parentElement;
+    name.addEventListener("dragstart", (e) => e.preventDefault());
     name.addEventListener("pointerdown", (e) => {
-      if (!table.dataset.csrf) return;
+      if (!table.dataset.csrf || e.target.closest(".pud")) return;
+      moved = false;
       const x0 = e.clientX;
       const y0 = e.clientY;
       if (e.pointerType === "mouse") {
@@ -56,17 +64,26 @@
         const up = () => {
           removeEventListener("pointermove", move);
           removeEventListener("pointerup", up);
+          removeEventListener("pointercancel", up);
           end();
         };
         addEventListener("pointermove", move);
         addEventListener("pointerup", up);
+        addEventListener("pointercancel", up);
         return;
       }
       timer = setTimeout(() => begin(tr), 450);
       const cancel = (m) => {
         if (!drag && Math.hypot(m.touches[0].clientX - x0, m.touches[0].clientY - y0) > 8) clearTimeout(timer);
       };
-      name.addEventListener("touchmove", cancel, { passive: true, once: true });
+      const done = () => {
+        name.removeEventListener("touchmove", cancel);
+        name.removeEventListener("touchend", done);
+        name.removeEventListener("touchcancel", done);
+      };
+      name.addEventListener("touchmove", cancel, { passive: true });
+      name.addEventListener("touchend", done);
+      name.addEventListener("touchcancel", done);
     });
     name.addEventListener("click", (e) => {
       if (moved) e.preventDefault();

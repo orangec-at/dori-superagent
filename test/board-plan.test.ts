@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readPlan } from "../src/board-plan.ts";
 import { post, start, tailnet, tokenOf } from "./board-setup.ts";
@@ -77,4 +77,18 @@ test("a project gets a ◆ 끝 날짜, is reordered, added, renamed and removed 
   expect(left.projects).toHaveLength(7);
   expect(left.cells).toEqual({});
   expect((await send({ action: "add", name: "", color: "#2563eb" })).status).toBe(400);
+});
+
+test("a broken file is the starting plan, a far week still renders, and too many or too long projects are refused", async () => {
+  const s = start();
+  mkdirSync(join(s.home, "plan"));
+  writeFileSync(join(s.home, "plan", "board.json"), "{not json");
+  expect(readPlan(s.home).projects).toHaveLength(7);
+  const far = await fetch(`${s.url}/?tab=plan&p=99999999999`, { headers: tailnet() });
+  expect(far.status).toBe(200);
+  const csrf = await tokenOf(s.url);
+  const add = (name: string) => post(s.url, "/plan", { csrf, action: "add", name, color: "#2563eb" }, tailnet());
+  expect((await add("가".repeat(41))).status).toBe(413);
+  for (let i = readPlan(s.home).projects.length; i < 30; i++) expect((await add(`p${i}`)).status).toBe(303);
+  expect((await add("하나 더")).status).toBe(409);
 });

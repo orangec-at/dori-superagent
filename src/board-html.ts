@@ -16,7 +16,7 @@ import type { VaultView } from "./board-vault.ts";
 import { VAULT_STYLE, vaultPane, vaultTab } from "./board-vault-html.ts";
 import type { Idea } from "./board-ideas.ts";
 import { IDEAS_STYLE, ideasPane, ideasTab } from "./board-ideas-html.ts";
-import type { Plan } from "./board-plan.ts";
+import { type Plan, weekOf } from "./board-plan.ts";
 import { PLAN_STYLE, planPane, planTab } from "./board-plan-html.ts";
 import type { Entry } from "./ledger.ts";
 import { LEDGER_STYLE, ledgerPane, ledgerTab } from "./board-ledger-html.ts";
@@ -197,7 +197,7 @@ ${open ? "" : flash}${body}</div></aside>
         : ideaView
           ? ideasPane(o.ideas ?? [], o.view.p, o.view.d, o.token, now)
           : planView && o.plan
-            ? planPane(o.plan, Number.parseInt(o.view.p ?? "0", 10) || 0, o.view.d, o.token, now)
+            ? planPane(o.plan, weekOf(o.view.p), o.view.d, o.token, now)
             : ledgerOn
               ? ledgerPane(o.ledger ?? [], o.view.d, now)
               : sheetView

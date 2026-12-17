@@ -75,6 +75,9 @@ function writePlan(home: string, plan: Plan): void {
   renameSync(`${path(home)}.tmp`, path(home));
 }
 
+/** The week a `p` or `w` names, kept within ten years of today so its days stay valid dates. */
+export const weekOf = (v: string | null): number => Math.max(-520, Math.min(520, Number.parseInt(v ?? "0", 10) || 0));
+
 /** The seven KST days of week `week` (0: starting today), as YYYY-MM-DD. */
 export const weekDays = (now: number, week: number): string[] =>
   Array.from({ length: 7 }, (_, i) => kstDay(now + (week * 7 + i) * 86_400_000));
@@ -89,17 +92,14 @@ const oneLine = (v: string): string => v.replace(/\s+/g, " ").trim();
  * POST /plan, reached only after the board's writer, origin and CSRF checks passed (the same as /ideas).
  * `cycle` steps one day's block of a project to the next level; `move` puts a project at row `to` (0: 1위);
  * `edit` renames, recolors and sets or clears (empty) its 끝 날짜; `add` appends a project; `remove` drops one with its
- * blocks. `w` (the week shown) and the open project only shape where the answer sends the page back.
+ * blocks. `w` (the week shown) only shapes where the answer sends the page back.
  */
 export function planPost(home: string, form: URLSearchParams, o: Out): Response {
   const action = form.get("action") ?? "";
   const plan = readPlan(home);
-  const w = Number.parseInt(form.get("w") ?? "0", 10) || 0;
-  const back = (d: string | null): Response =>
-    new Response(null, {
-      status: 303,
-      headers: { location: `/?tab=plan${w ? `&p=${w}` : ""}${d ? `&d=${d}` : ""}`, ...o.headers },
-    });
+  const w = weekOf(form.get("w"));
+  const back = (): Response =>
+    new Response(null, { status: 303, headers: { location: `/?tab=plan${w ? `&p=${w}` : ""}`, ...o.headers } });
   const name = oneLine(form.get("name") ?? "");
   const color = form.get("color") ?? "";
   const named = (): Response | null =>
@@ -118,7 +118,7 @@ export function planPost(home: string, form: URLSearchParams, o: Out): Response 
     const id = randomBytes(4).toString("hex");
     writePlan(home, { ...plan, projects: [...plan.projects, { id, name, color }] });
     o.log(`BOARD_PLAN add ${id}`);
-    return back(null);
+    return back();
   }
   const id = form.get("id") ?? "";
   const at = plan.projects.findIndex((p) => p.id === id);
@@ -132,7 +132,7 @@ export function planPost(home: string, form: URLSearchParams, o: Out): Response 
     const { [key]: _old, ...cells } = plan.cells;
     writePlan(home, { ...plan, cells: next ? { ...cells, [key]: next } : cells });
     o.log(`BOARD_PLAN cycle ${id} ${d} ${next}`);
-    return back(null);
+    return back();
   }
   if (action === "move") {
     const to = Number(form.get("to"));
@@ -140,7 +140,7 @@ export function planPost(home: string, form: URLSearchParams, o: Out): Response 
     const rest = plan.projects.filter((p) => p.id !== id);
     writePlan(home, { ...plan, projects: [...rest.slice(0, to), project, ...rest.slice(to)] });
     o.log(`BOARD_PLAN move ${id} ${to}`);
-    return back(form.get("open") ? id : null);
+    return back();
   }
   if (action === "edit") {
     const bad = named();
@@ -151,11 +151,11 @@ export function planPost(home: string, form: URLSearchParams, o: Out): Response 
     const next = { ...rest, name, color, ...(end ? { end } : {}) };
     writePlan(home, { ...plan, projects: plan.projects.map((p) => (p.id === id ? next : p)) });
     o.log(`BOARD_PLAN edit ${id}`);
-    return back(null);
+    return back();
   }
   if (action !== "remove") return o.reject("action", "unknown plan action", 400);
   const cells = Object.fromEntries(Object.entries(plan.cells).filter(([k]) => !k.startsWith(`${id}:`)));
   writePlan(home, { projects: plan.projects.filter((p) => p.id !== id), cells });
   o.log(`BOARD_PLAN remove ${id}`);
-  return back(null);
+  return back();
 }
