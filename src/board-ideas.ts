@@ -74,7 +74,8 @@ function ideaOf(v: unknown): Idea | null {
   if (typeof v !== "object" || v === null) return null;
   const { id, title, note, tags, col, at, savedAt, goal, due, doc, affine } = v as Record<string, unknown>;
   if (!str(id) || !ID.test(id) || !str(title) || !str(note) || !str(col) || !COLS.has(col)) return null;
-  if (!str(at) || !str(savedAt) || !Array.isArray(tags) || !tags.every(str)) return null;
+  if (!str(at) || Number.isNaN(Date.parse(at)) || !str(savedAt) || !Array.isArray(tags) || !tags.every(str))
+    return null;
   return {
     id,
     title,
@@ -166,8 +167,10 @@ export function ideasPost(home: string, now: number, form: URLSearchParams, o: O
     if (goal.length > TITLE_MAX) return o.reject("length", `끝 기준 longer than ${TITLE_MAX} characters`, 413);
     if (due && !(DUE.test(due) && !Number.isNaN(Date.parse(due)) && new Date(due).toISOString().startsWith(due)))
       return o.reject("due", "날짜 must be YYYY-MM-DD", 400);
-    const out = card.col === "seed" && col !== "seed" ? { ...(goal ? { goal } : {}), ...(due ? { due } : {}) } : {};
-    put({ ...card, ...out, col: col as Column, savedAt });
+    const { goal: _goal, due: _due, ...rest } = card;
+    const kept =
+      card.col === "seed" && col !== "seed" ? { ...rest, ...(goal ? { goal } : {}), ...(due ? { due } : {}) } : card;
+    put({ ...kept, col: col as Column, savedAt });
     o.log(`BOARD_IDEA move ${id} ${col}`);
     return back(id);
   }

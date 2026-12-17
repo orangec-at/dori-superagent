@@ -63,7 +63,7 @@ function release(c: Idea, token: string | null, now: number): string {
     token,
     `<input type="hidden" name="id" value="${esc(c.id)}"><input type="hidden" name="action" value="move"><input type="hidden" name="col" value="draft">${head}` +
       `<label>끝 기준 (한 줄)<input name="goal" maxlength="120" placeholder="무엇이 되면 끝인가"></label>` +
-      `<label>날짜<input name="due" type="date" value="${kstDay(now + 7 * DAY)}"></label>` +
+      `<label>날짜<input name="due" type="date"></label>` +
       `<button class="primary">${n > 0 ? "그래도 꺼내기" : "꺼내기"} → 다듬는 중</button>`,
   )}</div>`;
 }

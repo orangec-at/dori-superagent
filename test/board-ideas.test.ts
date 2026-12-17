@@ -175,6 +175,18 @@ test("보류함 counts down 7 KST days, warns but allows an early take-out, and 
   const after = await page(s.url);
   expect(after).toContain('<span class="ixg">끝: 시안 한 장을 재일 님이 봄 · 11/30</span>');
   expect(after).toContain("<h3>보류함 <span>1</span></h3>");
+  expect((await out({ col: "ready", goal: "무시됨" })).status).toBe(303);
+  expect(readIdeas(s.home).find((c) => c.id === id)).toMatchObject({ col: "ready", goal: "시안 한 장을 재일 님이 봄" });
+  expect((await out({ col: "seed" })).status).toBe(303);
+  expect((await out({ goal: "가".repeat(121) })).status).toBe(413);
+  expect((await out({})).status).toBe(303);
+  const again = readIdeas(s.home).find((c) => c.id === id);
+  expect(again?.col).toBe("draft");
+  expect(again).not.toHaveProperty("goal");
+  expect(again).not.toHaveProperty("due");
+  raw.cards[0].at = "어제";
+  writeFileSync(file, JSON.stringify({ cards: [raw.cards[0], ...readIdeas(s.home)] }));
+  expect(await page(s.url)).toContain("산책 기록 앱");
 });
 
 test("writes need the board's CSRF token, and a bad tag or an unknown card is refused", async () => {
