@@ -1,5 +1,5 @@
 import type { Ask } from "./asks.ts";
-import { askTime, byPerson, byProject, kstStamp, NO_PROJECT, kstDays, staleAt } from "./board-asks.ts";
+import { askTime, byPerson, byProject, kstStamp, NO_PROJECT, kstDays, foldedAsk } from "./board-asks.ts";
 import { ago, askCard, emptyState, esc, firstSentence } from "./board-thread-html.ts";
 
 /** When the ask came in, as the KST clock and how long ago; empty when its file has no readable time. */
@@ -83,7 +83,7 @@ export function asksTab(
     const note = answer
       ? ""
       : `<p class="note">${label} 항목은 보드에서 답하지 않아요. Slack으로 답을 받고 도리도라가 닫아요.</p>`;
-    const isOld = (a: Ask): boolean => !a.blocks && staleAt(askTime(a), now);
+    const isOld = (a: Ask): boolean => foldedAsk(a, now);
     const ordered = decideOrder(asks, now).filter((a) => !isOld(a));
     const old = decideOrder(asks, now).filter(isOld);
     const table = (list: Ask[], from: number): string =>

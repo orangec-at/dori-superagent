@@ -61,6 +61,9 @@ export function workTab(
     old.length && v.f !== "working"
       ? `<details class="sec"><summary><span>묵은 것 <span>${old.length}</span> · 7일 넘음</span></summary>${old.map((r) => rowLink(r, href, now, selected, imgs, cards[r.id])).join("")}</details>`
       : "";
-  const empty = v.f === "mine" && !mine.length ? emptyState("✅", "지금은 재일 님 차례가 없어요.") : "";
+  const empty =
+    v.f === "mine" && !mine.length
+      ? emptyState("✅", old.length ? "새로 온 재일 님 차례는 없어요." : "지금은 재일 님 차례가 없어요.")
+      : "";
   return `${strip(rows, (c) => href({ c, m: null }), imgs)}${chips}${lead ? rowLink(lead, href, now, selected, imgs) : ""}${sections}${folded}${empty}`;
 }

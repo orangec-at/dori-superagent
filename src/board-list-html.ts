@@ -3,7 +3,7 @@ import type { AgentActivity } from "./board-agents.ts";
 import { agentsTab } from "./board-agents-html.ts";
 import { backlogTab } from "./board-backlog-html.ts";
 import { asksTab } from "./board-asks-html.ts";
-import { askTime, staleAt } from "./board-asks.ts";
+import { foldedAsk, staleAt } from "./board-asks.ts";
 import type { LinksRead } from "./board-links-file.ts";
 import { linksList } from "./board-links-html.ts";
 import type { LiveState } from "./board-live.ts";
@@ -170,8 +170,9 @@ export function listPane(
   const clear = (t: Tab): Partial<View> => (own(t) || own(v.tab) ? { p: null, d: null } : {});
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
-  const blocking = new Set(s.checks.filter((a) => a.blocks).map((a) => `ask:${a.id}`));
-  const stale = (r: Row): boolean => r.section === "needs" && !blocking.has(r.id) && staleAt(r.at, now);
+  const folded = new Set(s.checks.filter((a) => foldedAsk(a, now)).map((a) => `ask:${a.id}`));
+  const stale = (r: Row): boolean =>
+    r.section === "needs" && (r.kind === "ask" ? folded.has(r.id) : staleAt(r.at, now));
   const body =
     v.tab === "asks"
       ? asksTab(s.checks, now, token, v.proj ?? null, (proj) => hrefOf(v, { proj }))
@@ -196,7 +197,7 @@ export function listPane(
                         : workTab(rows, v, (over) => hrefOf(v, over), now, selected, s.cards, s.avatars, stale);
   const active = s.missions.filter((m) => m.status !== "완료").length;
   const busy = s.agents.filter((a) => a.state === "working").length;
-  const fresh = s.checks.filter((a) => a.blocks || !staleAt(askTime(a), now)).length;
+  const fresh = s.checks.filter((a) => !foldedAsk(a, now)).length;
   const counts: Partial<Record<Tab, number>> = {
     asks: fresh,
     agent: busy,

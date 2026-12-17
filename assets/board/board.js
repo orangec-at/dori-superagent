@@ -447,6 +447,7 @@
     // A click comes before the toggle it causes (and the parser's own open fires toggle too), so the choice saved is the
     // state the click flips to, and only the operator's click saves one.
     quotas.querySelector("summary")?.addEventListener("click", () => {
+      document.documentElement.classList.add("qset");
       globalThis.cookieStore?.set({
         name: "board-quotas",
         value: quotas.open ? "0" : "1",

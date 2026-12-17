@@ -72,6 +72,29 @@ test("7 KST days is still fresh, 8 is 묵은 것: the 확인 필요 list, its ba
   expect(all).toBe(listed);
 });
 
+test("a tab whose right column is its open item has no conversation button", async () => {
+  const s = start();
+  for (const q of ["?tab=docs", "?tab=coupas", "?tab=timeline"])
+    expect(await page(s.url, q)).not.toContain('class="cvb"');
+  expect(await page(s.url)).toContain('<label class="cvb" for="cv">');
+});
+
+test("only jaeil's asks fold into 묵은 것; with nothing new, 내 차례 says so above the fold", async () => {
+  const s = start();
+  const options = parseOptions(["A=yes", "B=no"]);
+  askAdd(s.home, "her-old", { question: "보경 님 오래된?", options, for: "bokyung", now: NOW - 10 * DAY });
+  askAdd(s.home, "my-old", { question: "오래된?", options, now: NOW - 10 * DAY });
+  const asks = await page(s.url, "?tab=asks");
+  const hers = asks.slice(asks.indexOf('id="for-bokyung"'));
+  expect(hers).toContain('data-ask="her-old"');
+  expect(hers).not.toContain('class="astale"');
+  expect(asks).toContain('href="/?tab=asks">확인 필요 2</a>');
+  askAdd(s.home, "vg-analytics", { question: "분석 도구는?", options, now: NOW - 10 * DAY });
+  const mine = await page(s.url, "?f=mine");
+  expect(mine).toContain("새로 온 재일 님 차례는 없어요.");
+  expect(mine).toContain("묵은 것 <span>2</span>");
+});
+
 test("the 연결 and 사무실 tabs keep their own frame", async () => {
   const s = start();
   expect(await page(s.url, "?tab=map")).toContain('<div class="app lk">');

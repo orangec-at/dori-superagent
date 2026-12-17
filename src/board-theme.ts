@@ -19,7 +19,8 @@ export const whenLight = (sel: string, css: string): string =>
 /** The saved choice (localStorage, this browser only) put on <html> before anything is drawn; none follows the system. */
 export const THEME_SCRIPT =
   "try{var t=localStorage.getItem('board-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;" +
-  "for(var m of document.querySelectorAll('meta[name=theme-color]'))m.content=t==='light'?'#fbfbfa':'#12181a'}}catch(e){}";
+  "for(var m of document.querySelectorAll('meta[name=theme-color]'))m.content=t==='light'?'#fbfbfa':'#12181a'}" +
+  "if(/(?:^|; )board-quotas=/.test(document.cookie))document.documentElement.classList.add('qset')}catch(e){}";
 /** The CSP source that lets exactly THEME_SCRIPT run inline. */
 export const THEME_SCRIPT_SRC = `'sha256-${new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64")}'`;
 
@@ -49,7 +50,7 @@ button.primary{background:var(--needs);border-color:var(--needs);color:#1b1200;f
 .tabs.short{display:none}.tmore{position:static}.tmore>summary{list-style:none;cursor:pointer}.tmore>summary::-webkit-details-marker{display:none}
 .tgrid{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:6;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-2)}.tgrid .tab{min-height:var(--tap)}
 @media (max-width:767px){.tabs.full{display:none}.tabs.short{display:flex;position:relative;overflow:visible;background:var(--panel)}.tabs.short>.tab,.tabs.short>.tmore>summary{flex:1 1 0;min-width:0;padding:6px 4px;font-size:var(--fs-sm)}.tabs.short>.tmore{flex:1 1 0;display:flex}
-.tab,.thm,.ins{min-height:var(--tap)}.thm{min-width:var(--tap)}.lh{align-items:center}.lh .brand,.lh .meta .d,.lh .meta .z{display:none}}
+.tab,.thm,.ins{min-height:var(--tap)}.thm{min-width:var(--tap)}.lh{align-items:center}.lnav{display:contents}.lh .brand,.lh .meta .d,.lh .meta .z{display:none}}
 @media (max-width:767px){.lnav>.tabs.short{position:sticky;top:max(6px,env(safe-area-inset-top));z-index:4;box-shadow:0 -12px 0 var(--list),var(--sh-1)}}
 .tabs{--fade:var(--panel);background:linear-gradient(90deg,var(--fade) 40%,transparent) left/28px 100% no-repeat local,linear-gradient(270deg,var(--fade) 40%,transparent) right/28px 100% no-repeat local,
 radial-gradient(farthest-side at 0 50%,var(--edge),transparent) left/12px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,var(--edge),transparent) right/12px 100% no-repeat scroll,var(--fade)}
