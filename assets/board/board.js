@@ -444,22 +444,18 @@
 
   const quotas = document.querySelector("details.quotas");
   if (quotas instanceof HTMLDetailsElement) {
-    quotas.addEventListener("toggle", () => {
-      if (quotas.dataset.auto) {
-        delete quotas.dataset.auto;
-        return;
-      }
+    // A click comes before the toggle it causes (and the parser's own open fires toggle too), so the choice saved is the
+    // state the click flips to, and only the operator's click saves one.
+    quotas.querySelector("summary")?.addEventListener("click", () => {
       globalThis.cookieStore?.set({
         name: "board-quotas",
-        value: quotas.open ? "1" : "0",
+        value: quotas.open ? "0" : "1",
         path: "/",
         expires: Date.now() + 31_536_000_000,
         sameSite: "lax",
       });
     });
-    if (quotas.open && !/(?:^|;\s*)board-quotas=/.test(document.cookie) && matchMedia("(max-width:767px)").matches) {
-      quotas.dataset.auto = "1";
+    if (quotas.open && !/(?:^|;\s*)board-quotas=/.test(document.cookie) && matchMedia("(max-width:767px)").matches)
       quotas.open = false;
-    }
   }
 })();
