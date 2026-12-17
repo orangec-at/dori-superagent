@@ -1,4 +1,4 @@
-import { esc } from "./board-thread-html.ts";
+import { esc, emptyState } from "./board-thread-html.ts";
 import type { VaultView } from "./board-vault.ts";
 import { graphSvg } from "./board-vault-svg.ts";
 import type { VaultCommit } from "./vault-git.ts";
@@ -99,8 +99,8 @@ function recent(ix: VaultIndex, list: VaultCommit[], q: string): string {
 const LOCKED = "재일 님 tailnet 계정(또는 Cloudflare Access 허용 메일)으로 열어야 vault 를 볼 수 있어요.";
 
 export function vaultTab(v: VaultView): string {
-  if (v.kind === "off") return `<p class="note">이 보드에는 옵시디언 vault 가 연결되어 있지 않아요.</p>`;
-  if (v.kind === "locked") return `<p class="note">${LOCKED}</p>`;
+  if (v.kind === "off") return emptyState("🗂", "이 보드에는 옵시디언 vault 가 연결되어 있지 않아요.");
+  if (v.kind === "locked") return emptyState("🔒", LOCKED, "허용된 기기에서 보드를 열어요.");
   if (v.kind === "wait")
     return `<p class="note">${v.error ? `vault 를 읽지 못했어요: ${esc(v.error)}` : "vault 색인을 만드는 중이에요. 잠시 뒤 새로 고쳐 주세요."}</p>`;
   const s = v.stats;

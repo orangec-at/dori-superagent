@@ -444,14 +444,30 @@
 
   const quotas = document.querySelector("details.quotas");
   if (quotas instanceof HTMLDetailsElement) {
-    quotas.addEventListener("toggle", () => {
+    // A click comes before the toggle it causes (and the parser's own open fires toggle too), so the choice saved is the
+    // state the click flips to, and only the operator's click saves one. The cookie lets the server draw it; localStorage
+    // keeps it where there is no Cookie Store API.
+    quotas.querySelector("summary")?.addEventListener("click", () => {
+      const open = quotas.open ? "0" : "1";
+      document.documentElement.classList.add("qset");
+      localStorage.setItem("board-quotas", open);
       globalThis.cookieStore?.set({
         name: "board-quotas",
-        value: quotas.open ? "1" : "0",
+        value: open,
         path: "/",
         expires: Date.now() + 31_536_000_000,
         sameSite: "lax",
       });
     });
+    const chosen = localStorage.getItem("board-quotas");
+    if (!/(?:^|;\s*)board-quotas=/.test(document.cookie) && chosen !== null) {
+      document.documentElement.classList.add("qset");
+      quotas.open = chosen === "1";
+    } else if (
+      quotas.open &&
+      !/(?:^|;\s*)board-quotas=/.test(document.cookie) &&
+      matchMedia("(max-width:767px)").matches
+    )
+      quotas.open = false;
   }
 })();

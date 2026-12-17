@@ -76,7 +76,10 @@ test("the header and <title> name the open tab, or the open document", async () 
   addDoc(home, "# m\n", { title: "계획 <판>", name: "m.md", id: "2026-12-08-m" }, NOW);
   const titles = async (q: string): Promise<string[]> => {
     const page = await (await fetch(`${url}/${q}`, { headers: tailnet() })).text();
-    return [page.match(/<title>(.*?)<\/title>/)![1]!, page.match(/<header class="lh"><b>(.*?)<\/b>/)![1]!];
+    return [
+      page.match(/<title>(.*?)<\/title>/)![1]!,
+      page.match(/<header class="lh"><b>(.*?)<\/b>/)![1]!.replace(/<[^>]+>/g, ""),
+    ];
   };
   expect(await titles("")).toEqual(["도리 보드 · 작업", "도리 보드 · 작업"]);
   expect(await titles("?tab=coupas")).toEqual(["도리 보드 · 쿠파스", "도리 보드 · 쿠파스"]);

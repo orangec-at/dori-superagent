@@ -64,7 +64,7 @@ test("the 채널 tab lists channels and DMs by name; a channel opens with its me
   expect(chan).toContain("vg-umami 올렸어요");
   expect(chan).toContain('action="/chan"');
   expect(chan).toContain('name="d" value="fmv"');
-  expect(chan).not.toMatch(/\d{17,}/);
+  expect(chan.replace(/name="csrf" value="[0-9a-f]*"/g, "")).not.toMatch(/\d{17,}/);
 });
 
 test("a thread is listed under its parent channel and opens like a channel, posting into the thread", async () => {

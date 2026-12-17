@@ -146,7 +146,7 @@ test("read like every other tab: a reader who may not write still sees it, an un
   const html = await (
     await fetch(`${s.url}/?tab=machines`, { headers: { host: HOST, "x-forwarded-for": PHONE } })
   ).text();
-  expect(html).toContain("읽기 전용이에요");
+  expect(html).toContain('<span class="rob"');
   expect(html).toContain('id="mc-fedora"');
   expect((await fetch(`${s.url}/?tab=machines`, { headers: tailnet({ host: "evil.example" }) })).status).toBe(403);
 });

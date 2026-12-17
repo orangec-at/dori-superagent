@@ -38,7 +38,9 @@ test("the theme button sits by the title and the saved choice is applied in the 
   expect(res.headers.get("content-security-policy")).toContain(`script-src 'self' ${THEME_SCRIPT_SRC};`);
   const digest = new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64");
   expect(THEME_SCRIPT_SRC).toBe(`'sha256-${digest}'`);
-  expect(html).toMatch(/<header class="lh"><b>[^<]*<\/b><button class="thm" type="button"/);
+  expect(html).toMatch(
+    /<header class="lh"><b>.*?<\/b>(<span class="rob"[^>]*>읽기 전용<\/span>)?<button class="thm" type="button"/,
+  );
   expect(html).toContain(":root[data-theme=light]{color-scheme:light;--bg:#fbfbfa;");
   expect(html).toContain(":root[data-theme=dark]{color-scheme:dark}");
   expect(html).toContain(":root[data-theme=light] .of{--fl1:#e9e2d4;");
