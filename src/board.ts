@@ -9,6 +9,7 @@ import { chanPost } from "./board-chan.ts";
 import { COUPAS_FILES, coupasPost } from "./board-coupas.ts";
 import { readLinks } from "./board-links-file.ts";
 import { IDEA_BODY_MAX, ideasPost } from "./board-ideas.ts";
+import { planPost } from "./board-plan.ts";
 import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
 import { type BoardOptions, decideEnvelope, requestEnvelope } from "./board-config.ts";
@@ -31,7 +32,7 @@ import { PaneGone, Refusal } from "./refusal.ts";
 import type { Store } from "./store.ts";
 
 const BODY_MAX = 8 * 1024;
-const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas"] as const;
+const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas", "plan"] as const;
 
 /** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
 const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
@@ -44,7 +45,7 @@ const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => u
  * tailnet, Cloudflare Access to its allowed logins). A write (POST /decide, POST /request) is accepted only from a
  * writer board-auth.ts accepts, from that writer's own https origin, with the CSRF token bound to that writer. It delivers
  * text to the lead, posts to Discord, edits the backlog, marks a 쿠파스 post (DORI_HOME/coupas-copy/posted.json only), saves
- * a sheet (DORI_HOME/sheets only) and an idea card (DORI_HOME/ideas, DORI_HOME/docs): no merge, done or deploy path.
+ * a sheet (DORI_HOME/sheets only) and an idea card (DORI_HOME/ideas, DORI_HOME/docs) and the 계획 tab (DORI_HOME/plan): no merge, done or deploy path.
  */
 export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
   if (!LOOPBACK_HOSTS.has(o.host))
@@ -86,6 +87,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     if (kind === "chan") return chanPost(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
     if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
+    if (kind === "plan") return planPost(store.root, form, out);
     // A background answer (board.js) gets the card's new state; the checks above are the same for it.
     const card = wantsCard(req)
       ? { now: o.now(), token: tokenFor(w.id), headers: SECURITY_HEADERS, fresh: versions.fresh }

@@ -32,6 +32,7 @@ export type Tab =
   | "sheets"
   | "docs"
   | "ideas"
+  | "plan"
   | "ledger"
   | "vault"
   | "agent"
@@ -46,7 +47,7 @@ export type Filter = "all" | "mine" | "working";
  * What the page shows: the list tab, its filter, and the selected row or mission (null: the list alone on a phone);
  * on the 프로젝트 tab, the selected project `p` and the project's task filter `k`; on the 채널 tab, the selected channel key `d`;
  * on the 시트 tab, the open sheet `s`; on the 문서 tab, the project filter `p` and the open document `d`; on the 아이디어
- * tab, the tag filter `p` and the open card `d`.
+ * tab, the tag filter `p` and the open card `d`; on the 계획 tab, the week `p` (0: from today) and the open project `d`.
  */
 export type View = {
   tab: Tab;
@@ -63,9 +64,10 @@ export type View = {
 };
 const TABS = Object.keys(TAB_LABELS) as readonly Tab[];
 /** The tabs whose list body the page renders and passes in (the 프로젝트 and 채널 tabs need the messenger copies). */
-const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "ideas", "ledger", "vault", "machines"] as const;
+const RENDERED = ["proj", "chan", "coupas", "sheets", "docs", "ideas", "plan", "ledger", "vault", "machines"] as const;
 /** The tabs whose `d` names an open item. */
-const WITH_D = (t: string | null): boolean => t !== null && ["chan", "docs", "ideas", "ledger", "office"].includes(t);
+const WITH_D = (t: string | null): boolean =>
+  t !== null && ["chan", "docs", "ideas", "plan", "ledger", "office"].includes(t);
 
 export function viewOf(params: URLSearchParams): View {
   const tab = params.get("tab");
@@ -76,7 +78,7 @@ export function viewOf(params: URLSearchParams): View {
     f: f === "mine" || f === "working" ? f : "all",
     c: params.get("c"),
     m: params.get("m"),
-    p: tab === "proj" || tab === "docs" || tab === "ideas" ? params.get("p") : null,
+    p: tab === "proj" || tab === "docs" || tab === "ideas" || tab === "plan" ? params.get("p") : null,
     d: WITH_D(tab) ? params.get("d") : null,
     k: tab === "proj" ? (FILTERS.find(([x]) => x === k)?.[0] ?? null) : null,
     by: tab === "office" && params.get("by") === "machine" ? "machine" : null,
@@ -92,7 +94,7 @@ export function hrefOf(v: View, over: Partial<View> = {}): string {
   if (n.f !== "all") q.set("f", n.f);
   if (n.c) q.set("c", n.c);
   if (n.m) q.set("m", n.m);
-  if ((n.tab === "proj" || n.tab === "docs" || n.tab === "ideas") && n.p) q.set("p", n.p);
+  if ((n.tab === "proj" || n.tab === "docs" || n.tab === "ideas" || n.tab === "plan") && n.p) q.set("p", n.p);
   if (n.tab === "office" && n.by) q.set("by", n.by);
   if (WITH_D(n.tab) && n.d) q.set("d", n.d);
   if (n.tab === "sheets" && n.s) q.set("s", n.s);
@@ -166,7 +168,7 @@ export function listPane(
   const prCount = rows.reduce((n, r) => n + (r.kind === "lane" ? r.prs.length : 0), 0);
   const backlogCount = projects.reduce((n, g) => n + g.backlog.length, 0);
   // The 문서 and 아이디어 tabs' p and d (a filter, an open item) mean nothing on another tab, nor theirs on them.
-  const own = (t: Tab): boolean => t === "docs" || t === "ideas" || t === "ledger" || t === "office";
+  const own = (t: Tab): boolean => t === "docs" || t === "ideas" || t === "plan" || t === "ledger" || t === "office";
   const clear = (t: Tab): Partial<View> => (own(t) || own(v.tab) ? { p: null, d: null } : {});
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
