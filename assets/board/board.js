@@ -385,8 +385,9 @@
   });
 
   // 앱으로 설치: the service worker (/sw.js, caches nothing) makes the board installable. Chrome on Android hands over
-  // beforeinstallprompt and the button opens its install sheet; iPhone Safari has no such event, so the button shows
-  // the two lines on 공유 -> 홈 화면에 추가. Already installed, or neither: the button stays hidden.
+  // beforeinstallprompt and the button opens its install sheet. Without that event (iPhone Safari, Samsung Internet, a
+  // first visit, a browser inside Discord or KakaoTalk) the button still shows and toggles the steps for that browser.
+  // Only an already installed board (display-mode: standalone) hides it.
   navigator.serviceWorker?.register("/sw.js").catch((e) => console.warn("service worker not registered", e));
   const installButton = document.querySelector(".ins");
   const installNote = document.querySelector(".ins-ios");
@@ -394,25 +395,36 @@
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const ua = navigator.userAgent;
+  const installSteps = /Discord|KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER|; wv\)/.test(ua)
+    ? "앱 안 브라우저에서는 설치가 안 돼요.<br>오른쪽 위 메뉴 → '다른 브라우저(크롬)로 열기'로 연 뒤<br>'앱으로 설치'를 다시 눌러 주세요."
+    : ios
+      ? "Safari 아래 공유 버튼을 누르고<br>'홈 화면에 추가'를 고르면 앱처럼 열려요."
+      : /SamsungBrowser/.test(ua)
+        ? "아래 ≡ 메뉴 → '현재 페이지 추가' →<br>'홈 화면'을 고르면 앱처럼 열려요."
+        : "오른쪽 위 ⋮ 메뉴 → '앱 설치'<br>(또는 '홈 화면에 추가')를 고르면 앱처럼 열려요.";
   let installPrompt = null;
   if (installButton && !installed) {
-    if (ios) installButton.hidden = false;
+    installButton.hidden = false;
+    if (installNote) installNote.innerHTML = installSteps;
     addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       installPrompt = e;
-      installButton.hidden = false;
     });
     addEventListener("appinstalled", () => {
       installButton.hidden = true;
+      if (installNote) installNote.hidden = true;
     });
     installButton.addEventListener("click", async () => {
       if (!installPrompt) {
         if (installNote) installNote.hidden = !installNote.hidden;
         return;
       }
-      installPrompt.prompt();
-      const { outcome } = await installPrompt.userChoice;
+      // An event prompts once: the next press, after the sheet was dismissed, shows the steps instead.
+      const prompt = installPrompt;
       installPrompt = null;
+      prompt.prompt();
+      const { outcome } = await prompt.userChoice;
       if (outcome === "accepted") installButton.hidden = true;
     });
   }
