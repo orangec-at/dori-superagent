@@ -1,7 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
 import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
-import type { CertFetch } from "./board-access.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
@@ -12,10 +11,10 @@ import { readLinks } from "./board-links-file.ts";
 import { IDEA_BODY_MAX, ideasPost } from "./board-ideas.ts";
 import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
-import { type BoardConfig, decideEnvelope, requestEnvelope } from "./board-config.ts";
+import { type BoardOptions, decideEnvelope, requestEnvelope } from "./board-config.ts";
 import { boardHtml, REQUEST_MAX } from "./board-html.ts";
 import { backlogReply, coupasReply, decideReply, wantsCard } from "./board-inline.ts";
-import { type OfficeReaders, tabLive } from "./board-lead-live.ts";
+import { tabLive } from "./board-lead-live.ts";
 import { liveState } from "./board-live.ts";
 import { readTimelines } from "./board-timeline.ts";
 import { boardVersions } from "./board-version.ts";
@@ -25,33 +24,14 @@ import { boardState } from "./board-state.ts";
 import { SECURITY_HEADERS, staticResponse, text } from "./board-static.ts";
 import { rows } from "./board-status.ts";
 import { threadOf } from "./board-thread.ts";
-import { type ChannelSource, pageSources } from "./channel-source.ts";
+import { pageSources } from "./channel-source.ts";
 import { failureDetail } from "./delivery.ts";
 import { docsResponse } from "./doc-frame.ts";
 import { PaneGone, Refusal } from "./refusal.ts";
 import type { Store } from "./store.ts";
-import type { VaultSource } from "./vault-index.ts";
 
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas"] as const;
-
-export type BoardOptions = {
-  host: string;
-  port: number;
-  now: () => number;
-  config: BoardConfig;
-  /** Delivers one envelope to the lead's inbox (dori send lead). */
-  toLead: (text: string) => Promise<string>;
-  log?: (line: string) => void;
-  /** Reads the Cloudflare Access team keys; tests pass their own. */
-  fetchCerts?: CertFetch;
-  /** The messenger copies (Discord, Slack) the 채널 tab shows and POST /chan (/discord on an older page) sends through. */
-  sources?: ChannelSource[];
-  /** The 사무실 tab's readers: without `lead` the lead's seat is 상태 모름, without `remotes` no other computer shows. */
-  office?: OfficeReaders;
-  /** The vault the 옵시디언 tab shows to a reader (board-auth.ts; dori board keeps its index fresh); without it the tab says so. */
-  vault?: VaultSource;
-};
 
 /** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
 const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
@@ -211,6 +191,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         if (view.tab === "office" && view.d && !("code" in w)) markOpened(store.root, view.d, now);
         const state = boardState(store, now);
         const html = boardHtml(threadOf(store, state, view.c ?? "lead"), state, now, {
+          quotas: "code" in w ? null : (o.quotas?.read(now) ?? null),
+          quotasOpen: !/(?:^|;\s*)board-quotas=0/.test(req.headers.get("cookie") ?? ""),
           token: "code" in w ? null : tokenFor(w.id),
           version: versions.page(state, view),
           view,

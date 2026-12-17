@@ -441,4 +441,17 @@
       url.searchParams.delete("sent");
       location.replace(url.pathname + url.search);
     }, LIVE_MS);
+
+  const quotas = document.querySelector("details.quotas");
+  if (quotas instanceof HTMLDetailsElement) {
+    quotas.addEventListener("toggle", () => {
+      globalThis.cookieStore?.set({
+        name: "board-quotas",
+        value: quotas.open ? "1" : "0",
+        path: "/",
+        expires: Date.now() + 31_536_000_000,
+        sameSite: "lax",
+      });
+    });
+  }
 })();

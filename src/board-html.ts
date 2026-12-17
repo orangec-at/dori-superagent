@@ -30,7 +30,9 @@ import { PROJECTS_STYLE, projectPane, projectsList } from "./board-projects-html
 import type { BoardState } from "./board-state.ts";
 import type { Thread } from "./board-thread.ts";
 import { esc, form, record } from "./board-thread-html.ts";
+import { type QuotaAccount, QUOTA_STYLE, quotaHtml } from "./board-quotas.ts";
 import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
+import { flashHtml } from "./board-flash.ts";
 import { mergedView } from "./channel-source.ts";
 
 export const REQUEST_MAX = 2000;
@@ -79,25 +81,6 @@ fieldset:disabled textarea{opacity:.45}fieldset:disabled button{background:var(-
 @media (min-width:768px){.app{display:grid;grid-template-columns:320px minmax(0,1fr)}.list{position:sticky;top:0;align-self:start;height:100dvh;overflow-y:auto;border-right:1px solid var(--line)}
 .has-c .list{display:block}body:not(.has-c) .pane{display:flex}.back{display:none}}`;
 
-const FLASH: Record<string, string> = {
-  decide: "결정을 도리도라에게 보냈어요.",
-  request: "도리도라에게 보냈어요. 답은 이 대화에 와요.",
-  queued: "도리도라가 일하는 중이라 수신함에 넣었어요. 손이 비면 바로 전달돼요.",
-  held: "전달이 확인되지 않았어요. 다시 누르지 말고 lead 화면을 확인해 주세요(dori inbox list lead).",
-  failed: "도리도라에게 보내지 못했어요. 다시 보내 주세요.",
-  backlog: "백로그에 반영했어요.",
-  coupas: "기록했어요.",
-  chan: "채널에 보냈어요.",
-  cfailed: "채널로 보내지 못했어요. 잠시 뒤 다시 보내 주세요.",
-};
-const BAD_FLASH: ReadonlySet<string> = new Set(["held", "failed", "cfailed"]);
-
-/** The notice of a write's answer, for a card board.js updates in place. */
-export const flashNote = (key: string): { note: string; bad: boolean } => ({
-  note: FLASH[key] ?? "",
-  bad: BAD_FLASH.has(key),
-});
-
 /** `links`: the collected connection map, read only for the 연결 tab. */
 export type PageOptions = {
   token: string | null;
@@ -125,6 +108,9 @@ export type PageOptions = {
   machines?: MachinesFile | null;
   /** The messenger copies; "locked" when the viewer may not write (a DM or channel is shown only to a writer). */
   channels?: Sources;
+  /** The limits card, only for a writer; `quotasOpen` false when the operator folded it (the board-quotas cookie). */
+  quotas?: QuotaAccount[] | null;
+  quotasOpen?: boolean;
 };
 
 /**
@@ -174,8 +160,7 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
   const about = mission
     ? (mission.needs ?? mission.actors.find((a) => /^(bot|lane|standing):/.test(a.id))?.id ?? "lead")
     : r.id;
-  const flash =
-    o.flash && FLASH[o.flash] ? `<p class="flash${BAD_FLASH.has(o.flash) ? " bad" : ""}">${FLASH[o.flash]}</p>` : "";
+  const flash = flashHtml(o.flash);
   const readOnly = o.token ? "" : `<p class="note">읽기 전용이에요. 허용된 계정·기기로 열어야 보낼 수 있어요.</p>`;
   const placeholder = mission
     ? `도리도라에게 이 미션 관련 메시지…`
@@ -206,10 +191,11 @@ ${
 <link rel="icon" href="/docs-icon-32.png" sizes="32x32"><link rel="icon" href="/docs-icon-192.png" sizes="192x192">`
     : `<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/icon-32.png" sizes="32x32"><link rel="icon" href="/icon-16.png" sizes="16x16">`
-}<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${LEDGER_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
+}<title>${title}</title><style>${THEME_STYLE}${STYLE}${QUOTA_STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${LEDGER_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
 <div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : ledgerOn ? " pj lg" : docView ? " pj dc" : projView || chanView || sheetView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
 <aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><button class="thm" type="button" aria-label="화면 테마 바꾸기 (자동·라이트·다크)" title="화면 테마"></button><button class="ins" type="button" hidden>앱으로 설치</button><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header><p class="ins-ios" hidden>Safari 아래 공유 버튼을 누르고<br>'홈 화면에 추가'를 고르면 앱처럼 열려요.</p>
+${o.quotas ? quotaHtml(o.quotas, o.quotasOpen ?? true) : ""}
 ${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(ledgerOn ? { ledger: ledgerTab(o.ledger ?? []) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${
     officeView
