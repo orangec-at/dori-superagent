@@ -9,11 +9,12 @@ import { addDoc } from "./docs.ts";
 
 /**
  * DORI_HOME/ideas/board.json, the 아이디어 tab: one card per thought, in one of four columns. A quick memo lands in
- * 씨앗; a card is moved along by hand, edited in place, and from 쓸 준비 handed to the 문서 tab as a document.
+ * 보류함 (key `seed`, so older boards need no migration) and rests HOLD_DAYS before it is taken out with an optional
+ * 끝 기준 (`goal`) and 날짜 (`due`); taking it out early is warned about, never refused. A card is moved along by hand, edited in place, and from 쓸 준비 handed to the 문서 tab as a document.
  * Every write reads, changes and replaces the whole file in one synchronous step, so two writes never interleave.
  */
 export const COLUMNS = [
-  ["seed", "씨앗"],
+  ["seed", "보류함"],
   ["draft", "다듬는 중"],
   ["ready", "쓸 준비"],
   ["kept", "보관"],
@@ -28,6 +29,9 @@ export type Idea = {
   /** When it was jotted down; `savedAt` is its last change, the version an edit names. */
   at: string;
   savedAt: string;
+  /** What finishing it means and by when (YYYY-MM-DD), written when it leaves 보류함. */
+  goal?: string;
+  due?: string;
   /** The 문서 tab id it was handed over as. */
   doc?: string;
   /** A 짭노션 (self-hosted AFFiNE) page pasted before the modal editor; kept and shown read-only, no longer set. */
@@ -55,6 +59,12 @@ const affineOk = (v: string): boolean =>
   v.startsWith(AFFINE) && v.length <= AFFINE_MAX && URL.canParse(v) && !/[\s"'<>]/.test(v);
 const TAG = /^[\p{L}\p{N}_-]{1,20}$/u;
 const KST = 9 * 3_600_000;
+const HOLD_DAYS = 7;
+const DUE = /^\d{4}-\d{2}-\d{2}$/;
+/** The KST day (YYYY-MM-DD) of an instant. */
+export const kstDay = (ms: number): string => new Date(ms + KST).toISOString().slice(0, 10);
+/** The KST day a card jotted at `at` may leave 보류함. */
+export const holdUntil = (at: string): string => kstDay(Date.parse(at) + HOLD_DAYS * 86_400_000);
 const COLS = new Set<string>(COLUMNS.map(([c]) => c));
 
 const path = (home: string): string => join(home, "ideas", "board.json");
@@ -62,7 +72,7 @@ const str = (v: unknown): v is string => typeof v === "string";
 
 function ideaOf(v: unknown): Idea | null {
   if (typeof v !== "object" || v === null) return null;
-  const { id, title, note, tags, col, at, savedAt, doc, affine } = v as Record<string, unknown>;
+  const { id, title, note, tags, col, at, savedAt, goal, due, doc, affine } = v as Record<string, unknown>;
   if (!str(id) || !ID.test(id) || !str(title) || !str(note) || !str(col) || !COLS.has(col)) return null;
   if (!str(at) || !str(savedAt) || !Array.isArray(tags) || !tags.every(str)) return null;
   return {
@@ -73,6 +83,8 @@ function ideaOf(v: unknown): Idea | null {
     col: col as Column,
     at,
     savedAt,
+    ...(str(goal) ? { goal } : {}),
+    ...(str(due) && DUE.test(due) ? { due } : {}),
     ...(str(doc) ? { doc } : {}),
     ...(str(affine) && affineOk(affine) ? { affine } : {}),
   };
@@ -109,7 +121,8 @@ const docText = (c: Idea, body: string): string =>
 
 /**
  * POST /ideas, reached only after the board's writer, origin and CSRF checks passed (the same as /sheets).
- * `add` jots a quick memo into 씨앗 (its `#words` become tags); `move` puts a card in another column; `edit` rewrites
+ * `add` jots a quick memo into 보류함 (its `#words` become tags); `move` puts a card in another column, taking a
+ * 끝 기준 `goal` and 날짜 `due` when it leaves 보류함; `edit` rewrites
  * the title, tags and (when sent) note while `v` is still the card's version, else 409; `body` saves the modal editor's
  * blocks (board-idea-body.ts); `todoc` hands a 쓸 준비 card to the 문서 tab.
  */
@@ -148,7 +161,13 @@ export function ideasPost(home: string, now: number, form: URLSearchParams, o: O
   if (action === "move") {
     const col = form.get("col") ?? "";
     if (!COLS.has(col)) return o.reject("col", "unknown column", 400);
-    put({ ...card, col: col as Column, savedAt });
+    const goal = oneLine(form.get("goal") ?? "");
+    const due = form.get("due") ?? "";
+    if (goal.length > TITLE_MAX) return o.reject("length", `끝 기준 longer than ${TITLE_MAX} characters`, 413);
+    if (due && !(DUE.test(due) && !Number.isNaN(Date.parse(due)) && new Date(due).toISOString().startsWith(due)))
+      return o.reject("due", "날짜 must be YYYY-MM-DD", 400);
+    const out = card.col === "seed" && col !== "seed" ? { ...(goal ? { goal } : {}), ...(due ? { due } : {}) } : {};
+    put({ ...card, ...out, col: col as Column, savedAt });
     o.log(`BOARD_IDEA move ${id} ${col}`);
     return back(id);
   }

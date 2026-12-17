@@ -188,7 +188,7 @@ ${open ? "" : flash}${body}</div></aside>
       : linksView
         ? linksPane(o.links ?? null, s.avatars)
         : ideaView
-          ? ideasPane(o.ideas ?? [], o.view.p, o.view.d, o.token)
+          ? ideasPane(o.ideas ?? [], o.view.p, o.view.d, o.token, now)
           : ledgerOn
             ? ledgerPane(o.ledger ?? [], o.view.d, now)
             : sheetView
