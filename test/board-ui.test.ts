@@ -47,6 +47,31 @@ test("the page is a nav column (header, tabs, limits) and the tab's body; the he
   );
 });
 
+test("the 일정 and 쿠파스 tabs sit in the three-column frame with their item on the right", async () => {
+  const s = start();
+  expect(await page(s.url, "?tab=timeline")).toContain('<div class="app mk pj">');
+  expect(await page(s.url, "?tab=coupas")).toContain('<div class="app mk pj">');
+});
+
+test("7 KST days is still fresh, 8 is 묵은 것: the 확인 필요 list, its badge and the 전체 chip agree", async () => {
+  const s = start();
+  const options = parseOptions(["A=yes", "B=no"]);
+  askAdd(s.home, "seven", { question: "7일?", options, now: NOW - 7 * DAY });
+  askAdd(s.home, "eight", { question: "8일?", options, now: NOW - 8 * DAY });
+  const asks = await page(s.url, "?tab=asks");
+  const shown = asks.slice(0, asks.indexOf('<details class="astale">'));
+  expect(shown).toContain('data-ask="seven"');
+  expect(shown).not.toContain('data-ask="eight"');
+  expect(asks).toContain('href="/?tab=asks">확인 필요 2</a>');
+  const work = await page(s.url);
+  expect(work).toContain("묵은 것 <span>1</span>");
+  const all = Number(work.match(/>전체 (\d+)<\/a>/)?.[1]);
+  const listed = [
+    ...work.matchAll(/<(?:h3|details) class="sec">(?:<summary>)?<span[^>]*>(?!묵은)[^<]+<span>(\d+)<\/span>/g),
+  ].reduce((n, m) => n + Number(m[1]), 0);
+  expect(all).toBe(listed);
+});
+
 test("the 연결 and 사무실 tabs keep their own frame", async () => {
   const s = start();
   expect(await page(s.url, "?tab=map")).toContain('<div class="app lk">');

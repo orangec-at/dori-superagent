@@ -27,6 +27,14 @@ export function openAsks(
 }
 
 export const KST = 9 * 3_600_000;
+const DAY = 86_400_000;
+/** Whole KST days from `at`'s day to `now`'s. */
+export const kstDays = (at: number, now: number): number =>
+  Math.floor((now + KST) / DAY) - Math.floor((at + KST) / DAY);
+/** The operator's turn more than this many KST days old folds into 묵은 것 (a blocking ask never does). */
+export const STALE_DAYS = 7;
+export const staleAt = (at: number | null | undefined, now: number): boolean =>
+  at !== null && at !== undefined && kstDays(at, now) > STALE_DAYS;
 
 /**
  * When an ask was made, in ms: `createdAt` as written, a number (below 1e12 read as seconds) or a string of digits or

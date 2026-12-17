@@ -5,9 +5,6 @@ import type { MissionCard } from "./board-mission-types.ts";
 import type { Row, Section } from "./board-status.ts";
 import { ago, emptyState, esc } from "./board-thread-html.ts";
 
-/** An item of the operator's turn older than this folds into 묵은 것. */
-export const TURN_STALE_MS = 7 * 86_400_000;
-
 const SECTIONS: [Section, string][] = [
   ["needs", "재일 님 차례"],
   ["unread", "새 결과"],
@@ -41,17 +38,15 @@ export function workTab(
   selected: string | null,
   cards: Record<string, MissionCard>,
   imgs: Record<string, string>,
-  blocking: ReadonlySet<string> = new Set(),
+  stale: (r: Row) => boolean = () => false,
 ): string {
   const [lead, ...rest] = rows;
-  const stale = (r: Row): boolean =>
-    r.section === "needs" && !blocking.has(r.id) && r.at !== null && now - r.at > TURN_STALE_MS;
   const old = rest.filter(stale);
   const mine = rest.filter((r) => r.section === "needs" && !stale(r));
   const working = rest.filter((r) => r.section === "working");
   const chip = (f: Filter, label: string, n: number): string =>
     `<a class="chip${v.f === f ? " on" : ""}${f === "mine" && n ? " hot" : ""}" href="${esc(href({ f }))}">${label} ${n}</a>`;
-  const chips = `<nav class="chips">${chip("all", "전체", rest.length)}${chip("mine", "내 차례", mine.length)}${chip("working", "작업 중", working.length)}</nav>`;
+  const chips = `<nav class="chips">${chip("all", "전체", rest.length - old.length)}${chip("mine", "내 차례", mine.length)}${chip("working", "작업 중", working.length)}</nav>`;
   const shown = (v.f === "mine" ? mine : v.f === "working" ? working : rest).filter((r) => !stale(r));
   const sections = SECTIONS.map(([s, label]) => {
     const list = shown.filter((r) => r.section === s);

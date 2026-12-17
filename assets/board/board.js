@@ -445,6 +445,10 @@
   const quotas = document.querySelector("details.quotas");
   if (quotas instanceof HTMLDetailsElement) {
     quotas.addEventListener("toggle", () => {
+      if (quotas.dataset.auto) {
+        delete quotas.dataset.auto;
+        return;
+      }
       globalThis.cookieStore?.set({
         name: "board-quotas",
         value: quotas.open ? "1" : "0",
@@ -453,7 +457,9 @@
         sameSite: "lax",
       });
     });
-    if (quotas.open && !/(?:^|;\s*)board-quotas=/.test(document.cookie) && matchMedia("(max-width:767px)").matches)
+    if (quotas.open && !/(?:^|;\s*)board-quotas=/.test(document.cookie) && matchMedia("(max-width:767px)").matches) {
+      quotas.dataset.auto = "1";
       quotas.open = false;
+    }
   }
 })();
