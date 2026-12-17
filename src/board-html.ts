@@ -108,7 +108,9 @@ export type PageOptions = {
   machines?: MachinesFile | null;
   /** The messenger copies; "locked" when the viewer may not write (a DM or channel is shown only to a writer). */
   channels?: Sources;
+  /** The limits card, only for a writer; `quotasOpen` false when the operator folded it (the board-quotas cookie). */
   quotas?: QuotaAccount[] | null;
+  quotasOpen?: boolean;
 };
 
 /**
@@ -193,7 +195,7 @@ ${
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
 <div class="app${officeView ? " ofm" : linksView ? " lk" : ideaView ? " pj ix" : ledgerOn ? " pj lg" : docView ? " pj dc" : projView || chanView || sheetView || vaultView || machView ? " pj" : ""}">${bare ? "" : `<input class="dt" id="dt" type="checkbox"${officeView && o.view.d ? " checked" : ""} aria-label="${mission ? "참여" : "미션"} 패널"><label class="dtb" for="dt">${mission ? "참여" : "미션"}</label>`}
 <aside class="list" aria-label="작업 목록"><header class="lh"><b>${title}</b><button class="thm" type="button" aria-label="화면 테마 바꾸기 (자동·라이트·다크)" title="화면 테마"></button><button class="ins" type="button" hidden>앱으로 설치</button><a class="meta" href="${esc(hrefOf(o.view))}">${kst} KST</a></header><p class="ins-ios" hidden>Safari 아래 공유 버튼을 누르고<br>'홈 화면에 추가'를 고르면 앱처럼 열려요.</p>
-${o.quotas ? quotaHtml(o.quotas) : ""}
+${o.quotas ? quotaHtml(o.quotas, o.quotasOpen ?? true) : ""}
 ${open ? "" : flash}${readOnly}${listPane(t.rows, { ...s, links: o.links ?? null, live: o.live ?? null, timelines: o.timelines ?? null, ...(o.view.tab === "proj" ? { proj: projectsList(s, o.view, now) } : {}), ...(o.view.tab === "chan" ? { chan: channelsList(vs, s, o.view, now) } : {}), ...(o.view.tab === "coupas" ? { coupas: coupasTab(o.coupas ?? null, now, o.token) } : {}), ...(sheetView ? { sheets: sheetsTab(o.sheets ?? null, now, o.token) } : {}), ...(docView ? { docs: docsTab(o.docs ?? null) } : {}), ...(ideaView ? { ideas: ideasTab(o.ideas ?? [], o.view.p, o.token) } : {}), ...(ledgerOn ? { ledger: ledgerTab(o.ledger ?? []) } : {}), ...(vaultView && o.vault ? { vault: vaultTab(o.vault) } : {}), ...(machView ? { machines: machinesTab(o.machines ?? null, now) } : {}) }, o.view, now, mission || bare ? null : (o.view.c ?? "lead"), o.token)}</aside>
 <main class="pane">${
     officeView

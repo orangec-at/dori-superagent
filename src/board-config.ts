@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CertFetch } from "./board-access.ts";
 import type { OfficeReaders } from "./board-lead-live.ts";
+import type { QuotaReader } from "./board-quotas.ts";
 import type { ChannelSource } from "./channel-source.ts";
 import type { VaultSource } from "./vault-index.ts";
 
@@ -79,4 +80,6 @@ export type BoardOptions = {
   office?: OfficeReaders;
   /** The vault the 옵시디언 tab shows to a reader (board-auth.ts; dori board keeps its index fresh); without it the tab says so. */
   vault?: VaultSource;
+  /** The limits card a writer sees above the list (dori board: quotaReader()); without it there is no card. */
+  quotas?: QuotaReader;
 };

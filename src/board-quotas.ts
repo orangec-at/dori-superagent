@@ -6,15 +6,11 @@ import { esc } from "./board-thread-html.ts";
 export type QuotaWindow = { label: string; used: number | null; resetsAt: string | null };
 export type QuotaAccount = { id: string; name: string; windows: QuotaWindow[]; note?: string };
 
-const CLAUDE = [
-  ["anthropic-subscription/default", "bok-ultra"],
-  ["anthropic-subscription/account-3", "ji.lee-max"],
-] as const;
-const CACHE_MS = 3 * 60_000;
+/** How long a Codex read is kept: a good one, and a failed one (so a broken hermes is not respawned on every page). */
+const CODEX_MS = 3 * 60_000;
+const CODEX_FAIL_MS = 60_000;
 const HERMES_MS = 4_000;
-
-type Cache = { at: number; account: QuotaAccount };
-let codexCache: Cache | null = null;
+const CLAUDE_KEY = "anthropic-subscription/";
 
 const hot = (used: number | null): "" | "mid" | "hot" =>
   used === null ? "" : used >= 90 ? "hot" : used >= 70 ? "mid" : "";
@@ -34,7 +30,7 @@ const bar = (w: QuotaWindow): string => {
   return `<p class="qwin"><span class="qbar"${mark ? ` data-hot="${mark}"` : ""} data-used="${w.used ?? ""}"><i style="width:${used}%"></i></span><span class="qmeta">${esc(w.label)} ${pct}${when ? ` · ${esc(when)}` : ""}</span></p>`;
 };
 
-export function quotaHtml(accounts: readonly QuotaAccount[]): string {
+export function quotaHtml(accounts: readonly QuotaAccount[], open = true): string {
   const used = accounts.flatMap((a) => a.windows.map((w) => w.used).filter((n): n is number => n !== null));
   const worst = used.length === 0 ? null : Math.max(...used);
   const summary = worst === null ? "한도" : `한도 ${Math.round(worst)}%`;
@@ -44,7 +40,7 @@ export function quotaHtml(accounts: readonly QuotaAccount[]): string {
         `<section class="qrow"><b>${esc(a.name)}</b>${a.windows.map(bar).join("")}${a.note ? `<p class="qmeta">${esc(a.note)}</p>` : ""}</section>`,
     )
     .join("");
-  return `<details class="quotas" open><summary>${esc(summary)}</summary>${rows}</details>`;
+  return `<details class="quotas"${open ? " open" : ""}><summary>${esc(summary)}</summary>${rows}</details>`;
 }
 
 const readJson = (path: string): unknown => {
@@ -86,15 +82,18 @@ const namesOf = (auth: unknown): Map<string, string> => {
   return out;
 };
 
+/** Every Claude subscription account the usage file lists, named as auth.json shows it (else its id). */
 const claudeRows = (home: string): QuotaAccount[] => {
-  const usage = readJson(join(home, ".omo/agent/subscription-usage.json"));
+  const accounts = Reflect.get(readJson(join(home, ".omo/agent/subscription-usage.json")) ?? {}, "accounts");
+  if (typeof accounts !== "object" || accounts === null) return [];
   const names = namesOf(readJson(join(home, ".omo/agent/auth.json")));
-  const accounts = Reflect.get(usage ?? {}, "accounts");
-  return CLAUDE.map(([key, fallback]) => {
-    const id = key.slice("anthropic-subscription/".length);
-    const raw = typeof accounts === "object" && accounts !== null ? Reflect.get(accounts, key) : undefined;
-    return { id, name: names.get(id) ?? fallback, windows: windowsOf(raw) };
-  });
+  return Object.keys(accounts)
+    .filter((key) => key.startsWith(CLAUDE_KEY))
+    .sort()
+    .map((key) => {
+      const id = key.slice(CLAUDE_KEY.length);
+      return { id, name: names.get(id) ?? id, windows: windowsOf(Reflect.get(accounts, key)) };
+    });
 };
 
 const codexFrom = (raw: unknown): QuotaAccount => {
@@ -125,36 +124,53 @@ const codexFrom = (raw: unknown): QuotaAccount => {
   return { id: "codex", name: "Codex", windows, ...(note ? { note } : {}) };
 };
 
-const readCodex = async (now: number): Promise<QuotaAccount> => {
-  if (codexCache !== null && now - codexCache.at < CACHE_MS) return codexCache.account;
+/** `hermes usage` for Codex as parsed JSON; throws on a non-zero exit, bad JSON, or after HERMES_MS. */
+export async function hermesCodex(): Promise<unknown> {
+  const proc = Bun.spawn(["hermes", "usage", "--provider", "openai-codex", "--json"], {
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  const timer = setTimeout(() => proc.kill(), HERMES_MS);
   try {
-    const proc = Bun.spawn(["hermes", "usage", "--provider", "openai-codex", "--json"], {
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const timer = setTimeout(() => proc.kill(), HERMES_MS);
     const text = await new Response(proc.stdout).text();
+    if ((await proc.exited) !== 0) throw new Error("hermes usage failed");
+    return JSON.parse(text);
+  } finally {
     clearTimeout(timer);
-    const code = await proc.exited;
-    if (code !== 0) return { id: "codex", name: "Codex", windows: [], note: "조회 실패" };
-    const account = codexFrom(JSON.parse(text));
-    codexCache = { at: now, account };
-    return account;
-  } catch {
-    return { id: "codex", name: "Codex", windows: [], note: "조회 실패" };
   }
-};
+}
 
-export async function loadQuotas(now: number, home = homedir()): Promise<QuotaAccount[]> {
-  const claude = claudeRows(home);
-  const codex = await readCodex(now);
-  const grok: QuotaAccount = {
-    id: "grok",
-    name: "Grok",
-    windows: [],
-    note: "사용량 API 없음",
+const GROK: QuotaAccount = { id: "grok", name: "Grok", windows: [], note: "사용량 API 없음" };
+
+/** `read` never waits: Claude from its files, Codex from the last read; `ready` settles when a started Codex read has. */
+export type QuotaReader = { read: (now: number) => QuotaAccount[]; ready: () => Promise<void> };
+
+/**
+ * The limits a page shows. Reading Codex spawns hermes, so a page only starts it (once at a time) when the kept read is
+ * past CODEX_MS (CODEX_FAIL_MS after a failure) and draws what is kept meanwhile.
+ */
+export function quotaReader(home = homedir(), codex: () => Promise<unknown> = hermesCodex): QuotaReader {
+  let kept: QuotaAccount = { id: "codex", name: "Codex", windows: [], note: "불러오는 중" };
+  let until = 0;
+  let pending: Promise<void> | null = null;
+  const refresh = (now: number): Promise<void> =>
+    codex().then(
+      (raw) => {
+        kept = codexFrom(raw);
+        until = now + CODEX_MS;
+      },
+      () => {
+        kept = { id: "codex", name: "Codex", windows: [], note: "조회 실패" };
+        until = now + CODEX_FAIL_MS;
+      },
+    );
+  return {
+    read: (now) => {
+      if (now >= until && pending === null) pending = refresh(now).finally(() => (pending = null));
+      return [...claudeRows(home), kept, GROK];
+    },
+    ready: () => pending ?? Promise.resolve(),
   };
-  return [...claude, codex, grok];
 }
 
 export const QUOTA_STYLE = `.quotas{margin:0 6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);padding:6px 8px 8px}

@@ -13,7 +13,6 @@ import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
 import { type BoardOptions, decideEnvelope, requestEnvelope } from "./board-config.ts";
 import { boardHtml, REQUEST_MAX } from "./board-html.ts";
-import { loadQuotas } from "./board-quotas.ts";
 import { backlogReply, coupasReply, decideReply, wantsCard } from "./board-inline.ts";
 import { tabLive } from "./board-lead-live.ts";
 import { liveState } from "./board-live.ts";
@@ -192,7 +191,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         if (view.tab === "office" && view.d && !("code" in w)) markOpened(store.root, view.d, now);
         const state = boardState(store, now);
         const html = boardHtml(threadOf(store, state, view.c ?? "lead"), state, now, {
-          quotas: await loadQuotas(now).catch(() => null),
+          quotas: "code" in w ? null : (o.quotas?.read(now) ?? null),
+          quotasOpen: !/(?:^|;\s*)board-quotas=0/.test(req.headers.get("cookie") ?? ""),
           token: "code" in w ? null : tokenFor(w.id),
           version: versions.page(state, view),
           view,

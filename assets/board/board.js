@@ -444,7 +444,8 @@
 
   const quotas = document.querySelector("details.quotas");
   if (quotas instanceof HTMLDetailsElement) {
-    if (localStorage.getItem("board-quotas") === "0") quotas.open = false;
-    quotas.addEventListener("toggle", () => localStorage.setItem("board-quotas", quotas.open ? "1" : "0"));
+    quotas.addEventListener("toggle", () => {
+      document.cookie = `board-quotas=${quotas.open ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
+    });
   }
 })();
