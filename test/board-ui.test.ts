@@ -17,10 +17,10 @@ const page = async (url: string, q = "", headers = tailnet()): Promise<string> =
 
 test("a phone's tab bar shows 작업, 확인 필요, 미션, 문서 and 더보기 with the rest; the full bar keeps every tab", () => {
   const [full, short] = tabBars("work", link).split('<nav class="tabs short"');
-  expect(tabsOf(full ?? "")).toHaveLength(19);
+  expect(tabsOf(full ?? "")).toHaveLength(20);
   const [front, more] = (short ?? "").split('<details class="tmore">');
   expect(tabsOf(front ?? "")).toEqual(["work", "asks", "mission", "docs"]);
-  expect(tabsOf(more ?? "")).toHaveLength(15);
+  expect(tabsOf(more ?? "")).toHaveLength(16);
   expect(more).toContain('<summary class="tab">더보기 ▾</summary>');
 });
 
