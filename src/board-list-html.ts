@@ -3,7 +3,7 @@ import type { AgentActivity } from "./board-agents.ts";
 import { agentsTab } from "./board-agents-html.ts";
 import { backlogTab } from "./board-backlog-html.ts";
 import { asksTab } from "./board-asks-html.ts";
-import { foldedAsk, staleAt } from "./board-asks.ts";
+import { foldedAsk } from "./board-asks.ts";
 import type { LinksRead } from "./board-links-file.ts";
 import { linksList } from "./board-links-html.ts";
 import type { LiveState } from "./board-live.ts";
@@ -171,8 +171,7 @@ export function listPane(
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
   const folded = new Set(s.checks.filter((a) => foldedAsk(a, now)).map((a) => `ask:${a.id}`));
-  const stale = (r: Row): boolean =>
-    r.section === "needs" && (r.kind === "ask" ? folded.has(r.id) : staleAt(r.at, now));
+  const stale = (r: Row): boolean => r.kind === "ask" && folded.has(r.id);
   const body =
     v.tab === "asks"
       ? asksTab(s.checks, now, token, v.proj ?? null, (proj) => hrefOf(v, { proj }))

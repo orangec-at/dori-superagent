@@ -64,5 +64,5 @@ test("전체 추천대로 lists the shown asks of jaeil's with a recommendation 
   expect(rowIds(vg)).toEqual(["blk", "old-15"]);
   expect(vg).toContain("추천대로 1개 답할까요? (영역: vg)");
   expect(vg).not.toContain("건너뛰어요");
-  expect(vg).toContain('<a class="tab on" href="/?tab=asks&amp;proj=vg" data-area="vg">vg 2</a>');
+  expect(vg).toContain('<a class="tab on" href="/?tab=asks&amp;proj=vg" data-area="vg">vg 1</a>');
 });

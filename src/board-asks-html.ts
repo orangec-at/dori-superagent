@@ -73,10 +73,11 @@ export function asksTab(
 ): string {
   const projects = byProject(checks);
   const picked = projects.find((g) => g.project === proj) ?? null;
+  const live = (list: Ask[]): number => list.filter((a) => !foldedAsk(a, now)).length;
   const sub = (p: string | null, label: string, n: number): string =>
     `<a class="tab${(picked?.project ?? null) === p ? " on" : ""}" href="${esc(hrefFor(p))}" data-area="${esc(p ?? "")}">${esc(label)} ${n}</a>`;
   const subTabs = checks.length
-    ? `<nav class="tabs ptabs" aria-label="영역">${sub(null, "전체", checks.length)}${projects.map((g) => sub(g.project, g.project, g.asks.length)).join("")}</nav>`
+    ? `<nav class="tabs ptabs" aria-label="영역">${sub(null, "전체", live(checks))}${projects.map((g) => sub(g.project, g.project, live(g.asks))).join("")}</nav>`
     : "";
   const groups = byPerson(picked?.asks ?? checks).map(({ who, label, asks }) => {
     const answer = who === "jaeil";

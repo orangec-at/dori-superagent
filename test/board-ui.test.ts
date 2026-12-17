@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { askAdd, parseOptions } from "../src/asks.ts";
 import { LAYOUT_STYLE } from "../src/board-layout.ts";
+import { listPane } from "../src/board-list-html.ts";
+import type { Row } from "../src/board-status.ts";
 import type { Tab } from "../src/board-list-html.ts";
 import { quotaHtml } from "../src/board-quotas.ts";
 import { tabBars } from "../src/board-tabs-html.ts";
@@ -114,6 +116,36 @@ test("the operator's turn older than a week folds into 묵은 것 unless it bloc
   const shown = asks.slice(0, asks.indexOf('<details class="astale">'));
   expect(shown).toContain('data-ask="stale-block"');
   expect(shown).not.toContain('data-ask="stale-q"');
+});
+
+test("an old lane waiting on the operator stays in 재일 님 차례; only an old ask folds", () => {
+  const row = (id: string, kind: Row["kind"], at: number): Row => ({
+    id,
+    kind,
+    title: id,
+    project: "p",
+    word: "답 기다림",
+    line: "",
+    health: "stuck",
+    section: "needs",
+    at,
+    prs: [],
+  });
+  const options = parseOptions(["A=yes", "B=no"]);
+  const old = { id: "old-ask", question: "q?", options, createdAt: NOW - 10 * DAY } as unknown as Parameters<
+    typeof listPane
+  >[1]["checks"][number];
+  const rows = [
+    row("lead", "lead", NOW),
+    row("lane:stuck", "lane", NOW - 20 * DAY),
+    row("ask:old-ask", "ask", NOW - 10 * DAY),
+  ];
+  const s = { projects: [], checks: [old], missions: [], cards: {}, avatars: {}, agents: [] };
+  const [, body] = listPane(rows, s, { tab: "work", f: "all", c: null, m: null, p: null, d: null }, NOW, null);
+  const fold = body.slice(body.indexOf("묵은 것"));
+  expect(body.slice(0, body.indexOf("묵은 것"))).toContain("lane:stuck");
+  expect(fold).toContain("old-ask");
+  expect(fold).not.toContain("lane:stuck");
 });
 
 test("an empty list is an icon, one line and what to do next", () => {
