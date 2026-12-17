@@ -119,7 +119,8 @@ test("the upload table sits folded above the cards, a line per post by date and 
   const csrf = await tokenOf(s.url);
   await post(s.url, "/coupas", { csrf, id: "2026-11-12-1900-sponge", action: "posted" }, tailnet());
   const after = await page(s.url);
-  const fold = after.slice(after.indexOf('<details class="cpbd">'), after.indexOf("</details>"));
+  const foldAt = after.indexOf('<details class="cpbd">');
+  const fold = after.slice(foldAt, after.indexOf("</details>", foldAt));
   expect(fold).toContain("지난 글 1개 · 다 올렸음");
   expect(rows(fold)).toEqual([["2026-11-12-1900-sponge", "done"]]);
   expect(fold).toContain('value="undo" aria-label="수세미 업로드 체크 풀기">✓ <small>11-13 10:00</small>');

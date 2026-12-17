@@ -1,5 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { CertFetch } from "./board-access.ts";
+import type { OfficeReaders } from "./board-lead-live.ts";
+import type { ChannelSource } from "./channel-source.ts";
+import type { VaultSource } from "./vault-index.ts";
 
 /**
  * The Cloudflare Access application in front of the board's tunnel: `teamDomain` (<team>.cloudflareaccess.com), the
@@ -58,3 +62,21 @@ export function loadBoardConfig(home: string): BoardConfig {
 export const decideEnvelope = (id: string, choice: string): string => `[reply=board from=재일] decide ${id} ${choice}`;
 /** A board request: the lead answers it with `dori reply board`, which lands in the board's conversation. */
 export const requestEnvelope = (text: string): string => `[reply=board from=재일-board] ${text}`;
+
+export type BoardOptions = {
+  host: string;
+  port: number;
+  now: () => number;
+  config: BoardConfig;
+  /** Delivers one envelope to the lead's inbox (dori send lead). */
+  toLead: (text: string) => Promise<string>;
+  log?: (line: string) => void;
+  /** Reads the Cloudflare Access team keys; tests pass their own. */
+  fetchCerts?: CertFetch;
+  /** The messenger copies (Discord, Slack) the 채널 tab shows and POST /chan (/discord on an older page) sends through. */
+  sources?: ChannelSource[];
+  /** The 사무실 tab's readers: without `lead` the lead's seat is 상태 모름, without `remotes` no other computer shows. */
+  office?: OfficeReaders;
+  /** The vault the 옵시디언 tab shows to a reader (board-auth.ts; dori board keeps its index fresh); without it the tab says so. */
+  vault?: VaultSource;
+};

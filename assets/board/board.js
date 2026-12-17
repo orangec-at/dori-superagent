@@ -441,4 +441,10 @@
       url.searchParams.delete("sent");
       location.replace(url.pathname + url.search);
     }, LIVE_MS);
+
+  const quotas = document.querySelector("details.quotas");
+  if (quotas instanceof HTMLDetailsElement) {
+    if (localStorage.getItem("board-quotas") === "0") quotas.open = false;
+    quotas.addEventListener("toggle", () => localStorage.setItem("board-quotas", quotas.open ? "1" : "0"));
+  }
 })();
