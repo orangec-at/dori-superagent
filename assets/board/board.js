@@ -445,7 +445,13 @@
   const quotas = document.querySelector("details.quotas");
   if (quotas instanceof HTMLDetailsElement) {
     quotas.addEventListener("toggle", () => {
-      document.cookie = `board-quotas=${quotas.open ? "1" : "0"}; path=/; max-age=31536000; SameSite=Lax`;
+      globalThis.cookieStore?.set({
+        name: "board-quotas",
+        value: quotas.open ? "1" : "0",
+        path: "/",
+        expires: Date.now() + 31_536_000_000,
+        sameSite: "lax",
+      });
     });
   }
 })();
