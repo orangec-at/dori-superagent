@@ -17,7 +17,7 @@ async function jotted(s: ReturnType<typeof start>, text: string): Promise<{ id: 
   return { id: readIdeas(s.home)[0]?.id ?? "", csrf };
 }
 
-test("a quick memo lands in 씨앗 with its #words as tags, and the tag chips filter the columns", async () => {
+test("a quick memo lands in 보류함 with its #words as tags, and the tag chips filter the columns", async () => {
   const s = start();
   expect(await page(s.url)).toContain("아직 아이디어가 없어요");
   const { id } = await jotted(s, "대기 화면에 오늘의 호흡 #글감 #드로우하타");
@@ -34,10 +34,10 @@ test("a quick memo lands in 씨앗 with its #words as tags, and the tag chips fi
   const all = await page(s.url);
   expect(all).toContain('<a class="tab on" href="/?tab=ideas">아이디어</a>');
   expect(all).toContain('<div class="app mk pj ix">');
-  expect(all).toContain("<h3>씨앗 <span>2</span></h3>");
+  expect(all).toContain("<h3>보류함 <span>2</span></h3>");
   expect(all).toContain("<h3>쓸 준비 <span>0</span></h3>");
   const only = await page(s.url, `&p=${encodeURIComponent("보드")}`);
-  expect(only).toContain("<h3>씨앗 <span>1</span></h3>");
+  expect(only).toContain("<h3>보류함 <span>1</span></h3>");
   expect(only).toContain("보드에 조용한 시간");
   expect(only).not.toContain("대기 화면에 오늘의 호흡");
 });
@@ -57,7 +57,7 @@ test("a card opens to its note, moves, refuses a stale edit with 409, and only f
   expect(edit.headers.get("location")).toBe(`/?tab=ideas&d=${id}`);
   const open = await page(s.url, `&d=${id}`);
   expect(open).toContain('<dialog class="ixe" open');
-  expect(open).toContain("<b>명상 타이머 &lt;글&gt;</b></a>");
+  expect(open).toContain('<b>명상 타이머 &lt;글&gt;</b><span class="ixw">D-7 · 11/20부터</span></a>');
   expect(open).toContain('"text":"첫 줄\\u003cbr>둘째 줄"');
   expect(await page(s.url)).not.toContain("<dialog");
   expect(open).not.toContain("보드 문서로 넘기기");
@@ -146,6 +146,47 @@ test("the modal saves blocks by rev, refuses a stale or unknown block, keeps the
   );
   const bundle = await fetch(`${s.url}/idea-editor.js`);
   expect(bundle.headers.get("content-type")).toContain("text/javascript");
+});
+
+test("보류함 counts down 7 KST days, warns but allows an early take-out, and keeps its 끝 기준 and 날짜", async () => {
+  const s = start();
+  const { id, csrf } = await jotted(s, "산책 기록 앱");
+  const old = await jotted(s, "태블릿 대시보드");
+  const file = join(s.home, "ideas", "board.json");
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  raw.cards[0].at = new Date(NOW - 7 * 86_400_000).toISOString();
+  writeFileSync(file, JSON.stringify(raw));
+  const board = await page(s.url);
+  expect(board).toContain('<b>산책 기록 앱</b><span class="ixw">D-7 · 11/20부터</span>');
+  expect(board).toContain('<b>태블릿 대시보드</b><span class="ixw ok">꺼낼 수 있음</span>');
+  const early = await page(s.url, `&d=${id}`);
+  expect(early).toContain("아직 묵히는 중 · D-7");
+  expect(early).toContain("그래도 꺼내기 → 다듬는 중");
+  expect(await page(s.url, `&d=${old.id}`)).toContain("꺼내기 → 다듬는 중");
+  const out = (form: Record<string, string>) =>
+    post(s.url, "/ideas", { csrf, id, action: "move", col: "draft", ...form }, tailnet());
+  expect((await out({ goal: "x", due: "2026-02-30" })).status).toBe(400);
+  expect((await out({ goal: "시안 한 장을 재일 님이 봄", due: "2026-11-30" })).status).toBe(303);
+  expect(readIdeas(s.home).find((c) => c.id === id)).toMatchObject({
+    col: "draft",
+    goal: "시안 한 장을 재일 님이 봄",
+    due: "2026-11-30",
+  });
+  const after = await page(s.url);
+  expect(after).toContain('<span class="ixg">끝: 시안 한 장을 재일 님이 봄 · 11/30</span>');
+  expect(after).toContain("<h3>보류함 <span>1</span></h3>");
+  expect((await out({ col: "ready", goal: "무시됨" })).status).toBe(303);
+  expect(readIdeas(s.home).find((c) => c.id === id)).toMatchObject({ col: "ready", goal: "시안 한 장을 재일 님이 봄" });
+  expect((await out({ col: "seed" })).status).toBe(303);
+  expect((await out({ goal: "가".repeat(121) })).status).toBe(413);
+  expect((await out({})).status).toBe(303);
+  const again = readIdeas(s.home).find((c) => c.id === id);
+  expect(again?.col).toBe("draft");
+  expect(again).not.toHaveProperty("goal");
+  expect(again).not.toHaveProperty("due");
+  raw.cards[0].at = "어제";
+  writeFileSync(file, JSON.stringify({ cards: [raw.cards[0], ...readIdeas(s.home)] }));
+  expect(await page(s.url)).toContain("산책 기록 앱");
 });
 
 test("writes need the board's CSRF token, and a bad tag or an unknown card is refused", async () => {
