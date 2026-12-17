@@ -22,7 +22,7 @@ test("the first screen is the lead conversation: open asks inside it, escaped, a
   ]);
   expect(html).toContain('<a class="row on" href="/?c=lead">');
   expect(html).toContain('href="/?c=lead#ask-vg-analytics"');
-  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">');
   const anon = await (await fetch(`${url}/`)).text();
   expect(anon).toContain("<fieldset disabled>");
   expect(anon).not.toMatch(/name="csrf" value="[0-9a-f]+"/);
@@ -208,6 +208,19 @@ test("the board serves the web app manifest and its icons, and only listens on l
   const html = await page.text();
   expect(html).toContain('<button class="ins" type="button" hidden>앱으로 설치</button>');
   expect(html).toContain('<p class="ins-ios" hidden>');
+  // The server keeps both hidden so an installed board never flashes them; board.js shows the button everywhere else
+  // and fills the note with the steps for the browser it runs in.
+  const js = await (await fetch(`${url}/board.js`, { headers: tailnet() })).text();
+  expect(js).toContain("installButton.hidden = false;");
+  expect(js).not.toContain("if (ios) installButton.hidden = false;");
+  expect(js).toContain("installNote.innerHTML = installSteps;");
+  for (const step of [
+    "'홈 화면에 추가'",
+    "⋮ 메뉴 → '앱 설치'",
+    "≡ 메뉴 → '현재 페이지 추가'",
+    "'다른 브라우저(크롬)로 열기'",
+  ])
+    expect(js).toContain(step);
   expect((await fetch(`${url}/nope`, { headers: tailnet() })).status).toBe(404);
   expect((await fetch(`${url}/`, { method: "PUT", headers: tailnet() })).status).toBe(405);
   expect(() =>

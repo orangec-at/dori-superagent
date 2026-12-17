@@ -202,9 +202,9 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
 <meta name="apple-mobile-web-app-title" content="도리 보드"><meta name="board-version" content="${esc(o.version)}">${docsScope(o.view) ? `<meta name="board-scope" content="${esc(docsScope(o.view) ?? "")}">` : ""}
 ${
   docView
-    ? `<link rel="manifest" href="/docs.webmanifest"><link rel="apple-touch-icon" href="/docs-icon-180.png">
+    ? `<link rel="manifest" href="/docs.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/docs-icon-180.png">
 <link rel="icon" href="/docs-icon-32.png" sizes="32x32"><link rel="icon" href="/docs-icon-192.png" sizes="192x192">`
-    : `<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png">
+    : `<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/icon-32.png" sizes="32x32"><link rel="icon" href="/icon-16.png" sizes="16x16">`
 }<title>${title}</title><style>${THEME_STYLE}${STYLE}${MISSION_STYLE}${DETAIL_STYLE}${LINKS_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}${TIMELINE_STYLE}${COUPAS_STYLE}${SHEETS_STYLE}${DOCS_STYLE}${IDEAS_STYLE}${LEDGER_STYLE}${VAULT_STYLE}${MACHINES_STYLE}</style>
 <script src="/board.js" defer></script>${sheetView ? sheetHead(o.sheets) : ""}</head><body${open ? ' class="has-c"' : ""}>
