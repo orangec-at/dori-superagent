@@ -196,6 +196,18 @@ test("the board serves the web app manifest and its icons, and only listens on l
     const res = await fetch(`${url}${icon}`, { headers: tailnet() });
     expect([icon, res.status, res.headers.get("content-type")]).toEqual([icon, 200, "image/png"]);
   }
+  const sw = await fetch(`${url}/sw.js`, { headers: tailnet() });
+  expect([sw.status, sw.headers.get("content-type"), sw.headers.get("cache-control")]).toEqual([
+    200,
+    "text/javascript; charset=utf-8",
+    "no-store",
+  ]);
+  expect(await sw.text()).not.toContain("caches.");
+  const page = await fetch(`${url}/`, { headers: tailnet() });
+  expect(page.headers.get("content-security-policy")).toContain("worker-src 'self'");
+  const html = await page.text();
+  expect(html).toContain('<button class="ins" type="button" hidden>앱으로 설치</button>');
+  expect(html).toContain('<p class="ins-ios" hidden>');
   expect((await fetch(`${url}/nope`, { headers: tailnet() })).status).toBe(404);
   expect((await fetch(`${url}/`, { method: "PUT", headers: tailnet() })).status).toBe(405);
   expect(() =>
