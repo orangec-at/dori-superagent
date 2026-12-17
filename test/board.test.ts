@@ -22,7 +22,7 @@ test("the first screen is the lead conversation: open asks inside it, escaped, a
   ]);
   expect(html).toContain('<a class="row on" href="/?c=lead">');
   expect(html).toContain('href="/?c=lead#ask-vg-analytics"');
-  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">');
   const anon = await (await fetch(`${url}/`)).text();
   expect(anon).toContain("<fieldset disabled>");
   expect(anon).not.toMatch(/name="csrf" value="[0-9a-f]+"/);
