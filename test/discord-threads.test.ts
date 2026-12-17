@@ -65,7 +65,7 @@ test("public threads sit under their copied parent: active first, then the newes
   expect(archived.at(-1)!.key).toBe(keyOf("thread", "9000000000000304"));
   expect(archived[0]).toMatchObject({ key: keyOf("thread", "9000000000000406"), locked: true });
   expect(d.calls.some((c) => c.path.includes("/archived/private"))).toBe(false);
-  expect(JSON.stringify(s.view())).not.toMatch(/\d{17,}/);
+  expect(JSON.stringify(s.view())).not.toMatch(/9000000000000\d+/);
 });
 
 test("a thread is read and posted to like a channel; an archived one is read once; a locked one refuses a post", async () => {
