@@ -31,16 +31,19 @@ const bar = (w: QuotaWindow): string => {
 };
 
 export function quotaHtml(accounts: readonly QuotaAccount[], open = true): string {
-  const used = accounts.flatMap((a) => a.windows.map((w) => w.used).filter((n): n is number => n !== null));
-  const worst = used.length === 0 ? null : Math.max(...used);
-  const summary = worst === null ? "한도" : `한도 ${Math.round(worst)}%`;
+  const top = accounts
+    .flatMap((a) => a.windows.flatMap((w) => (w.used === null ? [] : [{ a, w, used: w.used }])))
+    .sort((x, y) => y.used - x.used)[0];
+  const summary = top
+    ? `<span class="qk">한도</span><span class="qtop"><span class="qbar"${hot(top.used) ? ` data-hot="${hot(top.used)}"` : ""}><i style="width:${Math.min(100, top.used)}%"></i></span>${esc(top.a.name)} ${esc(top.w.label)} <b>${Math.round(top.used)}%</b></span><span class="qx">펼치기</span>`
+    : `<span class="qk">한도</span>`;
   const rows = accounts
     .map(
       (a) =>
         `<section class="qrow"><b>${esc(a.name)}</b>${a.windows.map(bar).join("")}${a.note ? `<p class="qmeta">${esc(a.note)}</p>` : ""}</section>`,
     )
     .join("");
-  return `<details class="quotas"${open ? " open" : ""}><summary>${esc(summary)}</summary>${rows}</details>`;
+  return `<details class="quotas"${open ? " open" : ""}><summary>${summary}</summary>${rows}</details>`;
 }
 
 const readJson = (path: string): unknown => {
@@ -175,7 +178,8 @@ export function quotaReader(home = homedir(), codex: () => Promise<unknown> = he
 
 export const QUOTA_STYLE = `.quotas{margin:0 6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);padding:6px 8px 8px}
 .quotas summary{cursor:pointer;font-size:var(--fs-sm);font-weight:650;list-style:none;display:flex;justify-content:space-between}
-.quotas summary::-webkit-details-marker{display:none}
+.quotas summary::-webkit-details-marker{display:none}.quotas summary{align-items:center;gap:8px;min-height:32px}.qtop{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qtop .qbar{flex:none;width:44px}.qx{flex:none;color:var(--link);font-weight:500}.quotas[open] .qtop{display:none}.quotas[open] .qx::after{content:" ▴"}.quotas:not([open]) .qx::after{content:" ▾"}
+@media (max-width:767px){.quotas{margin:0 4px 8px;padding:4px 10px}.quotas summary{min-height:var(--tap)}}
 .qrow{margin-top:8px}.qrow b{display:block;font-size:var(--fs-xs);font-weight:650}
 .qwin{display:grid;grid-template-columns:72px 1fr;gap:6px;align-items:center;margin:3px 0}
 .qbar{display:block;height:6px;border-radius:var(--r-pill);background:var(--on);overflow:hidden}

@@ -1,5 +1,5 @@
 import type { ProjectGroup } from "./board-state.ts";
-import { esc, mark } from "./board-thread-html.ts";
+import { emptyState, esc, mark } from "./board-thread-html.ts";
 
 /** The 백로그 tab: each project's open backlog items, a pending decision marked as the operator's turn. */
 export function backlogTab(projects: ProjectGroup[]): string {
@@ -17,5 +17,5 @@ export function backlogTab(projects: ProjectGroup[]): string {
           .join(""),
     )
     .join("");
-  return html || `<p class="note">열린 백로그가 없어요.</p>`;
+  return html || emptyState("📋", "열린 백로그가 없어요.", "lead가 dori backlog add 로 한 줄씩 넣어요.");
 }

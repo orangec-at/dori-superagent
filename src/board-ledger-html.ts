@@ -1,4 +1,4 @@
-import { esc } from "./board-thread-html.ts";
+import { esc, emptyState } from "./board-thread-html.ts";
 import { dayOf, type Entry, STATUSES, type Status } from "./ledger.ts";
 
 /**
@@ -67,7 +67,7 @@ function detail(e: Entry, picked: boolean): string {
 /** The pane: the lines by KST day, today first; a past day with nothing open stays folded. `d` is the picked line. */
 export function ledgerPane(entries: Entry[], d: string | null, now: number): string {
   if (entries.length === 0)
-    return `<p class="note">아직 장부가 비어 있어요. lead 가 dori ledger add 로 한 줄씩 적어요.</p>`;
+    return emptyState("📒", "아직 장부가 비어 있어요.", "lead가 dori ledger add 로 한 줄씩 적어요.");
   const today = dayOf(new Date(now).toISOString());
   const days = [...new Set(entries.map((e) => dayOf(e.at)))].sort().reverse();
   const picked = entries.find((e) => e.id === d);

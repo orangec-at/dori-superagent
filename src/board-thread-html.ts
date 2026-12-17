@@ -6,6 +6,10 @@ import type { Thread, ThreadItem } from "./board-thread.ts";
 export const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
+/** The one shape of an empty list: an icon, one line, and what to do next (optional). */
+export const emptyState = (icon: string, line: string, next = ""): string =>
+  `<div class="empty"><span class="ei" aria-hidden="true">${icon}</span><p>${line}</p>${next ? `<p class="ea">${next}</p>` : ""}</div>`;
+
 export function ago(now: number, at: number): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));
   if (m < 1) return "방금";

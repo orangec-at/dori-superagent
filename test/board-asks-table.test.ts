@@ -39,7 +39,9 @@ test("확인 필요 numbers each person's asks in the order to decide: blocking,
   expect(jaeil.map((a) => ageLabel(a, NOW))).toContain("15일");
   const [mine] = (await list(url, "?tab=asks")).split('id="for-bokyung"');
   expect(mine).toContain('<p class="guide">위에서부터 정하면 돼요</p>');
-  expect(rowIds(mine)).toEqual(["blk", "new-b", "new-a", "vg-analytics", "old-15", "old-3"]);
+  // A blocking ask stays on top however old; the others past a week fold into 묵은 것, numbered on after the rest.
+  expect(rowIds(mine)).toEqual(["blk", "new-b", "new-a", "vg-analytics", "old-3", "old-15"]);
+  expect(mine).toContain('<details class="astale"><summary>묵은 것 1 · 7일 넘음</summary>');
   expect(mine).toContain(
     '<summary><b class="an">1</b><span class="aa">vg</span><span class="aq">blk?</span><span class="ar">A. yes</span><span class="ag">12일</span></summary>',
   );

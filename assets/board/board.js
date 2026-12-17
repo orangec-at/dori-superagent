@@ -453,5 +453,7 @@
         sameSite: "lax",
       });
     });
+    if (quotas.open && !/(?:^|;\s*)board-quotas=/.test(document.cookie) && matchMedia("(max-width:767px)").matches)
+      quotas.open = false;
   }
 })();

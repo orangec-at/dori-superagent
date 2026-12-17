@@ -1,7 +1,7 @@
 import { hrefOf, type View } from "./board-list-html.ts";
 import { chanProject } from "./board-projects-html.ts";
 import type { BoardState } from "./board-state.ts";
-import { ago, esc, form } from "./board-thread-html.ts";
+import { ago, esc, form, emptyState } from "./board-thread-html.ts";
 import { type Channel, type ChannelView, chanLabel, type SourceView } from "./channel-source.ts";
 import { SEND_MAX } from "./discord-sync.ts";
 
@@ -72,8 +72,8 @@ function sourceList(src: SourceView, s: Owners, v: View, now: number): string {
 }
 
 export function channelsList(vs: Sources, s: Owners, v: View, now: number): string {
-  if (vs === "locked") return `<p class="note">채널·DM은 허용된 계정·기기로 열어야 보여요.</p>`;
-  if (!vs?.length) return `<p class="note">이 보드에 연결된 메신저가 없어요.</p>`;
+  if (vs === "locked") return emptyState("🔒", "채널·DM은 허용된 계정·기기로 열어야 보여요.");
+  if (!vs?.length) return emptyState("💬", "이 보드에 연결된 메신저가 없어요.");
   // With more than one source, chips jump to each one's section (a phone would otherwise scroll past all of Discord).
   const chips =
     vs.length > 1

@@ -1,6 +1,6 @@
 import type { SheetsView } from "./board-sheets.ts";
 import { sheetsAssets } from "./board-static.ts";
-import { ago, esc, form } from "./board-thread-html.ts";
+import { ago, esc, form, emptyState } from "./board-thread-html.ts";
 
 /**
  * The open sheet fills the pane below its header (Univer needs a box with a height) and the page does not scroll under
@@ -33,7 +33,7 @@ export function sheetsTab(v: SheetsView | null, now: number, token: string | nul
         `<span class="ago">${ago(now, Date.parse(s.savedAt))}</span></span><span class="rs">고친 시각 ${esc(kstOf(s.savedAt))} KST · ${s.rev}판</span></span></a>`,
     )
     .join("");
-  return make + (rows || `<p class="note">아직 시트가 없어요. 이름을 쓰고 [새 시트]를 눌러요.</p>`);
+  return make + (rows || emptyState("▦", "아직 시트가 없어요.", "이름을 쓰고 [새 시트]를 눌러요."));
 }
 
 /**
