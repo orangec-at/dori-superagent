@@ -128,7 +128,7 @@ test("the 장부 tab shows today's lines first with their status, the picked lin
   const page = async (q: string) => (await fetch(`${s.url}/?tab=ledger${q}`, { headers: tailnet() })).text();
   const html = await page("");
   expect(html).toContain('<a class="tab on" href="/?tab=ledger">장부</a>');
-  expect(html).toContain('<div class="app pj lg">');
+  expect(html).toContain('<div class="app mk pj lg">');
   expect(html).toContain("오늘 11/13 (금)<span>1줄 · 열린 것 1</span>");
   expect(html).toContain('<details class="lgf"><summary class="lgh">11/12 (목)');
   expect(html).toContain("도리보드 &lt;아이콘&gt;");

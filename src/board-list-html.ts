@@ -3,6 +3,7 @@ import type { AgentActivity } from "./board-agents.ts";
 import { agentsTab } from "./board-agents-html.ts";
 import { backlogTab } from "./board-backlog-html.ts";
 import { asksTab } from "./board-asks-html.ts";
+import { foldedAsk } from "./board-asks.ts";
 import type { LinksRead } from "./board-links-file.ts";
 import { linksList } from "./board-links-html.ts";
 import type { LiveState } from "./board-live.ts";
@@ -10,14 +11,15 @@ import { liveTab } from "./board-live-html.ts";
 import { officeNav } from "./board-office-hq.ts";
 import type { Timeline } from "./board-timeline.ts";
 import { timelineTab } from "./board-timeline-html.ts";
-import { avatar, rowMission, statusPill } from "./board-mission-html.ts";
+import { avatar, statusPill } from "./board-mission-html.ts";
 import type { Mission, MissionCard } from "./board-mission-types.ts";
 import type { ProjectGroup } from "./board-state.ts";
-import type { Row, Section } from "./board-status.ts";
+import type { Row } from "./board-status.ts";
 import { FILTERS, type TaskFilter } from "./board-tasks.ts";
-import { rowAvatar, strip } from "./board-detail-html.ts";
 import { TAB_LABELS } from "./board-tab-labels.ts";
-import { ago, esc, mark } from "./board-thread-html.ts";
+import { tabBars } from "./board-tabs-html.ts";
+import { workTab } from "./board-work-html.ts";
+import { ago, emptyState, esc, mark } from "./board-thread-html.ts";
 
 export type Tab =
   | "work"
@@ -100,31 +102,6 @@ export function hrefOf(v: View, over: Partial<View> = {}): string {
   return s ? `/?${s}` : "/";
 }
 
-const SECTIONS: [Section, string][] = [
-  ["needs", "재일 님 차례"],
-  ["unread", "새 결과"],
-  ["working", "작업 중"],
-  ["revisit", "다시 볼 것"],
-  ["idle", "쉬는 중"],
-];
-
-const rowTarget = (r: Row): string => (r.kind === "ask" ? "lead" : r.id);
-
-function rowLink(
-  r: Row,
-  v: View,
-  now: number,
-  selected: string | null,
-  imgs: Record<string, string>,
-  card?: MissionCard,
-): string {
-  const target = rowTarget(r);
-  const anchor = r.kind === "ask" ? `#${esc(r.id.replace(":", "-"))}` : "";
-  return `<a class="row${target === selected && r.kind !== "ask" ? " on" : ""}" href="${esc(hrefOf(v, { c: target, m: null }))}${anchor}">${rowAvatar(r, imgs)}<span class="rb">
-<span class="rt"><b>${esc(r.title)}</b>${r.prs[0] ? `<span class="pr">⑂ #${r.prs[0].num}</span>` : ""}<span class="ago">${r.at ? ago(now, r.at) : ""}</span></span>
-<span class="rs"><span class="proj">${esc(r.project)}</span> <span class="w s-${r.section}">${esc(r.word)}</span> · ${esc(r.line)}</span>${rowMission(card)}</span></a>`;
-}
-
 function missionTab(missions: Mission[], v: View, now: number): string {
   const html = missions
     .map(
@@ -138,35 +115,7 @@ function missionTab(missions: Mission[], v: View, now: number): string {
         `<span class="rs">${statusPill(m.status)} ${m.needs ? '<span class="w s-needs">재일 님 차례</span> · ' : ""}참여 ${m.actors.length} · 단계 ${m.steps.length}</span></span></a>`,
     )
     .join("");
-  return html || `<p class="note">이번 주에 묶인 미션이 없어요.</p>`;
-}
-
-function workTab(
-  rows: Row[],
-  v: View,
-  now: number,
-  selected: string | null,
-  cards: Record<string, MissionCard>,
-  imgs: Record<string, string>,
-): string {
-  const [lead, ...rest] = rows;
-  const mine = rest.filter((r) => r.section === "needs");
-  const working = rest.filter((r) => r.section === "working");
-  const chip = (f: Filter, label: string, n: number): string =>
-    `<a class="chip${v.f === f ? " on" : ""}${f === "mine" && n ? " hot" : ""}" href="${esc(hrefOf(v, { f }))}">${label} ${n}</a>`;
-  const chips = `<nav class="chips">${chip("all", "전체", rest.length)}${chip("mine", "내 차례", mine.length)}${chip("working", "작업 중", working.length)}</nav>`;
-  const shown = v.f === "mine" ? mine : v.f === "working" ? working : rest;
-  const sections = SECTIONS.map(([s, label]) => {
-    const list = shown.filter((r) => r.section === s);
-    if (!list.length) return "";
-    const head = `<span class="${s === "needs" ? "needs" : ""}">${label} <span>${list.length}</span></span>`;
-    const links = list.map((r) => rowLink(r, v, now, selected, imgs, cards[r.id])).join("");
-    return s === "idle"
-      ? `<details class="sec"><summary>${head}</summary>${links}</details>`
-      : `<h3 class="sec">${head}</h3>${links}`;
-  }).join("");
-  const empty = v.f === "mine" && !mine.length ? `<p class="note">지금은 재일 님 차례가 없어요.</p>` : "";
-  return `${strip(rows, (c) => hrefOf(v, { c, m: null }), imgs)}${chips}${lead ? rowLink(lead, v, now, selected, imgs) : ""}${sections}${empty}`;
+  return html || emptyState("🎯", "이번 주에 묶인 미션이 없어요.");
 }
 
 function prTab(rows: Row[], v: View, now: number, selected: string | null): string {
@@ -191,7 +140,7 @@ function prTab(rows: Row[], v: View, now: number, selected: string | null): stri
       return `<h3 class="sec"><span class="${i === 0 ? "needs" : ""}">${label} <span>${list.length}</span></span></h3>${rowsHtml}`;
     })
     .join("");
-  return html || `<p class="note">lane이 연 PR이 없어요.</p>`;
+  return html || emptyState("⑂", "lane이 연 PR이 없어요.");
 }
 
 /** The list pane: tabs, then the work rows (with the My-turn filter), the missions, the PRs lanes opened, or the backlog. */
@@ -212,7 +161,7 @@ export function listPane(
   now: number,
   selected: string | null,
   token: string | null = null,
-): string {
+): [tabs: string, body: string] {
   const { projects } = s;
   const prCount = rows.reduce((n, r) => n + (r.kind === "lane" ? r.prs.length : 0), 0);
   const backlogCount = projects.reduce((n, g) => n + g.backlog.length, 0);
@@ -221,6 +170,8 @@ export function listPane(
   const clear = (t: Tab): Partial<View> => (own(t) || own(v.tab) ? { p: null, d: null } : {});
   const tab = (t: Tab, n: number): string =>
     `<a class="tab${v.tab === t ? " on" : ""}" href="${esc(hrefOf(v, { tab: t, f: "all", proj: null, ...clear(t) }))}">${TAB_LABELS[t]}${n ? ` ${n}` : ""}</a>`;
+  const folded = new Set(s.checks.filter((a) => foldedAsk(a, now)).map((a) => `ask:${a.id}`));
+  const stale = (r: Row): boolean => r.kind === "ask" && folded.has(r.id);
   const body =
     v.tab === "asks"
       ? asksTab(s.checks, now, token, v.proj ?? null, (proj) => hrefOf(v, { proj }))
@@ -242,8 +193,16 @@ export function listPane(
                       ? backlogTab(projects)
                       : v.tab === "map"
                         ? linksList(s.links ?? null, s.avatars)
-                        : workTab(rows, v, now, selected, s.cards, s.avatars);
+                        : workTab(rows, v, (over) => hrefOf(v, over), now, selected, s.cards, s.avatars, stale);
   const active = s.missions.filter((m) => m.status !== "완료").length;
   const busy = s.agents.filter((a) => a.state === "working").length;
-  return `<nav class="tabs">${tab("work", 0)}${tab("asks", s.checks.length)}${tab("live", 0)}${tab("office", 0)}${tab("timeline", 0)}${tab("agent", busy)}${tab("proj", 0)}${tab("chan", 0)}${tab("mission", active)}${tab("pr", prCount)}${tab("backlog", backlogCount)}${tab("map", 0)}${tab("coupas", 0)}${tab("sheets", 0)}${tab("docs", 0)}${tab("ideas", 0)}${tab("ledger", 0)}${tab("vault", 0)}${tab("machines", 0)}</nav>${body}`;
+  const fresh = s.checks.filter((a) => !foldedAsk(a, now)).length;
+  const counts: Partial<Record<Tab, number>> = {
+    asks: fresh,
+    agent: busy,
+    mission: active,
+    pr: prCount,
+    backlog: backlogCount,
+  };
+  return [tabBars(v.tab, (t) => tab(t, counts[t] ?? 0)), body];
 }

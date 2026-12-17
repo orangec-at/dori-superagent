@@ -1,6 +1,6 @@
 import type { Ask } from "./asks.ts";
-import { askTime, byPerson, byProject, KST, kstStamp, NO_PROJECT } from "./board-asks.ts";
-import { ago, askCard, esc, firstSentence } from "./board-thread-html.ts";
+import { askTime, byPerson, byProject, kstStamp, NO_PROJECT, kstDays, foldedAsk } from "./board-asks.ts";
+import { ago, askCard, emptyState, esc, firstSentence } from "./board-thread-html.ts";
 
 /** When the ask came in, as the KST clock and how long ago; empty when its file has no readable time. */
 export const askWhen = (a: Ask, now: number): string => {
@@ -8,11 +8,10 @@ export const askWhen = (a: Ask, now: number): string => {
   return at === undefined ? "" : `${kstStamp(at)} · ${ago(now, at)}`;
 };
 
-const DAY = 86_400_000;
 /** Whole KST days from the ask's day to now's; undefined when it has no readable time. */
 const daysOld = (a: Ask, now: number): number | undefined => {
   const at = askTime(a);
-  return at === undefined ? undefined : Math.floor((now + KST) / DAY) - Math.floor((at + KST) / DAY);
+  return at === undefined ? undefined : kstDays(at, now);
 };
 /** The age column: 오늘, else N일; empty with no readable time. */
 export const ageLabel = (a: Ask, now: number): string => {
@@ -74,24 +73,29 @@ export function asksTab(
 ): string {
   const projects = byProject(checks);
   const picked = projects.find((g) => g.project === proj) ?? null;
+  const live = (list: Ask[]): number => list.filter((a) => !foldedAsk(a, now)).length;
   const sub = (p: string | null, label: string, n: number): string =>
     `<a class="tab${(picked?.project ?? null) === p ? " on" : ""}" href="${esc(hrefFor(p))}" data-area="${esc(p ?? "")}">${esc(label)} ${n}</a>`;
   const subTabs = checks.length
-    ? `<nav class="tabs ptabs" aria-label="영역">${sub(null, "전체", checks.length)}${projects.map((g) => sub(g.project, g.project, g.asks.length)).join("")}</nav>`
+    ? `<nav class="tabs ptabs" aria-label="영역">${sub(null, "전체", live(checks))}${projects.map((g) => sub(g.project, g.project, live(g.asks))).join("")}</nav>`
     : "";
   const groups = byPerson(picked?.asks ?? checks).map(({ who, label, asks }) => {
     const answer = who === "jaeil";
     const note = answer
       ? ""
       : `<p class="note">${label} 항목은 보드에서 답하지 않아요. Slack으로 답을 받고 도리도라가 닫아요.</p>`;
-    const ordered = decideOrder(asks, now);
-    const rows = ordered
-      .map((a, i) => row(a, i + 1, askCard(a, now, token, answer, askWhen(a, now), true), now))
-      .join("");
+    const isOld = (a: Ask): boolean => foldedAsk(a, now);
+    const ordered = decideOrder(asks, now).filter((a) => !isOld(a));
+    const old = decideOrder(asks, now).filter(isOld);
+    const table = (list: Ask[], from: number): string =>
+      list.map((a, i) => row(a, from + i + 1, askCard(a, now, token, answer, askWhen(a, now), true), now)).join("");
+    const folded = old.length
+      ? `<details class="astale"><summary>묵은 것 ${old.length} · 7일 넘음</summary><div class="atable">${table(old, ordered.length)}</div></details>`
+      : "";
     const cards = asks.length
-      ? `<p class="guide">위에서부터 정하면 돼요</p>${answer && token ? bulk(ordered, picked?.project ?? "전체") : ""}<div class="atable">${rows}</div>`
-      : `<p class="note">지금은 ${label} 확인이 필요한 항목이 없어요.</p>`;
-    return `<section class="asks" id="for-${who}"><h3 class="sec"><span class="needs">${label} <span>${asks.length}</span></span></h3>${note}${cards}</section>`;
+      ? `${ordered.length ? `<p class="guide">위에서부터 정하면 돼요</p>${answer && token ? bulk(ordered, picked?.project ?? "전체") : ""}<div class="atable">${table(ordered, 0)}</div>` : ""}${folded}`
+      : emptyState("✅", `지금은 ${label} 확인이 필요한 항목이 없어요.`);
+    return `<section class="asks" id="for-${who}"><h3 class="sec"><span class="needs">${label} <span>${ordered.length}</span></span>${old.length ? ` <span>· 묵은 것 ${old.length}</span>` : ""}</h3>${note}${cards}</section>`;
   });
   return subTabs + groups.join("");
 }

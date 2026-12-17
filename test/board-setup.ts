@@ -1,3 +1,4 @@
+import type { QuotaReader } from "../src/board-quotas.ts";
 import { afterEach } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,6 +43,7 @@ export function start(
     sources?: ChannelSource[];
     office?: OfficeReaders;
     vault?: VaultSource;
+    quotas?: QuotaReader;
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "dori-board-"));
@@ -73,6 +75,7 @@ export function start(
     ...(o.fetchCerts ? { fetchCerts: o.fetchCerts } : {}),
     ...(o.office ? { office: o.office } : {}),
     ...(o.vault ? { vault: o.vault } : {}),
+    ...(o.quotas ? { quotas: o.quotas } : {}),
     sources: [...(o.discord ? [{ id: "discord", label: "Discord", ...o.discord }] : []), ...(o.sources ?? [])],
   });
   servers.push(server);

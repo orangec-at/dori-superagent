@@ -27,6 +27,14 @@ export function openAsks(
 }
 
 export const KST = 9 * 3_600_000;
+const DAY = 86_400_000;
+/** Whole KST days from `at`'s day to `now`'s. */
+export const kstDays = (at: number, now: number): number =>
+  Math.floor((now + KST) / DAY) - Math.floor((at + KST) / DAY);
+/** jaeil's asks more than this many KST days old fold into 묵은 것 (foldedAsk); a blocking ask never does. */
+export const STALE_DAYS = 7;
+export const staleAt = (at: number | null | undefined, now: number): boolean =>
+  at !== null && at !== undefined && kstDays(at, now) > STALE_DAYS;
 
 /**
  * When an ask was made, in ms: `createdAt` as written, a number (below 1e12 read as seconds) or a string of digits or
@@ -78,3 +86,7 @@ export const byPerson = (checks: Ask[]): { who: AskFor; label: string; asks: Ask
     label: PERSON[who],
     asks: checks.filter((a) => askFor(a) === who).sort(newestFirst),
   }));
+
+/** One of jaeil's asks that folds into 묵은 것: past STALE_DAYS and blocking nothing. */
+export const foldedAsk = (a: Ask, now: number): boolean =>
+  askFor(a) === "jaeil" && !a.blocks && staleAt(askTime(a), now);

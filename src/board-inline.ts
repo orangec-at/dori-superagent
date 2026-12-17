@@ -2,7 +2,7 @@ import { readAsk } from "./asks.ts";
 import { askWhen } from "./board-asks-html.ts";
 import { readCoupas } from "./board-coupas.ts";
 import { coupasCard, coupasRow } from "./board-coupas-html.ts";
-import { flashNote } from "./board-html.ts";
+import { flashNote } from "./board-flash.ts";
 import { boardState } from "./board-state.ts";
 import { projectTasks } from "./board-tasks.ts";
 import { taskCard } from "./board-tasks-html.ts";

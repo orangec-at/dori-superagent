@@ -1,6 +1,6 @@
 import { COLUMNS, type Idea } from "./board-ideas.ts";
 import { ideaEditorSrc } from "./board-static.ts";
-import { esc, form } from "./board-thread-html.ts";
+import { esc, form, emptyState } from "./board-thread-html.ts";
 
 /**
  * The 아이디어 tab keeps the board's shell: the quick memo and tag chips under the tabs in the left column, the four
@@ -87,7 +87,7 @@ export function ideasTab(cards: Idea[], t: string | null, token: string | null):
   const chips = tags.length
     ? `<nav class="ixt" aria-label="태그"><a${t ? "" : ' class="on"'} href="${hrefOf(null)}">전체</a>${tags.map((x) => `<a${x === t ? ' class="on"' : ""} href="${esc(hrefOf(x))}">#${esc(x)}</a>`).join("")}</nav>`
     : "";
-  const empty = cards.length ? "" : `<p class="note">아직 아이디어가 없어요. 한 줄 적고 [추가]를 눌러요.</p>`;
+  const empty = cards.length ? "" : emptyState("💡", "아직 아이디어가 없어요.", "위 칸에 한 줄 적고 [추가]를 눌러요.");
   return `${quick}${chips}${empty}`;
 }
 

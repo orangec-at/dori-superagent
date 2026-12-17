@@ -10,7 +10,7 @@ import { ago, esc } from "./board-thread-html.ts";
 const STEPS_SHOWN = 60;
 
 export const MISSION_STYLE = `.av{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font:600 12px/1 system-ui;
-color:#0d1214;background:hsl(var(--h) 62% 68%)}img.av{object-fit:cover;background:var(--panel)}.av.sm{width:20px;height:20px;font-size:10.5px}.avs{display:inline-flex}.avs .av{margin-left:-6px;border:2px solid var(--list)}
+color:#0d1214;background:hsl(var(--h) 62% 68%)}img.av{object-fit:cover;background:var(--panel)}.av.sm{width:20px;height:20px;font-size:var(--fs-xs)}.avs{display:inline-flex}.avs .av{margin-left:-6px;border:2px solid var(--list)}
 .avs .av:first-child{margin-left:0}.st{font-size:var(--fs-xs);padding:1px 8px;border-radius:var(--r-pill);background:var(--panel);white-space:nowrap}
 .st-run{color:var(--blue)}.st-ok{color:var(--green-t)}.st-stuck{color:var(--red)}.st-idle{color:var(--muted)}.st-needs{color:var(--needs-t)}
 .rm{display:block;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -20,7 +20,7 @@ color:#0d1214;background:hsl(var(--h) 62% 68%)}img.av{object-fit:cover;backgroun
 .map{overflow-x:auto;padding:4px 0 8px}.grid{display:grid;row-gap:10px;padding-bottom:8px}
 .ll{background:linear-gradient(var(--line),var(--line)) center/2px 100% no-repeat}
 .mh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 10px;background:var(--bg);text-align:center;color:var(--text)}
-.mh b{font-size:var(--fs-sm);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mh span{font-size:11px;color:var(--muted)}
+.mh b{font-size:var(--fs-sm);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mh span{font-size:var(--fs-xs);color:var(--muted)}
 .ms{position:relative;display:flex;justify-content:center;align-items:center;min-height:52px;padding-bottom:12px}
 .ms .arr{position:absolute;left:calc(50% / var(--k));right:calc(50% / var(--k));bottom:4px;height:2px;background:var(--idle)}
 .ms.d-r .arr::after,.ms.d-l .arr::before{content:"";position:absolute;top:-4px;border:5px solid transparent}
