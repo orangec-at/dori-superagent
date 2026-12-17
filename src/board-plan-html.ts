@@ -19,7 +19,7 @@ export const PLAN_STYLE = `@media (max-width:767px){body:not(.has-c) .app.pl .pa
 .plt .end{position:absolute;top:0;right:3px;color:#dc2626;font-style:normal;font-size:18px}
 .plt td.t{height:auto;font-size:var(--fs-sm);text-align:center;padding:6px 2px;font-weight:700}.plt td.over{color:#dc2626;background:#fee2e2}
 .plt .pud{display:inline-flex;gap:2px;margin-left:4px;vertical-align:middle}.pud form{display:inline}.pud button{min-width:28px;min-height:28px;padding:0}
-@media (max-width:767px){.plt td{height:48px}.plt td.n{width:84px;font-size:var(--fs-xs);white-space:normal}.plt .pud{display:none}.plt .end{font-size:14px}}
+@media (max-width:767px){.plt{table-layout:fixed;min-width:0}.plt th:first-child{width:84px}.plt th{font-size:11px}.plt td{height:48px;overflow:hidden}.plt .pc{min-width:0}.plt td.n{width:84px;padding-left:2px;font-size:12px;letter-spacing:-.3px}.plt td.n a{display:block;overflow:hidden;text-overflow:ellipsis}.plt td.n a span{width:8px;height:8px;margin-right:3px}.plt .pud,.plt .ov{display:none}.plt .end{font-size:14px;right:1px}}
 .plg{margin-top:16px;font-size:var(--fs-sm);line-height:1.8;background:#fff;color:#1f1d1a;border-radius:var(--r);padding:12px 14px}.plg .k{display:inline-block;width:16px;background:#94a3b8;border-radius:3px;vertical-align:bottom;margin-right:4px}
 .ple{margin:12px 0;padding:12px;border:1px solid #ddd6c7;border-radius:var(--r);background:#fffdf8;color:#1f1d1a}.ple label{display:block;margin:6px 0 2px;font-size:var(--fs-sm)}
 .ple input,.ple select{width:100%;box-sizing:border-box;min-height:40px;padding:6px 8px;border:1px solid #ddd6c7;border-radius:var(--r-sm);font:inherit}.ple button{margin-top:10px;min-height:44px}
@@ -89,7 +89,7 @@ function editor(p: PlanProject, w: number, token: string | null): string {
 export function planPane(plan: Plan, w: number, open: string | null, token: string | null, now: number): string {
   const days = weekDays(now, w);
   const totals = dayTotals(plan, days)
-    .map((n) => (n > DAY_MAX ? `<td class="t over">${n} 넘침</td>` : `<td class="t">${n}</td>`))
+    .map((n) => (n > DAY_MAX ? `<td class="t over">${n}<span class="ov"> 넘침</span></td>` : `<td class="t">${n}</td>`))
     .join("");
   const head = `<tr><th></th>${days.map((d) => `<th>${label(d)}</th>`).join("")}</tr>`;
   const rows = plan.projects.map((p, i) => row(p, i, plan, days, w, token)).join("");

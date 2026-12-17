@@ -43,7 +43,7 @@ test("a tap cycles a block 0 → 1 → 2 → 4 → 0, and a day over 4 is 넘침
   const html = await page(s.url);
   expect(html).toContain('<div class="b" style="height:100%;background:#2563eb"></div>');
   expect(html).toContain('<div class="b" style="height:25%;background:#7c3aed"></div>');
-  expect(html).toContain('<td class="t over">5 넘침</td>');
+  expect(html).toContain('<td class="t over">5<span class="ov"> 넘침</span></td>');
   expect((await tap(WRITING, "2026-02-30")).status).toBe(400);
   expect((await tap("deadbeef")).status).toBe(404);
 });
