@@ -1,11 +1,16 @@
 import { tabApi } from "./board-app-tabs.ts";
 import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
 import { LEDGER_STYLE } from "./board-ledger-html.ts";
+import { readLinks } from "./board-links-file.ts";
+import { LINKS_STYLE, linksList, linksPane } from "./board-links-html.ts";
 import { MACHINES_STYLE } from "./board-machines-html.ts";
 import { appAssets, SECURITY_HEADERS, text } from "./board-static.ts";
 import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
 import { TIMELINE_STYLE } from "./board-timeline-html.ts";
+import { vaultView } from "./board-vault.ts";
+import { VAULT_STYLE, vaultPane, vaultTab } from "./board-vault-html.ts";
 import { type Doc, type DocMeta, docsView, isDocId, readDoc } from "./docs.ts";
+import type { VaultSource } from "./vault-index.ts";
 
 /** A page of the /app shell (docs/design/board-app.md): every path under /app without a file extension. */
 export const isAppPage = (path: string): boolean => path === "/app" || /^\/app\/[^.]*$/.test(path);
@@ -13,9 +18,12 @@ export const isAppPage = (path: string): boolean => path === "/app" || /^\/app\/
 /** The /app JSON reads: answered only to a writer, as /api/board is (docs/design/board-app.md 2.3). */
 export const isAppApi = (path: string): boolean => path.startsWith("/api/v1/");
 
+/** The one /app read under the wider reader check instead (the 옵시디언 tab, as on `/`). */
+export const isReaderApi = (path: string): boolean => path === "/api/v1/vault";
+
 /**
  * The /app shell's one HTML page: the board's theme (its colors and the light/dark choice), the styles of the tabs it
- * draws as the old board does (문서, 장부, 머신, 일정), and the bundle manifest.json names. The client routes every /app path itself.
+ * draws as the old board does (문서, 장부, 머신, 일정, 연결, 옵시디언), and the bundle manifest.json names. The client routes every /app path itself.
  */
 export function appPage(): Response {
   const m = appAssets();
@@ -25,7 +33,7 @@ export function appPage(): Response {
     `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
     `<title>도리 보드</title><link rel="icon" href="/icon-32.png"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">` +
     `<link rel="apple-touch-icon" href="/icon-180.png"><script>${THEME_SCRIPT}</script>` +
-    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}</style>${css}</head>` +
+    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}</style>${css}</head>` +
     `<body><div id="root"></div><script type="module" src="${m.js}"></script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
 }
@@ -49,9 +57,27 @@ const docOf = (d: Doc): object =>
     ? { ...metaOf(d), frame: `/docs/frame/${d.id}/`, scripts: docArticle(d).scripts }
     : { ...metaOf(d), ...docArticle(d) };
 
-/** The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`) and the file tabs (board-app-tabs.ts). */
-export function appApi(home: string, url: URL, now = Date.now()): Response | null {
-  const tab = tabApi(home, url.pathname, now);
+/** What the 연결 and 옵시디언 reads need beyond DORI_HOME: the board's avatar pictures and its vault, if any. */
+export type AppReads = { now: number; avatars: () => Record<string, string>; vault: VaultSource | null };
+
+/**
+ * The 연결 map (`/api/v1/map`) and the 옵시디언 view (`/api/v1/vault?q=&n=&f=`): the old tab's own HTML, escaped there,
+ * as its list (a phone) and its wide pane, as the 문서 tab sends its article. The vault is read only after the reader check.
+ */
+function drawnApi(home: string, url: URL, x: AppReads): object | null {
+  if (url.pathname === "/api/v1/map") {
+    const read = readLinks(home);
+    const avatars = x.avatars();
+    return { list: linksList(read, avatars), pane: linksPane(read, avatars) };
+  }
+  if (url.pathname !== "/api/v1/vault") return null;
+  const v = vaultView(x.vault, url.searchParams, true, x.now);
+  return { kind: v.kind, list: vaultTab(v), pane: vaultPane(v) };
+}
+
+/** The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`), the file tabs (board-app-tabs.ts) and the drawn ones. */
+export function appApi(home: string, url: URL, x: AppReads): Response | null {
+  const tab = tabApi(home, url.pathname, x.now) ?? drawnApi(home, url, x);
   if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
   if (url.pathname === "/api/v1/docs") {
     const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);
