@@ -17,7 +17,7 @@ export function stub(path: string, body: string) {
 }
 
 /** Gives every test in the calling file a fresh throwaway HOME, removed afterwards. */
-export function useMuseHome() {
+export function withMuseHome() {
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), "muse-gw-"));
     mkdirSync(join(home, ".dori", "muse"), { recursive: true });

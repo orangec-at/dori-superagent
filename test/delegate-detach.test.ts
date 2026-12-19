@@ -80,7 +80,7 @@ test("dori delegate --detach passes PATH and DORI_HOME but no secret-looking var
   const env = { PATH: "/home/u/.bun/bin:/usr/bin", DORI_HOME: "/elsewhere", FOO_TOKEN: "x" };
   const { d, argv } = await detached(env, ["--text", "비밀 아닌 지시"]);
   const setenv = argv.flatMap((a, i) => (argv[i - 1] === "--setenv" ? [a] : []));
-  expect(setenv).toEqual(["PATH=/home/u/.bun/bin:/usr/bin", `DORI_HOME=${d.store.root}`]);
+  expect(setenv).toEqual(["PATH=/home/u/.bun/bin:/usr/bin", `DORI_HOME=${d.store.root}`, "DORI_DELEGATE_DETACHED=1"]);
   expect(argv.join(" ")).not.toContain("FOO_TOKEN");
   // --text goes to a file under DORI_HOME, never onto the unit's command line.
   const file = argv[argv.indexOf("--text-file") + 1]!;
