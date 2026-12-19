@@ -89,7 +89,6 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     if (kind === "chan") return (app ? chanApi : chanPost)(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
     if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
-    if (kind === "plan") return planPost(store.root, form, out);
     // A background answer (board.js) gets the card's new state; the checks above are the same for it.
     const card0 = { token: tokenFor(w.id), headers: SECURITY_HEADERS };
     const card = wantsCard(req) ? { ...card0, now: o.now(), fresh: versions.fresh } : null;
@@ -102,9 +101,11 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       const edit = res.status === 303 && form.get("action") !== "add";
       return inline && edit ? backlogReply(store, form, inline) : res;
     }
-    if (kind === "coupas") {
-      const res = coupasPost(store.root, o.now(), form, out);
-      return inline && res.status === 303 ? coupasReply(store.root, form.get("id") ?? "", inline) : res;
+    if (kind === "coupas" || kind === "plan") {
+      const res = kind === "plan" ? planPost(store.root, form, out) : coupasPost(store.root, o.now(), form, out);
+      if (res.status !== 303) return res;
+      if (app) return appReply(store, kind, "", kind, { ...card0, now: o.now() }, form);
+      return inline && kind === "coupas" ? coupasReply(store.root, form.get("id") ?? "", inline) : res;
     }
 
     const done = (flash: string, c = "lead"): Response =>

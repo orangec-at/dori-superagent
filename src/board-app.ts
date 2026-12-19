@@ -1,4 +1,7 @@
+import { pileApi } from "./board-app-pile.ts";
 import { tabApi } from "./board-app-tabs.ts";
+import { COUPAS_STYLE } from "./board-coupas-html.ts";
+import { PLAN_STYLE } from "./board-plan-html.ts";
 import { channelPane, channelsList, openChannel, type Sources } from "./board-channels-html.ts";
 import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
 import { LEDGER_STYLE } from "./board-ledger-html.ts";
@@ -42,7 +45,7 @@ export const isReaderApi = (path: string): boolean => path === "/api/v1/vault";
 
 /**
  * The /app shell's one HTML page: the board's theme (its colors and the light/dark choice), the styles of the tabs it
- * draws as the old board does (문서, 장부, 머신, 일정, 연결, 옵시디언, 채널), and the bundle manifest.json names. The client routes every /app path itself.
+ * draws as the old board does (문서, 장부, 머신, 일정, 연결, 옵시디언, 쿠파스, 계획), and the bundle manifest.json names. The client routes every /app path itself.
  */
 export function appPage(): Response {
   const m = appAssets();
@@ -52,7 +55,7 @@ export function appPage(): Response {
     `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
     `<title>도리 보드</title><link rel="icon" href="/icon-32.png"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">` +
     `<link rel="apple-touch-icon" href="/icon-180.png"><script>${THEME_SCRIPT}</script>` +
-    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}${TALK_STYLE}</style>${css}</head>` +
+    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}${COUPAS_STYLE}${PLAN_STYLE}${TALK_STYLE}</style>${css}</head>` +
     `<body><div id="root"></div><script type="module" src="${m.js}"></script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
 }
@@ -191,7 +194,7 @@ function drawnApi(home: string, url: URL, x: AppReads): object | null {
   return { kind: v.kind, list: vaultTab(v), pane: vaultPane(v) };
 }
 
-const APP_WRITES = ["chan", "decide", "request", "backlog"] as const;
+const APP_WRITES = ["chan", "decide", "request", "backlog", "coupas", "plan"] as const;
 
 /**
  * The write a POST to `path` is when the /app sends it (docs/design/board-app.md 2.3): POST /api/v1/<kind> for the old
@@ -224,7 +227,7 @@ export async function appApi(
   const on = url.pathname === "/api/v1/live" ? "live" : url.pathname === "/api/v1/office" ? "office" : "";
   const live = on ? await tabLive(on, store, r.now, r.office) : null;
   const x: AppReads = { ...r, live, state, thread: (c) => threadOf(store, state(), c) };
-  const tab = tabApi(home, url.pathname, x.now) ?? drawnApi(home, url, x);
+  const tab = tabApi(home, url.pathname, x.now) ?? pileApi(home, url, x) ?? drawnApi(home, url, x);
   if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
   if (url.pathname === "/api/v1/docs") {
     const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);

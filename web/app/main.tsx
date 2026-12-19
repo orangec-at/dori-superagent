@@ -9,6 +9,7 @@ import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
 import { ChanTab, MapTab, VaultTab } from "./tabs-drawn.tsx";
 import { LiveTab, OfficeTab } from "./tabs-live.tsx";
 import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
+import { BacklogTab, CoupasTab, PlanTab } from "./tabs-pile.tsx";
 import { ListTab, MissionTab, ProjTab } from "./tabs-run.tsx";
 import { AsksTab, WorkTab } from "./tabs-talk.tsx";
 
@@ -202,6 +203,9 @@ function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   if (route.tab === "mission") return <MissionTab wide={wide} />;
   if (route.tab === "agent" || route.tab === "pr") return <ListTab tab={route.tab} />;
   if (route.tab === "proj") return <ProjTab wide={wide} />;
+  if (route.tab === "backlog") return <BacklogTab />;
+  if (route.tab === "coupas") return <CoupasTab wide={wide} />;
+  if (route.tab === "plan") return <PlanTab wide={wide} />;
   return (
     <div className="pad">
       <p className="muted">
