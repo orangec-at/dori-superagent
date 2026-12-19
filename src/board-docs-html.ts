@@ -9,11 +9,11 @@ import { inline, renderMd } from "./docs-md.ts";
  * scrolls in its own box under a header row that stays; callouts are tinted by kind; a picture shrinks to the column
  * and opens full size on a tap; light and dark follow the system, and print drops the board around the article. A
  * mermaid diagram fits the column whole; a wide one opens at its own size on a tap and scrolls sideways in its box.
- * On a wide screen the list folds away behind « (doc-fold.js remembers it), a markdown measure widens to 54rem and an
- * HTML artifact takes the whole pane.
+ * On a wide screen the board's nav column (☰ 메뉴) and the list (« 목록) fold away each on its own and the document takes
+ * their width (doc-fold.js remembers each), a markdown measure widens to 54rem and an HTML artifact takes the whole pane.
  */
 export const DOCS_STYLE = `.dc .rt b{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}.dc .rs{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}.dc .ago{flex:none}
-@media (min-width:1280px){.app.dc:not(.fold){grid-template-columns:clamp(320px,26vw,480px) minmax(0,1fr)}}
+@media (min-width:1280px){.app.dc{--lw:clamp(320px,26vw,480px)}}
 .doc{width:100%}.doc .back{font-size:16px}
 .md{width:100%;max-width:calc(42rem + 40px);margin:0 auto;padding:22px 20px 80px;font-size:17px;line-height:1.75;word-break:keep-all;overflow-wrap:break-word}
 .dhead{margin:0 0 26px;padding:0 0 20px;border-bottom:1px solid var(--line)}.dhead h1{margin:0 0 10px;font-size:1.6em;line-height:1.3;letter-spacing:-.02em;overflow-wrap:break-word}
@@ -40,11 +40,14 @@ export const DOCS_STYLE = `.dc .rt b{white-space:normal;word-break:keep-all;over
 .c-decide{--c:var(--needs)}.c-sum{--c:var(--blue)}.c-warn{--c:var(--red)}.c-note{--c:var(--idle)}
 .toc{margin:0 0 26px;padding:10px 16px;border:1px solid var(--line);border-radius:var(--r);font-size:15px;line-height:1.5}.toc summary{cursor:pointer;font-weight:600;color:var(--muted)}
 .hframe{display:block;width:100%;height:70vh;margin:0;border:0;background:transparent}.md iframe.oui{display:block;width:100%;height:240px;margin:0 0 1.15em;border:0;background:transparent}.md.hd{max-width:none}
-.dfold{display:none;flex:none;padding:2px 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--muted);font:inherit;font-size:15px;cursor:pointer}
-@media (min-width:768px){.dfold{display:inline-block}.app.fold{grid-template-columns:minmax(0,1fr)!important}.app.fold>.list{display:none!important}}
+.dfold,.mfold{display:none;flex:none;padding:2px 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--muted);font:inherit;font-size:15px;cursor:pointer}
+.dfold[aria-pressed=true],.mfold[aria-pressed=true]{color:var(--text)}
+@media (min-width:768px) and (max-width:1023px){.dfold{display:inline-block}.app.dc.listfold{grid-template-columns:minmax(0,1fr)}.app.dc.listfold>.list{display:none}}
+@media (min-width:1024px){.dfold,.mfold{display:inline-block}.app.mk.pj.dc{grid-template-columns:var(--nw,248px) var(--lw,340px) minmax(0,1fr)}
+.app.mk.dc.navfold{--nw:0px}.app.mk.dc.navfold .lnav{display:none}.app.mk.dc.listfold{--lw:0px}.app.mk.dc.listfold .lbody{display:none}}
 @media (min-width:1024px){.md{max-width:calc(54rem + 40px)}.md.hd{max-width:none;padding-left:28px;padding-right:28px}}
 .toc ol{margin:8px 0 4px;padding-left:1.4em}.toc li{margin:.4em 0}.toc a{color:var(--text);text-decoration:none}
-@media print{:root{--bg:#fff;--panel:#f4f5f4;--text:#111;--muted:#555;--line:#d6dad9;--link:#111}.list,.rec-h,.toc,#news,.dfold{display:none!important}.app{display:block!important}
+@media print{:root{--bg:#fff;--panel:#f4f5f4;--text:#111;--muted:#555;--line:#d6dad9;--link:#111}.list,.rec-h,.toc,#news,.dfold,.mfold{display:none!important}.app{display:block!important}
 .pane{min-height:0}.md{max-width:none;padding:0;font-size:11pt;line-height:1.6}.md .tbl{overflow:visible;max-height:none}.md th{position:static}
 .callout,.md pre,.md tr,.md .fig{break-inside:avoid}.md h2,.md h3{break-after:avoid}}`;
 
@@ -90,8 +93,10 @@ export function docPane(v: DocsView | null): string {
     return `<div class="doc"><header class="rec-h">${back}</header><p class="note">찾을 수 없는 문서예요.</p></div>`;
   if (!v?.open) return `<p class="note">문서를 고르면 여기서 읽어요.</p>`;
   const d = v.open;
-  // Loaded in place, not deferred: a folded list is folded before the page first paints.
-  const fold = `<script src="/doc-fold.js"></script><button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">«</button>`;
+  // Loaded in place, not deferred: a folded column is folded before the page first paints.
+  const fold =
+    `<script src="/doc-fold.js"></script><button class="mfold" type="button" aria-label="보드 메뉴 접기" aria-pressed="false">☰ 메뉴</button>` +
+    `<button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">« 목록</button>`;
   const head = `<div class="doc"><header class="rec-h">${fold}${back}<div class="title"><b>${esc(d.title)}</b></div></header>`;
   // An HTML artifact runs in a sandboxed frame of its own (doc-frame.ts): scripts only, never the board's origin.
   if (d.kind === "html")
