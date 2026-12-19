@@ -44,6 +44,7 @@ export type Loaded<T> = { data: T } | { status: number } | null;
 export function useJson<T>(url: string | null, every = 0, again = 0): Loaded<T> {
   const [got, set] = useState<Loaded<T>>(null);
   const shown = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `again` is the caller's ask to read once more
   useEffect(() => {
     if (shown.current !== url) set(null);
     shown.current = url;
