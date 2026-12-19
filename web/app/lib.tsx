@@ -36,21 +36,28 @@ export function useWide(query: string): boolean {
 }
 
 export type Loaded<T> = { data: T } | { status: number } | null;
-/** One /api/v1 read: null while it loads, the status when it failed (0 for the network), a late answer dropped. */
-export function useJson<T>(url: string | null): Loaded<T> {
+/**
+ * One /api/v1 read: null while it loads, the status when it failed (0 for the network), a late answer dropped. With
+ * `every` (ms) it is read again that often, the last answer kept on screen until the next one lands.
+ */
+export function useJson<T>(url: string | null, every = 0): Loaded<T> {
   const [got, set] = useState<Loaded<T>>(null);
   useEffect(() => {
     set(null);
     if (!url) return;
     let live = true;
-    void fetch(url)
-      .then(async (r): Promise<Loaded<T>> => (r.ok ? { data: (await r.json()) as T } : { status: r.status }))
-      .catch((): Loaded<T> => ({ status: 0 }))
-      .then((next) => live && set(next));
+    const read = (): void =>
+      void fetch(url, { cache: "no-store" })
+        .then(async (r): Promise<Loaded<T>> => (r.ok ? { data: (await r.json()) as T } : { status: r.status }))
+        .catch((): Loaded<T> => ({ status: 0 }))
+        .then((next) => live && set(next));
+    read();
+    const timer = every ? setInterval(read, every) : undefined;
     return () => {
       live = false;
+      clearInterval(timer);
     };
-  }, [url]);
+  }, [url, every]);
   return got;
 }
 

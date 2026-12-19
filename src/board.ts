@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
 import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
-import { appApi, appPage, isAppApi, isAppPage, isReaderApi } from "./board-app.ts";
+import { appApi, appPage, appWrite, isAppApi, isAppPage, isReaderApi, openedPost } from "./board-app.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
@@ -34,8 +34,6 @@ import type { Store } from "./store.ts";
 
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas", "plan"] as const;
-/** The writes the /app sends as POST /api/v1/<kind>, answered `{result}` (docs/design/board-app.md 2.3). */
-const APP_WRITES: ReadonlySet<string> = new Set(["chan", "decide", "request", "backlog"]);
 
 /** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
 const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
@@ -65,7 +63,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
 
   const sources = o.sources ?? [];
   const versions = boardVersions(store, o.now, sources);
-  async function write(req: Request, kind: (typeof WRITES)[number], app = false): Promise<Response> {
+  async function write(req: Request, kind: (typeof WRITES)[number] | "opened", app = false): Promise<Response> {
     const w = await auth.writer(req);
     if ("code" in w) return reject(kind, w.code, w.why, 403);
     if (req.headers.get("origin") !== w.origin) return reject(kind, "origin", "forbidden: cross-origin request", 403);
@@ -87,6 +85,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       log,
       headers: SECURITY_HEADERS,
     };
+    if (kind === "opened") return openedPost(store.root, o.now(), form);
     if (kind === "chan") return (app ? chanApi : chanPost)(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
     if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
@@ -187,7 +186,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       if (req.method === "POST") {
         if (!auth.knownHost(hostnameOf(req))) return reject("write", "host", "forbidden: unknown host", 403);
         // The /app's sends (docs/design/board-app.md 2.3) take the same checks; only their answer differs.
-        const app = WRITES.find((k) => url.pathname === `/api/v1/${k}` && APP_WRITES.has(k));
+        const app = appWrite(url.pathname);
         if (app) return write(req, app, true);
         const kind = WRITES.find((k) => url.pathname === `/${k}` || (k === "chan" && url.pathname === "/discord"));
         return kind ? write(req, kind) : text("not found", 404);
@@ -228,7 +227,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         const w = await (isReaderApi(url.pathname) ? auth.reader(req) : auth.writer(req));
         if ("code" in w) return reject("read", w.code, w.why, 403);
         const x = { now: o.now(), token: tokenFor(w.id), vault: o.vault ?? null, sources: pageSources(sources, true) };
-        return appApi(store, url, x) ?? text("not found", 404);
+        return (await appApi(store, url, { ...x, office: o.office })) ?? text("not found", 404);
       }
       if (url.pathname === "/api/version")
         return Response.json({ v: versions.polled(url.searchParams.get("scope")) }, { headers: SECURITY_HEADERS });
