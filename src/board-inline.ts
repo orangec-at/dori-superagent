@@ -80,19 +80,25 @@ function decided(
 }
 
 /**
- * The answer to the /app's POST /api/v1/decide and /api/v1/request (docs/design/board-app.md 2.3): `result` is sent,
- * queued, held or failed, with the notice the old board shows; a decide also carries its card as {@link decideReply}.
+ * The answer to the /app's POST /api/v1/decide, /api/v1/request and /api/v1/backlog (docs/design/board-app.md 2.3):
+ * `result` is sent, queued, held or failed, with the notice the old board shows; a decide or a task edit also carries
+ * its card as {@link decideReply} and {@link backlogReply} do.
  */
 export function appReply(
-  home: string,
-  kind: "decide" | "request",
+  store: Store,
+  kind: "decide" | "request" | "backlog",
   id: string,
   flash: string,
   o: { now: number; token: string; headers: Record<string, string> },
-  tidy: boolean,
+  form: URLSearchParams,
 ): Response {
   const result = flash === kind ? "sent" : flash;
-  const card = kind === "decide" ? decided(home, id, flash, o, tidy) : {};
+  const card =
+    kind === "decide"
+      ? decided(store.root, id, flash, o, form.get("tidy") === "1")
+      : kind === "backlog"
+        ? taskOf(store, form, o)
+        : {};
   return Response.json({ result, ...card, held: flash === "held", ...flashNote(flash) }, { headers: o.headers });
 }
 
@@ -109,9 +115,19 @@ export function coupasReply(home: string, id: string, o: Inline): Response {
  * found otherwise (another project's `p`) keeps them.
  */
 export function backlogReply(store: Store, form: URLSearchParams, o: Inline): Response {
+  const { card, gone } = taskOf(store, form, o);
+  return reply(card, gone, "backlog", o);
+}
+
+/** A task's card after a /backlog edit; `gone` when it was dropped (an added task has no card to replace). */
+function taskOf(
+  store: Store,
+  form: URLSearchParams,
+  o: { now: number; token: string },
+): { card: string | null; gone: boolean } {
   const s = boardState(store, o.now);
   const g = s.projects.find((x) => x.name === form.get("p"));
   const t = g && projectTasks(g, s.bots, o.now).find((x) => x.id === form.get("id"));
   const card = g && t ? taskCard(t, g.name, o.token, o.now) : null;
-  return reply(card, card === null && form.get("action") === "drop", "backlog", o);
+  return { card, gone: card === null && form.get("action") === "drop" };
 }

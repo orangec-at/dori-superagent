@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { failed, go, Html, useJson, useSearch } from "./lib.tsx";
-import { pathOf } from "./nav.ts";
+import { appHref, pathOf } from "./nav.ts";
 
 /**
  * The 확인 필요 and 작업 tabs and a row's conversation: the old tab's own HTML from the server (board-asks-html.ts,
@@ -17,30 +17,9 @@ import { pathOf } from "./nav.ts";
  */
 
 const ASKS = pathOf("now", "asks");
-const WORK = pathOf("now", "work");
 
-/** Where one of the old tabs' links (`/?tab=asks&proj=`, `/?f=`, `/?c=`) points here; null for any other link. */
-function appHref(href: string): string | null {
-  if (href !== "/" && !href.startsWith("/?")) return null;
-  const [q = "", hash] = href.slice(2).split("#");
-  const p = new URLSearchParams(q);
-  const tab = p.get("tab") ?? "work";
-  const keep = (path: string, keys: string[]): string => {
-    const o = new URLSearchParams();
-    for (const k of keys) {
-      const x = p.get(k);
-      if (x && !(k === "f" && x === "all")) o.set(k, x);
-    }
-    const s = o.toString();
-    return `${path}${s ? `?${s}` : ""}${hash ? `#${hash}` : ""}`;
-  };
-  if (p.get("c")) return keep(WORK, ["f", "c"]);
-  if (tab === "asks") return keep(ASKS, ["proj"]);
-  return tab === "work" ? keep(WORK, ["f"]) : null;
-}
-
-/** A plain click on one of those links moves here instead of to the old board. */
-function follow(e: MouseEvent): void {
+/** A plain click on one of the old tabs' links that has a place here ({@link appHref}) moves here instead. */
+export function follow(e: MouseEvent): void {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const href = (e.target as Element).closest("a")?.getAttribute("href");
   const to = href ? appHref(href) : null;
@@ -51,7 +30,7 @@ function follow(e: MouseEvent): void {
 
 type Answer = { result: string; card?: string | null; gone?: boolean; held: boolean; note: string; bad: boolean };
 
-function say(where: Element, text: string, bad: boolean): void {
+export function say(where: Element, text: string, bad: boolean): void {
   where.querySelector(".fnote")?.remove();
   if (!text) return;
   const p = Object.assign(document.createElement("p"), { className: bad ? "fnote bad" : "fnote", textContent: text });
@@ -197,12 +176,14 @@ type Sent = { c: string; result: string; note: string; bad: boolean } | null;
  * sends through POST /api/v1/request. The text stays in the box only when it did not go (failed); a held message must
  * not be sent again, so it leaves the box too and the notice says to check.
  */
-function Conversation({ c, wide }: { c: string; wide: boolean }): ReactNode {
+function Conversation({ c, f, wide }: { c: string; f: string | null; wide: boolean }): ReactNode {
   const [n, setN] = useState(0);
   const [sent, setSent] = useState<Sent>(null);
   // A ref, not state: two submits before a render (Enter twice, Ctrl+Enter and a click) must still send once.
   const busy = useRef(false);
-  const got = useJson<Thread>(`/api/v1/thread/${encodeURIComponent(c)}?n=${n}`);
+  const got = useJson<Thread>(
+    `/api/v1/thread/${encodeURIComponent(c)}?${f ? `f=${encodeURIComponent(f)}&` : ""}n=${n}`,
+  );
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (got && "data" in got) pane.current?.querySelector("#end")?.scrollIntoView({ block: "end" });
@@ -277,6 +258,7 @@ export function WorkTab({ wide }: { wide: boolean }): ReactNode {
   const search = useSearch();
   const p = new URLSearchParams(search);
   const c = p.get("c") ?? (wide ? "lead" : null);
+  const f = p.get("f");
   const got = useJson<{ list: string }>(`/api/v1/work${search}`);
   const loaded = Boolean(got && "data" in got);
   useEffect(() => {
@@ -289,7 +271,7 @@ export function WorkTab({ wide }: { wide: boolean }): ReactNode {
     }
     document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [loaded]);
-  if (!wide && c) return <Conversation c={c} wide={false} />;
+  if (!wide && c) return <Conversation c={c} f={f} wide={false} />;
   if (!got || !("data" in got)) return failed(got);
   if (!wide)
     return (
@@ -304,7 +286,7 @@ export function WorkTab({ wide }: { wide: boolean }): ReactNode {
       <div className="side" onClick={follow}>
         <Html s={got.data.list} />
       </div>
-      {c ? <Conversation c={c} wide /> : null}
+      {c ? <Conversation c={c} f={f} wide /> : null}
     </div>
   );
 }
