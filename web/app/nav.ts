@@ -55,11 +55,19 @@ export type Group = (typeof GROUPS)[number];
 /** Where an /app path points: the group, the tab and the open item (a document id), the first tab of a group by default. */
 export type Route = { group: Group; tab: string; item: string | null };
 
+const decoded = (s: string): string | null => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+};
+
 export function routeOf(path: string): Route {
   const [, , g, t, item] = path.split("/");
   const group = GROUPS.find((x) => x.key === g) ?? GROUPS[3];
   const tab = group.tabs.find(([k]) => k === t)?.[0] ?? group.tabs[0][0];
-  return { group, tab, item: item ? decodeURIComponent(item) : null };
+  return { group, tab, item: item ? decoded(item) : null };
 }
 
 export const pathOf = (group: string, tab: string, item: string | null = null): string =>

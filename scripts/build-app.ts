@@ -5,7 +5,16 @@
  * stylesheet is copied as published (bun's CSS bundler drops its @property rules). Every file name carries a hash and
  * manifest.json names the entry and stylesheets the shell page links.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
@@ -56,15 +65,18 @@ const files = built.outputs.map((o) => o.path.slice(OUT.length + 1));
 const js = files.find((f) => /^main-[\w]+\.js$/.test(f));
 const css = files.find((f) => /^main-[\w]+\.css$/.test(f));
 if (!js || !css) throw new Error(`build:app: no main js/css in ${files.join(" ")}`);
-// One React in the tree: React 18's version string must not be bundled next to 19's.
+// One React in the tree: the bundle holds react19's version string and never the repository's own React's.
+const version = (pkg: string): string =>
+  (JSON.parse(readFileSync(join(ROOT, "node_modules", pkg, "package.json"), "utf8")) as { version: string }).version;
 const bundle = files
   .filter((f) => f.endsWith(".js"))
   .map((f) => readFileSync(join(OUT, f), "utf8"))
   .join("\n");
-if (!bundle.includes('"19.1.10"') || /"18\.\d+\.\d+"/.test(bundle))
-  throw new Error("build:app: the bundle must hold React 19.1.10 only");
+if (!bundle.includes(`"${version("react19")}"`) || bundle.includes(`"${version("react")}"`))
+  throw new Error(`build:app: the bundle must hold React ${version("react19")} only`);
 const manifest = { js: `/app/${js}`, css: [`/app/${astryxName}`, `/app/${css}`], files: [...files, astryxName] };
-writeFileSync(MANIFEST, `${JSON.stringify(manifest)}\n`);
+writeFileSync(`${MANIFEST}.tmp`, `${JSON.stringify(manifest)}\n`);
+renameSync(`${MANIFEST}.tmp`, MANIFEST);
 
 const kb = (n: number): string => `${(n / 1024).toFixed(1)} KB`;
 let raw = 0;

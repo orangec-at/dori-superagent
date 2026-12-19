@@ -8,8 +8,10 @@
 let n = 0;
 const draw = async (root) => {
   const mermaid = globalThis.mermaid;
-  const blocks = [...root.querySelectorAll(".md pre.mermaid:not(.drawn)")];
-  if (!mermaid || blocks.length === 0) return;
+  if (!mermaid) return;
+  const blocks = [...root.querySelectorAll(".md pre.mermaid:not(.drawn):not(.drawing)")];
+  if (blocks.length === 0) return;
+  for (const pre of blocks) pre.classList.add("drawing");
   const pinned = document.documentElement.dataset.theme;
   const light = pinned ? pinned === "light" : matchMedia("(prefers-color-scheme: light)").matches;
   mermaid.initialize({
@@ -29,7 +31,7 @@ const draw = async (root) => {
     try {
       const { svg } = await mermaid.render(id, pre.textContent ?? "");
       pre.innerHTML = svg;
-      pre.classList.add("drawn");
+      pre.classList.replace("drawing", "drawn");
       const width = Math.ceil(pre.querySelector("svg")?.viewBox.baseVal?.width ?? 0);
       if (width <= pre.clientWidth) continue;
       pre.style.setProperty("--w", `${width}px`);
@@ -45,6 +47,7 @@ const draw = async (root) => {
         toggle(pre);
       });
     } catch (e) {
+      pre.classList.replace("drawing", "drawn");
       document.getElementById(`d${id}`)?.remove();
       const note = document.createElement("p");
       note.className = "mmd-err";
