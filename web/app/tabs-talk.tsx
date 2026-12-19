@@ -200,7 +200,8 @@ type Sent = { c: string; result: string; note: string; bad: boolean } | null;
 function Conversation({ c, wide }: { c: string; wide: boolean }): ReactNode {
   const [n, setN] = useState(0);
   const [sent, setSent] = useState<Sent>(null);
-  const [busy, setBusy] = useState(false);
+  // A ref, not state: two submits before a render (Enter twice, Ctrl+Enter and a click) must still send once.
+  const busy = useRef(false);
   const got = useJson<Thread>(`/api/v1/thread/${encodeURIComponent(c)}?n=${n}`);
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -210,12 +211,12 @@ function Conversation({ c, wide }: { c: string; wide: boolean }): ReactNode {
     const f = e.target as HTMLFormElement;
     if (f.getAttribute("action") !== "/request") return submit(e);
     e.preventDefault();
-    if (busy) return;
-    setBusy(true);
+    if (busy.current) return;
+    busy.current = true;
     try {
       await post(f);
     } finally {
-      setBusy(false);
+      busy.current = false;
     }
   }
   async function post(f: HTMLFormElement): Promise<void> {
@@ -223,7 +224,12 @@ function Conversation({ c, wide }: { c: string; wide: boolean }): ReactNode {
     const r = await fetch("/api/v1/request", { method: "POST", body, cache: "no-store" }).catch(() => null);
     const j: Answer | null = r?.ok ? ((await r.json().catch(() => null)) as Answer | null) : null;
     const note =
-      j?.note ?? (r ? `보내지 못했어요 (${r.status} ${(await r.text()).trim()}).` : "연결이 끊겨 보내지 못했어요.");
+      j?.note ??
+      (r?.ok
+        ? "답을 읽지 못했어요. 다시 보내기 전에 대화를 새로 불러와 확인해 주세요."
+        : r
+          ? `보내지 못했어요 (${r.status} ${(await r.text().catch(() => "")).trim()}).`
+          : "연결이 끊겨 보내지 못했어요.");
     setSent({ c, result: j?.result ?? "failed", note, bad: j?.bad ?? true });
     if (j && j.result !== "failed") {
       f.reset();
