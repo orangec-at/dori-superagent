@@ -239,7 +239,7 @@ flowchart TD
 
 **정적 파일:**
 - **셸**(`/app`과 유효한 딥링크): HTML 한 장이고 `no-store`로 매번 재검증한다.
-- **자산**(`/app/<name>-<hash>.(js|css)`): 정확한 파일과 MIME으로 내보내고, 없으면 404다. **해시가 들어간 이름만 immutable**로 둔다(`main.js`, `astryx.css` 같은 고정 이름은 빌드 단계에서 해시를 붙인다). 오래 열린 앱이 옛 청크를 받을 수 있게 직전 세대의 청크를 하나 남기고, gzip 캐시 키에 세대를 넣는다.
+- **자산**(`/app/<name>-<hash>.(js|css)`): 정확한 파일과 MIME으로 내보내고, 없으면 404다. **해시가 들어간 이름만 immutable**로 둔다(`main.js`, `astryx.css` 같은 고정 이름은 빌드 단계에서 해시를 붙인다). 저장소의 `build:app`은 결정적이라 출력을 매번 통째로 다시 쓴다(CI가 커밋본과 같은지 검사한다). 오래 열린 앱이 옛 청크를 받을 수 있게 하는 직전 세대 보존은 배포 쪽(서버의 자산 디렉터리)에서 하고, gzip 캐시 키에 세대를 넣는다.
 - **SPA 폴백에서 뺄 것:** `/docs/asset`, `/docs/frame`, `/docs/oui`, `/coupas/{video,image}`, `/sw.js`, 매니페스트 2개, 아이콘, `/avatar/*`, `/vendor/*`.
 
 **`astryx.css`:**

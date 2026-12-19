@@ -69,7 +69,12 @@ function loadScripts(srcs: string[]): Promise<void> {
             loaded.add(src);
             const s = document.createElement("script");
             s.src = src;
-            s.onload = s.onerror = () => done();
+            s.onload = () => done();
+            s.onerror = () => {
+              loaded.delete(src);
+              console.warn("board app: could not load", src);
+              done();
+            };
             document.body.append(s);
           }),
       ),
