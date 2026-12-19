@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
 import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
-import { appApi, appPage, isAppApi, isAppPage } from "./board-app.ts";
+import { appApi, appPage, isAppApi, isAppPage, isReaderApi } from "./board-app.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
@@ -217,9 +217,11 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       if (url.pathname.startsWith("/docs/")) return docsResponse(store.root, url);
       if (isAppPage(url.pathname)) return appPage();
       if (isAppApi(url.pathname)) {
-        const w = await auth.writer(req);
+        const w = await (isReaderApi(url.pathname) ? auth.reader(req) : auth.writer(req));
         if ("code" in w) return reject("read", w.code, w.why, 403);
-        return appApi(store.root, url) ?? text("not found", 404);
+        const now = o.now();
+        const avatars = () => boardState(store, now).avatars;
+        return appApi(store.root, url, { now, avatars, vault: o.vault ?? null }) ?? text("not found", 404);
       }
       if (url.pathname === "/api/version")
         return Response.json({ v: versions.polled(url.searchParams.get("scope")) }, { headers: SECURITY_HEADERS });

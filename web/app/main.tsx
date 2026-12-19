@@ -6,6 +6,7 @@ import { TopBar } from "./chrome.tsx";
 import { Icon, tabIcon } from "./icons.tsx";
 import { failed, go, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
+import { MapTab, VaultTab } from "./tabs-drawn.tsx";
 import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
 
 type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
@@ -188,6 +189,8 @@ function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   if (route.tab === "ledger") return <LedgerTab route={route} />;
   if (route.tab === "machines") return <MachinesTab />;
   if (route.tab === "timeline") return <TimelineTab />;
+  if (route.tab === "map") return <MapTab wide={wide} />;
+  if (route.tab === "vault") return <VaultTab wide={wide} />;
   return (
     <div className="pad">
       <p className="muted">
