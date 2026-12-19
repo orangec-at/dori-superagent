@@ -52,7 +52,7 @@ fieldset:disabled textarea{opacity:.45}fieldset:disabled button{background:var(-
 export const LAYOUT_STYLE = `.cv,.cvb{display:none}
 @media (min-width:1024px){.app.mk{grid-template-columns:248px minmax(0,1fr)}.app.mk.pj{grid-template-columns:248px 340px minmax(0,1fr)}
 .app.mk>.list{display:contents}.app.mk .lnav{grid-column:1;grid-row:1;position:sticky;top:0;align-self:start;height:100dvh;overflow:hidden auto;background:var(--list);border-right:1px solid var(--line);padding:max(10px,env(safe-area-inset-top)) 8px 24px}
-.app.mk .lnav .lh{flex-wrap:wrap;row-gap:2px}.app.mk .lnav .lh b{flex:1 0 100%}.app.mk .lnav .thm{margin-left:-8px}
+
 .app.mk .lnav .tabs.full{flex-direction:column;flex-wrap:nowrap;gap:2px;background:none;border:0;box-shadow:none;padding:0;margin:4px 0 12px}.app.mk .lnav .tab{flex:none;justify-content:flex-start;min-height:38px;padding:6px 12px}
 .app.mk .lnav .quotas{margin:0 2px}.app.mk .lbody{grid-column:2;grid-row:1;min-width:0;width:100%;max-width:960px;justify-self:center;padding:20px 28px 48px}
 .app.mk.pj .lbody{max-width:none;padding:12px 10px 32px;border-right:1px solid var(--line);background:var(--list);position:sticky;top:0;align-self:start;height:100dvh;overflow-y:auto}

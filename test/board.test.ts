@@ -39,7 +39,7 @@ test("the theme button sits by the title and the saved choice is applied in the 
   const digest = new Bun.CryptoHasher("sha256").update(THEME_SCRIPT).digest("base64");
   expect(THEME_SCRIPT_SRC).toBe(`'sha256-${digest}'`);
   expect(html).toMatch(
-    /<header class="lh"><b>.*?<\/b>(<span class="rob"[^>]*>읽기 전용<\/span>)?<button class="thm" type="button"/,
+    /<header class="lh"><div class="lid"><b>.*?<\/b><a class="meta".*?<\/a><\/div><div class="lact">(<span class="rob"[^>]*>읽기 전용<\/span>)?<button class="thm" type="button"/,
   );
   expect(html).toContain(":root[data-theme=light]{color-scheme:light;--bg:#fbfbfa;");
   expect(html).toContain(":root[data-theme=dark]{color-scheme:dark}");

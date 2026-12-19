@@ -62,8 +62,12 @@ test("an HTML document opens in a scripts-only sandboxed frame; a markdown one i
     "/doc-frame.js",
   ]);
   expect(page).toContain('<article class="md hd">');
-  expect(page).toContain('<button class="mfold" type="button" aria-label="보드 메뉴 접기" aria-pressed="false">☰ 메뉴</button>');
-  expect(page).toContain('<button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">« 목록</button>');
+  expect(page).toContain(
+    '<button class="mfold" type="button" aria-label="보드 메뉴 접기" aria-pressed="false">☰ 메뉴</button>',
+  );
+  expect(page).toContain(
+    '<button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">« 목록</button>',
+  );
   const md = await (await fetch(`${url}/?tab=docs&d=2026-12-08-m`, { headers: tailnet() })).text();
   expect(md).not.toMatch(/<iframe|doc-frame\.js/);
   expect(md).toContain("<p>본문 <strong>굵게</strong></p>");
@@ -79,7 +83,7 @@ test("the header and <title> name the open tab, or the open document", async () 
     const page = await (await fetch(`${url}/${q}`, { headers: tailnet() })).text();
     return [
       page.match(/<title>(.*?)<\/title>/)![1]!,
-      page.match(/<header class="lh"><b>(.*?)<\/b>/)![1]!.replace(/<[^>]+>/g, ""),
+      page.match(/<header class="lh"><div class="lid"><b>(.*?)<\/b>/)![1]!.replace(/<[^>]+>/g, ""),
     ];
   };
   expect(await titles("")).toEqual(["도리 보드 · 작업", "도리 보드 · 작업"]);
