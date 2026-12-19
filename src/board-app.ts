@@ -16,6 +16,12 @@ import type { Store } from "./store.ts";
 import { record } from "./board-thread-html.ts";
 import { LINKS_STYLE, linksList, linksPane } from "./board-links-html.ts";
 import { MACHINES_STYLE } from "./board-machines-html.ts";
+import { markOpened } from "./asks.ts";
+import { type OfficeReaders, tabLive } from "./board-lead-live.ts";
+import type { LiveState } from "./board-live.ts";
+import { LIVE_STYLE, liveTab } from "./board-live-html.ts";
+import { askAside, officeNav } from "./board-office-hq.ts";
+import { OFFICE_STYLE, officeTab } from "./board-office-html.ts";
 import { type BoardState, boardState } from "./board-state.ts";
 import { appAssets, SECURITY_HEADERS, text } from "./board-static.ts";
 import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
@@ -56,7 +62,7 @@ export function appPage(): Response {
  * (rows, ask cards, the record, the message box, mission and project panes), nested under their `.talk` box so they reach
  * nothing else in the app.
  */
-const TALK_STYLE = `.talk{${FRAME_STYLE}${LAYOUT_STYLE}${MISSION_STYLE}${DETAIL_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}}`;
+const TALK_STYLE = `.talk{${FRAME_STYLE}${LAYOUT_STYLE}${MISSION_STYLE}${DETAIL_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}}`;
 
 /** The fields a document row shows: the stored file's other contents never leave the server. */
 const metaOf = (d: DocMeta): DocMeta => ({
@@ -89,6 +95,8 @@ export type AppReads = {
   token: string;
   vault: VaultSource | null;
   sources: Sources;
+  /** The bots (and on 사무실 the lead's seat and teams) as tabLive reads them for /api/v1/live and /office, else null. */
+  live: LiveState | null;
 };
 
 /** The 확인 필요 and 작업 lists as the old tab draws them (`proj`, `f`, the open row `c`), their links in the old form. */
@@ -164,6 +172,16 @@ function drawnApi(home: string, url: URL, x: AppReads): object | null {
     const pane = picked ? channelPane(picked[0], picked[1], s, x.token, x.now, hrefOf(v, { d: null })) : "";
     return { list: channelsList(x.sources, s, v, x.now), pane };
   }
+  if (url.pathname === "/api/v1/live") return { list: liveTab(x.live, x.state().avatars, x.now) };
+  if (url.pathname === "/api/v1/office") {
+    // Reading never marks an ask opened: the app sends POST /api/v1/office/opened for the one it shows (`d`).
+    const v = viewOf(new URLSearchParams([...url.searchParams, ["tab", "office"]]));
+    const s = x.state();
+    const agenda = { asks: s.checks, now: x.now, token: x.token, pick: v.d, by: v.by ?? null };
+    const pane = officeTab(x.live, s.avatars, v.by !== "machine", agenda);
+    const side = v.d ? askAside(s.checks, v.d, x.now, x.token) : "";
+    return { list: officeNav(x.live, s.checks), pane, side, csrf: x.token };
+  }
   if (url.pathname === "/api/v1/asks" || url.pathname === "/api/v1/work")
     return listApi(url.pathname === "/api/v1/asks" ? "asks" : "work", url, x);
   const run = RUN.find((t) => url.pathname === `/api/v1/${t}`);
@@ -173,12 +191,39 @@ function drawnApi(home: string, url: URL, x: AppReads): object | null {
   return { kind: v.kind, list: vaultTab(v), pane: vaultPane(v) };
 }
 
-/** The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`), the file tabs (board-app-tabs.ts) and the drawn ones. */
-export function appApi(store: Store, url: URL, r: Omit<AppReads, "state" | "thread">): Response | null {
+const APP_WRITES = ["chan", "decide", "request", "backlog"] as const;
+
+/**
+ * The write a POST to `path` is when the /app sends it (docs/design/board-app.md 2.3): POST /api/v1/<kind> for the old
+ * board's writes it shares, answered `{result}`, and POST /api/v1/office/opened, which has no old form.
+ */
+export const appWrite = (path: string): (typeof APP_WRITES)[number] | "opened" | undefined =>
+  path === "/api/v1/office/opened" ? "opened" : APP_WRITES.find((k) => path === `/api/v1/${k}`);
+
+/**
+ * The /app's 사무실 marks an ask opened by this explicit send (POST /api/v1/office/opened, after write()'s checks);
+ * on `/` its GET still does (docs/design/board-app.md 2.3).
+ */
+export function openedPost(home: string, now: number, form: URLSearchParams): Response {
+  markOpened(home, form.get("id") ?? "", now);
+  return Response.json({ result: "sent" }, { headers: SECURITY_HEADERS });
+}
+
+/**
+ * The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`), the file tabs (board-app-tabs.ts) and the drawn
+ * ones; 지금 and 사무실 read the bots through `office` as `/` does.
+ */
+export async function appApi(
+  store: Store,
+  url: URL,
+  r: Omit<AppReads, "state" | "thread" | "live"> & { office: OfficeReaders | undefined },
+): Promise<Response | null> {
   const home = store.root;
   let s: BoardState | undefined;
   const state = (): BoardState => (s ??= boardState(store, r.now));
-  const x: AppReads = { ...r, state, thread: (c) => threadOf(store, state(), c) };
+  const on = url.pathname === "/api/v1/live" ? "live" : url.pathname === "/api/v1/office" ? "office" : "";
+  const live = on ? await tabLive(on, store, r.now, r.office) : null;
+  const x: AppReads = { ...r, live, state, thread: (c) => threadOf(store, state(), c) };
   const tab = tabApi(home, url.pathname, x.now) ?? drawnApi(home, url, x);
   if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
   if (url.pathname === "/api/v1/docs") {

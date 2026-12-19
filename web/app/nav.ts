@@ -72,6 +72,8 @@ export const pathOf = (group: string, tab: string, item: string | null = null): 
 /** The old board's tabs that have moved here, with the query keys each keeps (docs/design/board-app.md 2.1). */
 const MOVED: Record<string, [path: string, keys: string[]]> = {
   asks: [pathOf("now", "asks"), ["proj"]],
+  live: [pathOf("now", "live"), []],
+  office: [pathOf("now", "office"), ["by", "d"]],
   work: [pathOf("now", "work"), ["f"]],
   mission: [pathOf("run", "mission"), ["m"]],
   agent: [pathOf("run", "agent"), []],

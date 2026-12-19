@@ -134,7 +134,7 @@ function click(e: MouseEvent): void {
 }
 
 /** An ask card's answer goes in the background; any other form (none today) posts as on the old board. */
-function submit(e: FormEvent): void {
+export function submit(e: FormEvent): void {
   const f = e.target as HTMLFormElement;
   if (f.getAttribute("action") !== "/decide") return;
   e.preventDefault();

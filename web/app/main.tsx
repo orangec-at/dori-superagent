@@ -7,6 +7,7 @@ import { Icon, tabIcon } from "./icons.tsx";
 import { failed, go, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
 import { ChanTab, MapTab, VaultTab } from "./tabs-drawn.tsx";
+import { LiveTab, OfficeTab } from "./tabs-live.tsx";
 import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
 import { ListTab, MissionTab, ProjTab } from "./tabs-run.tsx";
 import { AsksTab, WorkTab } from "./tabs-talk.tsx";
@@ -195,6 +196,8 @@ function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   if (route.tab === "vault") return <VaultTab wide={wide} />;
   if (route.tab === "chan") return <ChanTab wide={wide} />;
   if (route.tab === "asks") return <AsksTab />;
+  if (route.tab === "live") return <LiveTab />;
+  if (route.tab === "office") return <OfficeTab wide={wide} />;
   if (route.tab === "work") return <WorkTab wide={wide} />;
   if (route.tab === "mission") return <MissionTab wide={wide} />;
   if (route.tab === "agent" || route.tab === "pr") return <ListTab tab={route.tab} />;
