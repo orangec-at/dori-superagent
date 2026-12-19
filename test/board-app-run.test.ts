@@ -91,7 +91,7 @@ test("appHref sends the old board's links to their tab here, keeping its keys an
     ["/?tab=proj&p=coupas&k=all#ptop", "/app/run/proj?p=coupas#ptop"],
     ["/?tab=proj&p=coupas&k=mine#tasks", "/app/run/proj?p=coupas&k=mine#tasks"],
     ["/?tab=chan&d=fmv#end", "/app/run/chan?d=fmv#end"],
-    ["/?tab=office", null],
+    ["/?tab=office", "/app/now/office"],
     ["/?tab=backlog", null],
     ["https://github.com/x/y", null],
     ["/docs/asset?x=1", null],

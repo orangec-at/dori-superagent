@@ -73,6 +73,7 @@ export function ProjTab({ wide }: { wide: boolean }): ReactNode {
   const got = useJson<Run>(`/api/v1/proj${search}${search ? "&" : "?"}n=${n}`);
   const picked = new URLSearchParams(search).has("p");
   const pane = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
   const loaded = Boolean(got && "data" in got);
   useEffect(() => {
     if (!loaded || !location.hash) return;
@@ -88,6 +89,8 @@ export function ProjTab({ wide }: { wide: boolean }): ReactNode {
     const f = e.target as HTMLFormElement;
     if (f.getAttribute("action") !== "/backlog") return;
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     const card = f.closest("div.tk") ?? f;
     const body = new URLSearchParams(new FormData(f) as unknown as Record<string, string>);
     const by = (e.nativeEvent as SubmitEvent).submitter;
@@ -96,6 +99,7 @@ export function ProjTab({ wide }: { wide: boolean }): ReactNode {
     if (set) set.disabled = true;
     const r = await fetch("/api/v1/backlog", { method: "POST", body, cache: "no-store" }).catch(() => null);
     const j: Answer | null = r?.ok ? ((await r.json().catch(() => null)) as Answer | null) : null;
+    busy.current = false;
     if (set) set.disabled = false;
     if (r?.ok && !j) {
       say(card, "답을 읽지 못했어요. 반영됐을 수 있어 프로젝트를 다시 불러왔어요.", true);

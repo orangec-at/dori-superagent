@@ -596,3 +596,17 @@ button {
   bottom: 0;
   z-index: 5;
 }
+/* 사무실's open ask (tabs-live.tsx): the old board slides it in from the right; here it sits in place over the kanban. */
+.talk .ofd .detail {
+  display: block;
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  transform: none;
+  visibility: visible;
+  box-shadow: none;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
