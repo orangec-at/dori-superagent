@@ -8,6 +8,7 @@ import { failed, go, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
 import { ChanTab, MapTab, VaultTab } from "./tabs-drawn.tsx";
 import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
+import { ListTab, MissionTab, ProjTab } from "./tabs-run.tsx";
 import { AsksTab, WorkTab } from "./tabs-talk.tsx";
 
 type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
@@ -195,6 +196,9 @@ function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   if (route.tab === "chan") return <ChanTab wide={wide} />;
   if (route.tab === "asks") return <AsksTab />;
   if (route.tab === "work") return <WorkTab wide={wide} />;
+  if (route.tab === "mission") return <MissionTab wide={wide} />;
+  if (route.tab === "agent" || route.tab === "pr") return <ListTab tab={route.tab} />;
+  if (route.tab === "proj") return <ProjTab wide={wide} />;
   return (
     <div className="pad">
       <p className="muted">

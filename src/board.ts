@@ -35,7 +35,7 @@ import type { Store } from "./store.ts";
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas", "plan"] as const;
 /** The writes the /app sends as POST /api/v1/<kind>, answered `{result}` (docs/design/board-app.md 2.3). */
-const APP_WRITES: ReadonlySet<string> = new Set(["chan", "decide", "request"]);
+const APP_WRITES: ReadonlySet<string> = new Set(["chan", "decide", "request", "backlog"]);
 
 /** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
 const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
@@ -98,6 +98,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     const inline = card && { ...card, seen: form.get("v") === versions.fresh() };
     if (kind === "backlog") {
       const res = backlogPost(store, o.now(), form, out);
+      if (app && res.status === 303) return appReply(store, kind, "", "backlog", { ...card0, now: o.now() }, form);
+      if (app) return res;
       const edit = res.status === 303 && form.get("action") !== "add";
       return inline && edit ? backlogReply(store, form, inline) : res;
     }
@@ -108,7 +110,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
 
     const done = (flash: string, c = "lead"): Response =>
       app
-        ? appReply(store.root, kind, id, flash, { ...card0, now: o.now() }, form.get("tidy") === "1")
+        ? appReply(store, kind, id, flash, { ...card0, now: o.now() }, form)
         : inline && kind === "decide"
           ? decideReply(store.root, id, flash, inline, form.get("tidy") === "1")
           : new Response(null, {

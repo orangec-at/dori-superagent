@@ -68,3 +68,34 @@ export function routeOf(path: string): Route {
 
 export const pathOf = (group: string, tab: string, item: string | null = null): string =>
   `/app/${group}/${tab}${item ? `/${encodeURIComponent(item)}` : ""}`;
+
+/** The old board's tabs that have moved here, with the query keys each keeps (docs/design/board-app.md 2.1). */
+const MOVED: Record<string, [path: string, keys: string[]]> = {
+  asks: [pathOf("now", "asks"), ["proj"]],
+  work: [pathOf("now", "work"), ["f"]],
+  mission: [pathOf("run", "mission"), ["m"]],
+  agent: [pathOf("run", "agent"), []],
+  pr: [pathOf("run", "pr"), []],
+  proj: [pathOf("run", "proj"), ["p", "k"]],
+  chan: [pathOf("run", "chan"), ["d"]],
+};
+
+/**
+ * Where one of the old board's links (`/?tab=…`, `/?c=`, `/?m=`) points here: an open row goes to its conversation on
+ * 작업, an open mission to 미션, else the link's tab when it has moved (its keys and hash kept); null for any other link.
+ */
+export function appHref(href: string): string | null {
+  if (href !== "/" && !href.startsWith("/?") && !href.startsWith("/#")) return null;
+  const [q = "", hash] = href.slice(1).replace(/^\?/, "").split("#");
+  const p = new URLSearchParams(q);
+  const to = p.get("c") ? MOVED["work"] : p.get("m") ? MOVED["mission"] : MOVED[p.get("tab") ?? "work"];
+  if (!to) return null;
+  const [path, keys] = to;
+  const o = new URLSearchParams();
+  for (const k of p.get("c") ? ["f", "c"] : keys) {
+    const x = p.get(k);
+    if (x && !(k === "f" && x === "all") && !(k === "k" && x === "all")) o.set(k, x);
+  }
+  const s = o.toString();
+  return `${path}${s ? `?${s}` : ""}${hash ? `#${hash}` : ""}`;
+}

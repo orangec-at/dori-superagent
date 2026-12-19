@@ -486,6 +486,11 @@ button {
 .split .reader .back {
   display: none;
 }
+/* The old layout hides ← from 768px, where its list stays beside the pane; here one pane shows alone up to 1024px. */
+.drawn:not(.split) .back,
+.thread:not(.reader) .back {
+  display: inline-flex;
+}
 .drawn fieldset {
   border: 0;
   margin: 0;
