@@ -6,9 +6,8 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
-import { failed, go, useJson, useWide } from "./lib.tsx";
+import { failed, go, Html, useJson, useSearch, useWide } from "./lib.tsx";
 import { pathOf } from "./nav.ts";
 
 /**
@@ -17,13 +16,6 @@ import { pathOf } from "./nav.ts";
  */
 
 type Drawn = { list: string; pane: string };
-
-function Html({ s, className }: { s: string; className?: string | undefined }): ReactNode {
-  return (
-    // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped tab HTML (see above)
-    <div className={className} dangerouslySetInnerHTML={{ __html: s }} />
-  );
-}
 
 /** As the old tab: the cards on a phone, the map on a fold, both side by side on a desktop. */
 export function MapTab({ wide }: { wide: boolean }): ReactNode {
@@ -39,10 +31,6 @@ export function MapTab({ wide }: { wide: boolean }): ReactNode {
   );
 }
 
-const subscribe = (cb: () => void): (() => void) => {
-  addEventListener("popstate", cb);
-  return () => removeEventListener("popstate", cb);
-};
 const VAULT = pathOf("log", "vault");
 const vaultPath = (p: URLSearchParams): string => {
   p.delete("tab");
@@ -88,7 +76,7 @@ const SAID: Record<string, string> = { sent: "보냈어요.", failed: "보내지
  * as /chan, answered `{result}`). The text stays in the box until the send is known to have gone; then the channel reloads.
  */
 export function ChanTab({ wide }: { wide: boolean }): ReactNode {
-  const search = useSyncExternalStore(subscribe, () => location.search);
+  const search = useSearch();
   const [n, setN] = useState(0);
   const d = new URLSearchParams(search).get("d");
   // What the last send said, for the channel it went to only.
@@ -144,7 +132,7 @@ export function ChanTab({ wide }: { wide: boolean }): ReactNode {
 }
 
 export function VaultTab({ wide }: { wide: boolean }): ReactNode {
-  const search = useSyncExternalStore(subscribe, () => location.search);
+  const search = useSearch();
   const got = useJson<Drawn>(`/api/v1/vault${search}`);
   if (!got || !("data" in got))
     return got && "status" in got && got.status === 403 ? (

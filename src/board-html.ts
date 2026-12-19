@@ -74,6 +74,15 @@ export type PageOptions = {
   quotasOpen?: boolean;
 };
 
+/** The message box under a record: a /request to the lead about `about`, named by `title` (null: the lead's own). */
+export const composer = (about: string, title: string | null, token: string | null): string =>
+  form(
+    "/request",
+    token,
+    `<input type="hidden" name="c" value="${esc(about)}"><div class="box"><textarea name="text" rows="1" maxlength="${REQUEST_MAX}" required placeholder="${esc(title ? `도리도라에게 ${title} 관련 메시지…` : "도리도라에게 메시지…")}" aria-label="메시지"></textarea><button class="send" aria-label="보내기">↑</button></div>`,
+    "composer",
+  );
+
 /**
  * The board page: the row list beside (a phone: instead of) the selected row's record or mission, whose composer writes
  * to the lead.
@@ -124,17 +133,6 @@ export function boardHtml(t: Thread, s: BoardState, now: number, o: PageOptions)
     ? (mission.needs ?? mission.actors.find((a) => /^(bot|lane|standing):/.test(a.id))?.id ?? "lead")
     : r.id;
   const flash = flashHtml(o.flash);
-  const placeholder = mission
-    ? `도리도라에게 이 미션 관련 메시지…`
-    : r.id === "lead"
-      ? "도리도라에게 메시지…"
-      : `도리도라에게 ${r.title} 관련 메시지…`;
-  const composer = form(
-    "/request",
-    o.token,
-    `<input type="hidden" name="c" value="${esc(about)}"><div class="box"><textarea name="text" rows="1" maxlength="${REQUEST_MAX}" required placeholder="${esc(placeholder)}" aria-label="메시지"></textarea><button class="send" aria-label="보내기">↑</button></div>`,
-    "composer",
-  );
   const kst = new Date(now + 9 * 3_600_000).toISOString().slice(5, 16).replace("T", " ");
   const back = hrefOf(o.view, { c: null, m: null });
   const card = s.cards[r.id];
@@ -217,7 +215,7 @@ ${open ? "" : flash}${body}</div></aside>
                             : projView
                               ? `${open ? flash : ""}${(proj ?? s.projects[0]) ? projectPane((proj ?? s.projects[0])!, s, d, o.view, now, back, o.token) : `<p class="note">진행 중인 프로젝트가 없어요.</p>`}`
                               : `${open ? flash : ""}${mission ? missionPane(mission, now, back) : record(t, now, o.token, back, card ? missionCard(card, "inline") : "", rowFace(r, s.avatars))}
-${composer}`
+${composer(about, mission ? "이 미션" : r.id === "lead" ? null : r.title, o.token)}`
   }</main>${bare ? "" : `${mission ? missionDetail(mission) : officeView && o.view.d ? askAside(s.checks, o.view.d, now, o.token) : detailPane(r, card, s.routines, s.missions, now, s.avatars)}<label class="dts" for="dt" aria-hidden="true"></label>`}</div><a id="news" href="${esc(hrefOf(o.view))}" hidden>새 소식이 있어요 · 눌러서 보기</a>
 </body></html>
 `;
