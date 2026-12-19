@@ -376,6 +376,167 @@ button {
   color: #0d1214;
   font-weight: 600;
 }
+/* The 채널 tab: its channel marks, tags and badges, the conversation and its composer, as on the old board. */
+.drawn .chan {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 700;
+}
+.drawn .row.sub {
+  padding-left: 26px;
+}
+.drawn .row.sub .chan {
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs-sm);
+}
+.drawn .rt b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drawn .tag {
+  font-size: var(--fs-xs);
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.drawn .unr {
+  flex: none;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: #e5484d;
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-align: center;
+}
+.drawn .unr[hidden] {
+  display: none;
+}
+.drawn .chips {
+  display: flex;
+  gap: 6px;
+  padding: 4px 10px;
+}
+.drawn .rec-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.drawn .rec-h .title {
+  min-width: 0;
+  flex: 1;
+}
+.drawn .back {
+  font-size: 20px;
+  padding: 2px 8px 2px 0;
+  color: var(--muted);
+}
+.drawn .thread {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 16px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.drawn .msg {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.drawn .msg.me {
+  align-items: flex-end;
+}
+.drawn .bubble {
+  background: var(--bubble);
+  border-radius: var(--r-lg);
+  padding: 9px 14px;
+  max-width: 85%;
+  white-space: pre-wrap;
+}
+.drawn .text {
+  white-space: pre-wrap;
+}
+.drawn .dmsg .who {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.drawn .dmsg .meta {
+  margin-left: 6px;
+}
+.drawn .composer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 max(12px, env(safe-area-inset-bottom));
+}
+.split .reader .back {
+  display: none;
+}
+.drawn fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.drawn .box {
+  max-width: 800px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: 7px 7px 7px 16px;
+}
+.drawn .box textarea {
+  flex: 1;
+  min-height: 42px;
+  max-height: 40vh;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 9px 0;
+  field-sizing: content;
+}
+.drawn .box button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--needs);
+  color: #1b1200;
+  font-size: var(--fs-lg);
+  cursor: pointer;
+}
+.drawn .flash {
+  margin: 8px 0;
+  border-radius: var(--r-sm);
+  padding: 9px 12px;
+  background: color-mix(in srgb, var(--green) 18%, var(--bg));
+}
+.drawn .flash.bad {
+  background: color-mix(in srgb, var(--red) 22%, var(--bg));
+}
 .muted {
   color: var(--muted);
 }

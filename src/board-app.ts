@@ -1,9 +1,12 @@
 import { tabApi } from "./board-app-tabs.ts";
+import { channelPane, channelsList, openChannel, type Sources } from "./board-channels-html.ts";
 import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
 import { LEDGER_STYLE } from "./board-ledger-html.ts";
 import { readLinks } from "./board-links-file.ts";
+import { hrefOf, viewOf } from "./board-list-html.ts";
 import { LINKS_STYLE, linksList, linksPane } from "./board-links-html.ts";
 import { MACHINES_STYLE } from "./board-machines-html.ts";
+import type { BoardState } from "./board-state.ts";
 import { appAssets, SECURITY_HEADERS, text } from "./board-static.ts";
 import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
 import { TIMELINE_STYLE } from "./board-timeline-html.ts";
@@ -23,7 +26,7 @@ export const isReaderApi = (path: string): boolean => path === "/api/v1/vault";
 
 /**
  * The /app shell's one HTML page: the board's theme (its colors and the light/dark choice), the styles of the tabs it
- * draws as the old board does (문서, 장부, 머신, 일정, 연결, 옵시디언), and the bundle manifest.json names. The client routes every /app path itself.
+ * draws as the old board does (문서, 장부, 머신, 일정, 연결, 옵시디언, 채널), and the bundle manifest.json names. The client routes every /app path itself.
  */
 export function appPage(): Response {
   const m = appAssets();
@@ -57,8 +60,16 @@ const docOf = (d: Doc): object =>
     ? { ...metaOf(d), frame: `/docs/frame/${d.id}/`, scripts: docArticle(d).scripts }
     : { ...metaOf(d), ...docArticle(d) };
 
-/** What the 연결 and 옵시디언 reads need beyond DORI_HOME: the board's avatar pictures and its vault, if any. */
-export type AppReads = { now: number; avatars: () => Record<string, string>; vault: VaultSource | null };
+/**
+ * What the drawn reads need beyond DORI_HOME: the board's state (avatars, the projects and bots a channel belongs to), its
+ * vault if any, and for 채널 the messenger copies a writer sees with the writer's CSRF token for the composer.
+ */
+export type AppReads = {
+  now: number;
+  state: () => BoardState;
+  vault: VaultSource | null;
+  chan: { sources: Sources; token: string };
+};
 
 /**
  * The 연결 map (`/api/v1/map`) and the 옵시디언 view (`/api/v1/vault?q=&n=&f=`): the old tab's own HTML, escaped there,
@@ -67,8 +78,17 @@ export type AppReads = { now: number; avatars: () => Record<string, string>; vau
 function drawnApi(home: string, url: URL, x: AppReads): object | null {
   if (url.pathname === "/api/v1/map") {
     const read = readLinks(home);
-    const avatars = x.avatars();
+    const { avatars } = x.state();
     return { list: linksList(read, avatars), pane: linksPane(read, avatars) };
+  }
+  if (url.pathname === "/api/v1/chan") {
+    // The old tab's list and the open channel (`d`), its links still in the old board's form (/?tab=chan&d=).
+    const d = url.searchParams.get("d");
+    const v = viewOf(new URLSearchParams({ tab: "chan", ...(d ? { d } : {}) }));
+    const s = x.state();
+    const picked = openChannel(x.chan.sources, v.d);
+    const pane = picked ? channelPane(picked[0], picked[1], s, x.chan.token, x.now, hrefOf(v, { d: null })) : "";
+    return { list: channelsList(x.chan.sources, s, v, x.now), pane };
   }
   if (url.pathname !== "/api/v1/vault") return null;
   const v = vaultView(x.vault, url.searchParams, true, x.now);
