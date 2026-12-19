@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { THEME_SCRIPT_SRC } from "./board-theme.ts";
 
@@ -35,6 +35,14 @@ const ASSETS = join(import.meta.dir, "..", "assets", "board");
 /** The 시트 editor's bundle (bun run build:sheets): sheets.js, sheets.css and the chunks sheets.js imports on demand. */
 const SHEETS = join(ASSETS, "sheets");
 const SHEET_FILE = /^\/sheets\/([\w-]+)\.(js|css)$/;
+/**
+ * The /app shell's bundle (bun run build:app): hashed files only, so each is served immutable, and manifest.json naming
+ * the entry and stylesheets the shell page links.
+ */
+const APP = join(ASSETS, "app");
+const APP_FILE = /^\/app\/((?:main|chunk|astryx)-[a-z0-9]+)\.(js|css)$/;
+export type AppManifest = { js: string; css: string[] };
+let appManifest: { at: number; m: AppManifest | null } | undefined;
 const TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
 /** Third-party bundles kept as they are (assets/board/vendor/README.md): the 문서 tab's mermaid and OpenUI. */
 const VENDOR = join(ASSETS, "vendor");
@@ -100,6 +108,19 @@ export function openuiAssets(): { js: string; css: string; v: string } | null {
   return openuiVersion === null ? null : { js: `/vendor/${OPENUI_JS}`, css: `/vendor/${OPENUI_CSS}`, v: openuiVersion };
 }
 
+/** The /app bundle's manifest, read again when build:app rewrote it; null when it is not built. */
+export function appAssets(): AppManifest | null {
+  const path = join(APP, "manifest.json");
+  let at = 0;
+  try {
+    at = statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+  if (appManifest?.at !== at) appManifest = { at, m: JSON.parse(readFileSync(path, "utf8")) as AppManifest };
+  return appManifest.m;
+}
+
 function bundleFile(file: string, type: string, req: Request): Response | null {
   let body = gzipped.get(file);
   if (!body) {
@@ -125,6 +146,8 @@ function bundleFile(file: string, type: string, req: Request): Response | null {
 export function staticResponse(path: string, req: Request): Response | null {
   const sheet = SHEET_FILE.exec(path);
   if (sheet) return bundleFile(join(SHEETS, `${sheet[1]}.${sheet[2]}`), TYPES[sheet[2]!]!, req);
+  const app = APP_FILE.exec(path);
+  if (app) return bundleFile(join(APP, `${app[1]}.${app[2]}`), TYPES[app[2]!]!, req);
   // The service worker is never cached, so a new one is picked up on the next visit (it caches nothing itself).
   if (path === "/sw.js")
     return new Response(Bun.file(join(ASSETS, "sw.js")), {

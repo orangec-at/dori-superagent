@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
 import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
+import { appApi, appPage, isAppApi, isAppPage } from "./board-app.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
@@ -214,6 +215,12 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       }
       // A document's picture or HTML frame is read under the same check as the 문서 tab on `/`: a GET from a known host.
       if (url.pathname.startsWith("/docs/")) return docsResponse(store.root, url);
+      if (isAppPage(url.pathname)) return appPage();
+      if (isAppApi(url.pathname)) {
+        const w = await auth.writer(req);
+        if ("code" in w) return reject("read", w.code, w.why, 403);
+        return appApi(store.root, url) ?? text("not found", 404);
+      }
       if (url.pathname === "/api/version")
         return Response.json({ v: versions.polled(url.searchParams.get("scope")) }, { headers: SECURITY_HEADERS });
       const api = READ_API[url.pathname];

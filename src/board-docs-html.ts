@@ -1,6 +1,6 @@
 import { mermaidSrc } from "./board-static.ts";
 import { esc } from "./board-thread-html.ts";
-import type { DocMeta, DocsView } from "./docs.ts";
+import type { Doc, DocMeta, DocsView } from "./docs.ts";
 import { inline, renderMd } from "./docs-md.ts";
 
 /**
@@ -98,25 +98,39 @@ export function docPane(v: DocsView | null): string {
     `<script src="/doc-fold.js"></script><button class="mfold" type="button" aria-label="보드 메뉴 접기" aria-pressed="false">☰ 메뉴</button>` +
     `<button class="dfold" type="button" aria-label="목록 접기" aria-pressed="false">« 목록</button>`;
   const head = `<div class="doc"><header class="rec-h">${fold}${back}<div class="title"><b>${esc(d.title)}</b></div></header>`;
+  const { html, scripts } = docArticle(d);
+  return `${head}${html}${scripts.map((s) => `<script src="${esc(s)}" defer></script>`).join("")}</div>`;
+}
+
+/**
+ * A document's article (card, table of contents, body) and the scripts it needs, in load order: the board's 문서 tab
+ * and the /app shell (board-app.ts) draw the same HTML.
+ */
+export function docArticle(d: Doc): { html: string; scripts: string[] } {
   // An HTML artifact runs in a sandboxed frame of its own (doc-frame.ts): scripts only, never the board's origin.
   if (d.kind === "html")
-    return (
-      `${head}<article class="md hd">${card(d, esc(d.title))}<iframe class="hframe" sandbox="allow-scripts" ` +
-      `src="/docs/frame/${esc(d.id)}/" title="${esc(d.title)}" referrerpolicy="no-referrer"></iframe></article>` +
-      `<script src="/doc-frame.js" defer></script></div>`
-    );
+    return {
+      html:
+        `<article class="md hd">${card(d, esc(d.title))}<iframe class="hframe" sandbox="allow-scripts" ` +
+        `src="/docs/frame/${esc(d.id)}/" title="${esc(d.title)}" referrerpolicy="no-referrer"></iframe></article>`,
+      scripts: ["/doc-frame.js"],
+    };
   const h1 = LEAD_H1.exec(d.body);
   const { html, toc } = renderMd(h1 ? d.body.slice(h1[0].length) : d.body, d.id);
   // The mermaid bundle is megabytes: only a document with a diagram loads it, and doc-mermaid.js runs after it.
   const mermaid = html.includes('<pre class="mermaid">') ? mermaidSrc() : null;
   // An ```openui block is a frame that loads the OpenUI bundle itself (doc-frame.ts); the page only sizes it.
-  const scripts =
-    (mermaid ? `<script src="${esc(mermaid)}" defer></script><script src="/doc-mermaid.js" defer></script>` : "") +
-    (html.includes('<iframe class="oui"') ? `<script src="/doc-frame.js" defer></script>` : "");
+  const scripts = [
+    ...(mermaid ? [mermaid, "/doc-mermaid.js"] : []),
+    ...(html.includes('<iframe class="oui"') ? ["/doc-frame.js"] : []),
+  ];
   const contents = toc.length
     ? `<details class="toc"><summary>목차 ${toc.length}</summary><ol>${toc.map((t) => `<li><a href="#${t.id}">${esc(t.text)}</a></li>`).join("")}</ol></details>`
     : "";
-  return `${head}<article class="md">${card(d, h1 ? inline(h1[1]!) : esc(d.title))}${contents}${html}</article>${scripts}</div>`;
+  return {
+    html: `<article class="md">${card(d, h1 ? inline(h1[1]!) : esc(d.title))}${contents}${html}</article>`,
+    scripts,
+  };
 }
 
 /** The summary card: the title (already HTML), the one-line summary, the date and project. */

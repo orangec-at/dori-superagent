@@ -10,7 +10,8 @@
     "scripts/check-tmp-leak.ts",
     "web/sheets.ts",
     "web/idea-editor.ts",
-    "test/sheets-touch-cdp.ts"
+    "test/sheets-touch-cdp.ts",
+    "web/app/main.tsx"
   ],
   "project": [
     "src/**/*.ts",
@@ -18,7 +19,8 @@
     "test/**/*.ts",
     "skills/dori-mode/scripts/src/**/*.ts",
     "skills/dori-mode/scripts/test/**/*.ts",
-    "web/**/*.ts"
+    "web/**/*.{ts,tsx}"
   ],
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["react19", "react-dom19"]
 }
