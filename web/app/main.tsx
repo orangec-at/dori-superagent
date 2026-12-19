@@ -2,7 +2,11 @@ import "./app.css";
 import { AppShell, BottomSheet, Button, SideNav, SideNavItem } from "@astryxdesign/core";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { TopBar } from "./chrome.tsx";
+import { Icon, tabIcon } from "./icons.tsx";
+import { failed, go, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
+import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
 
 type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
 type DocList = { list: DocMeta[]; projects: string[] };
@@ -18,45 +22,6 @@ const subscribeRoute = (cb: () => void): (() => void) => {
 function useRoute(): Route {
   return routeOf(useSyncExternalStore(subscribeRoute, () => location.pathname));
 }
-function go(path: string): void {
-  history.pushState(null, "", path);
-  dispatchEvent(new PopStateEvent("popstate"));
-}
-
-function useWide(query: string): boolean {
-  const [on, set] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const m = matchMedia(query);
-    const f = (): void => set(m.matches);
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, [query]);
-  return on;
-}
-
-type Loaded<T> = { data: T } | { status: number } | null;
-function useJson<T>(url: string | null): Loaded<T> {
-  const [got, set] = useState<Loaded<T>>(null);
-  useEffect(() => {
-    set(null);
-    if (!url) return;
-    let live = true;
-    void fetch(url)
-      .then(async (r): Promise<Loaded<T>> => (r.ok ? { data: (await r.json()) as T } : { status: r.status }))
-      .catch((): Loaded<T> => ({ status: 0 }))
-      .then((next) => live && set(next));
-    return () => {
-      live = false;
-    };
-  }, [url]);
-  return got;
-}
-const failed = (got: Loaded<unknown>): ReactNode =>
-  got && "status" in got ? (
-    <p className="muted pad">{got.status === 403 ? "쓰기 권한이 있는 기기에서만 열 수 있어요." : "찾을 수 없어요."}</p>
-  ) : (
-    <p className="muted pad">불러오는 중…</p>
-  );
 
 const loaded = new Set<string>();
 function loadScripts(srcs: string[]): Promise<void> {
@@ -82,31 +47,34 @@ function loadScripts(srcs: string[]): Promise<void> {
   );
 }
 
-function Rail({ open }: { open: Group }): ReactNode {
+/** The rail: one icon per group; `labeled` (the phone's sheet) puts the group's name under it. */
+function Rail({ open, labeled = false }: { open: Group; labeled?: boolean }): ReactNode {
   return (
-    <nav className="rail" aria-label="묶음">
+    <nav className={labeled ? "rail labeled" : "rail"} aria-label="묶음">
       {GROUPS.map((g) => (
         <button
           key={g.key}
           type="button"
           className={g === open ? "on" : ""}
           aria-current={g === open ? "page" : undefined}
+          aria-label={g.label}
+          title={g.label}
           onClick={() => go(pathOf(g.key, g.tabs[0][0]))}
         >
-          <span aria-hidden="true">{g.icon}</span>
-          <small>{g.label}</small>
+          <Icon name={g.key} size={labeled ? 20 : 22} />
+          {labeled ? <small>{g.label}</small> : null}
         </button>
       ))}
     </nav>
   );
 }
 
-const FOLD_KEY = "board-app-nav";
 function TabList({ route, onPick }: { route: Route; onPick?: () => void }): ReactNode {
   return route.group.tabs.map(([key, label]) => (
     <SideNavItem
       key={key}
       label={label}
+      icon={tabIcon(key)}
       isSelected={key === route.tab}
       onClick={() => {
         go(pathOf(route.group.key, key));
@@ -116,18 +84,29 @@ function TabList({ route, onPick }: { route: Route; onPick?: () => void }): Reac
   ));
 }
 
-function Tabs({ route }: { route: Route }): ReactNode {
-  const [folded, setFolded] = useState(() => localStorage.getItem(FOLD_KEY) === "1");
+/** The tab list folds away whole (0px): the page's own bar then holds the button that brings it back. */
+const FOLD_KEY = "board-app-nav";
+function useFold(wide: boolean): [boolean, (f: boolean) => void] {
+  const [saved, setSaved] = useState(() => localStorage.getItem(FOLD_KEY));
+  const set = (f: boolean): void => {
+    localStorage.setItem(FOLD_KEY, f ? "1" : "0");
+    setSaved(f ? "1" : "0");
+  };
+  // A fold (768..1023px) starts with the list folded until the operator chose; a desktop starts with it open.
+  return [saved === null ? !wide : saved === "1", set];
+}
+
+function TabsNav({ route, onFold }: { route: Route; onFold: () => void }): ReactNode {
   return (
     <SideNav
-      header={folded ? undefined : <b className="snh">{route.group.label}</b>}
-      collapsible={{
-        isCollapsed: folded,
-        onCollapsedChange: (c: boolean) => {
-          localStorage.setItem(FOLD_KEY, c ? "1" : "0");
-          setFolded(c);
-        },
-      }}
+      header={
+        <div className="snh">
+          <b>{route.group.label}</b>
+          <button type="button" className="ib" aria-label="탭 목록 접기" title="탭 목록 접기" onClick={onFold}>
+            <Icon name="fold" size={18} />
+          </button>
+        </div>
+      }
     >
       <TabList route={route} />
     </SideNav>
@@ -206,13 +185,30 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
 
 function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   if (route.tab === "docs") return <DocsTab route={route} wide={wide} />;
-  const label = route.group.tabs.find(([k]) => k === route.tab)?.[1] ?? route.tab;
+  if (route.tab === "ledger") return <LedgerTab route={route} />;
+  if (route.tab === "machines") return <MachinesTab />;
+  if (route.tab === "timeline") return <TimelineTab />;
   return (
     <div className="pad">
-      <h2>{label}</h2>
       <p className="muted">
         이 탭은 아직 옛 화면에 있어요. <a href={`/?tab=${route.tab}`}>옛 화면에서 열기</a>
       </p>
+    </div>
+  );
+}
+
+/** The bar over a tab's page: the button that brings a folded tab list back, the tab's icon and name. */
+function PageBar({ route, folded, onUnfold }: { route: Route; folded: boolean; onUnfold: () => void }): ReactNode {
+  const label = route.group.tabs.find(([k]) => k === route.tab)?.[1] ?? route.tab;
+  return (
+    <div className="pbar2">
+      {folded ? (
+        <button type="button" className="ib" aria-label="탭 목록 펼치기" title="탭 목록 펼치기" onClick={onUnfold}>
+          <Icon name="unfold" size={18} />
+        </button>
+      ) : null}
+      {tabIcon(route.tab)}
+      <b>{label}</b>
     </div>
   );
 }
@@ -221,22 +217,20 @@ function App(): ReactNode {
   const route = useRoute();
   const phone = !useWide("(min-width: 768px)");
   const wide = useWide("(min-width: 1024px)");
+  const [folded, setFolded] = useFold(wide);
   const [sheet, setSheet] = useState(false);
   if (phone)
     return (
       <div className="phone">
-        <header className="pbar">
-          <Button label="☰ 메뉴" variant="secondary" onClick={() => setSheet(true)} />
-          <b>
-            {route.group.label} · {route.group.tabs.find(([k]) => k === route.tab)?.[1]}
-          </b>
-        </header>
+        <TopBar route={route} onMenu={() => setSheet(true)} />
+        <PageBar route={route} folded={false} onUnfold={() => setSheet(true)} />
         <main>
           <Body route={route} wide={false} />
         </main>
-        <BottomSheet label="보드 메뉴" isOpen={sheet} onOpenChange={setSheet}>
+        <BottomSheet label="보드 탐색" isOpen={sheet} onOpenChange={setSheet}>
           <div className="sheetnav">
-            <Rail open={route.group} />
+            <b className="sheeth">보드 탐색</b>
+            <Rail open={route.group} labeled />
             <SideNav>
               <TabList route={route} onPick={() => setSheet(false)} />
             </SideNav>
@@ -249,13 +243,15 @@ function App(): ReactNode {
       variant="section"
       mobileNav={false}
       contentPadding={0}
+      topNav={<TopBar route={route} />}
       sideNav={
         <div className="double">
           <Rail open={route.group} />
-          <Tabs route={route} />
+          {folded ? null : <TabsNav route={route} onFold={() => setFolded(true)} />}
         </div>
       }
     >
+      <PageBar route={route} folded={folded} onUnfold={() => setFolded(false)} />
       <Body route={route} wide={wide} />
     </AppShell>
   );
