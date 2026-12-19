@@ -1,6 +1,10 @@
+import { tabApi } from "./board-app-tabs.ts";
 import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
+import { LEDGER_STYLE } from "./board-ledger-html.ts";
+import { MACHINES_STYLE } from "./board-machines-html.ts";
 import { appAssets, SECURITY_HEADERS, text } from "./board-static.ts";
 import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
+import { TIMELINE_STYLE } from "./board-timeline-html.ts";
 import { type Doc, type DocMeta, docsView, isDocId, readDoc } from "./docs.ts";
 
 /** A page of the /app shell (docs/design/board-app.md): every path under /app without a file extension. */
@@ -10,8 +14,8 @@ export const isAppPage = (path: string): boolean => path === "/app" || /^\/app\/
 export const isAppApi = (path: string): boolean => path.startsWith("/api/v1/");
 
 /**
- * The /app shell's one HTML page: the board's theme (its colors and the light/dark choice), the 문서 article style the
- * shell draws documents with, and the bundle manifest.json names. The client routes every /app path itself.
+ * The /app shell's one HTML page: the board's theme (its colors and the light/dark choice), the styles of the tabs it
+ * draws as the old board does (문서, 장부, 머신, 일정), and the bundle manifest.json names. The client routes every /app path itself.
  */
 export function appPage(): Response {
   const m = appAssets();
@@ -19,8 +23,9 @@ export function appPage(): Response {
   const css = m.css.map((href) => `<link rel="stylesheet" href="${href}">`).join("");
   const html =
     `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
-    `<title>도리 보드</title><link rel="icon" href="/icon-32.png"><script>${THEME_SCRIPT}</script>` +
-    `${css}<style>${THEME_STYLE}${DOCS_STYLE}</style></head>` +
+    `<title>도리 보드</title><link rel="icon" href="/icon-32.png"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">` +
+    `<link rel="apple-touch-icon" href="/icon-180.png"><script>${THEME_SCRIPT}</script>` +
+    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}</style>${css}</head>` +
     `<body><div id="root"></div><script type="module" src="${m.js}"></script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
 }
@@ -44,8 +49,10 @@ const docOf = (d: Doc): object =>
     ? { ...metaOf(d), frame: `/docs/frame/${d.id}/`, scripts: docArticle(d).scripts }
     : { ...metaOf(d), ...docArticle(d) };
 
-/** The 문서 list (`/api/v1/docs?p=`) and one document (`/api/v1/docs/<id>`); null for any other path. */
-export function appApi(home: string, url: URL): Response | null {
+/** The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`) and the file tabs (board-app-tabs.ts). */
+export function appApi(home: string, url: URL, now = Date.now()): Response | null {
+  const tab = tabApi(home, url.pathname, now);
+  if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
   if (url.pathname === "/api/v1/docs") {
     const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);
     return Response.json({ list: list.map(metaOf), projects, p }, { headers: SECURITY_HEADERS });

@@ -3,7 +3,6 @@ export const GROUPS = [
   {
     key: "now",
     label: "지금",
-    icon: "●",
     tabs: [
       ["asks", "확인 필요"],
       ["live", "지금"],
@@ -14,7 +13,6 @@ export const GROUPS = [
   {
     key: "run",
     label: "돌아가는 것",
-    icon: "▶",
     tabs: [
       ["mission", "미션"],
       ["agent", "에이전트"],
@@ -27,7 +25,6 @@ export const GROUPS = [
   {
     key: "pile",
     label: "쌓인 일",
-    icon: "▤",
     tabs: [
       ["backlog", "백로그"],
       ["plan", "계획"],
@@ -39,7 +36,6 @@ export const GROUPS = [
   {
     key: "log",
     label: "기록",
-    icon: "✎",
     tabs: [
       ["docs", "문서"],
       ["ledger", "장부"],
