@@ -25,21 +25,37 @@ const span = (s: number): string => {
 const hm = (minutes: number): string =>
   minutes >= 60 ? `${Math.floor(minutes / 60)}시간 ${minutes % 60}분` : `${minutes}분`;
 
-function bar(label: string, value: number, shown: string): string {
+/** A usage bar: its label, the % (0..100), how hot it runs and the words beside it. */
+export type MachineBar = { label: string; v: number; tone: "" | "hot" | "bad"; text: string };
+/** The battery line: the bold part ("🔋 80%" or 배터리 없음), whether it is low, and the rest after a dot. */
+export type MachinePower = { bold: string; low: boolean; rest: string };
+/** What a computer's card shows, as words: the 머신 tab draws it as HTML here, the /app shell as its own card. */
+export type MachineFacts = {
+  name: string;
+  up: boolean;
+  seen: string;
+  hw: string;
+  meta: string;
+  bars: MachineBar[];
+  power: MachinePower | null;
+};
+
+function bar(label: string, value: number, text: string): MachineBar {
   const v = Math.max(0, Math.min(100, Math.round(value)));
-  const tone = v >= 90 ? ' class="bad"' : v >= 75 ? ' class="hot"' : "";
-  return `<div class="mcb"><span>${label}</span><i${tone} style="--v:${v}%" role="img" aria-label="${label} ${v}%"></i><em>${esc(shown)}</em></div>`;
+  return { label, v, tone: v >= 90 ? "bad" : v >= 75 ? "hot" : "", text };
 }
+const barHtml = (b: MachineBar): string =>
+  `<div class="mcb"><span>${b.label}</span><i${b.tone ? ` class="${b.tone}"` : ""} style="--v:${b.v}%" role="img" aria-label="${b.label} ${b.v}%"></i><em>${esc(b.text)}</em></div>`;
 
 /** A memory or disk bar's words: what is left of the total; a machines.json from before that was read says the %. */
 const left = (pct: number, free: number | null | undefined, total: number | null | undefined, up = false): string =>
   free != null && total ? `남은 ${sizeText(free)} / ${sizeText(total, up)}` : `${pct}%`;
 
 /** The battery line: its %, what powers the computer now, and the time left (to empty, or to full while charging). */
-function powerLine(battery: boolean, p: Power | null | undefined): string {
-  if (!p) return "";
+function power(battery: boolean, p: Power | null | undefined): MachinePower | null {
+  if (!p) return null;
   if (!battery || p.pct === null)
-    return `<p class="mcp"><b>배터리 없음</b> <span>· ${p.ac === false ? "전원 확인 필요" : "전원 연결"}</span></p>`;
+    return { bold: "배터리 없음", low: false, rest: p.ac === false ? "전원 확인 필요" : "전원 연결" };
   const word = p.charging
     ? "충전 중"
     : p.ac === true
@@ -55,15 +71,11 @@ function powerLine(battery: boolean, p: Power | null | undefined): string {
         : p.ac === false
           ? ` · 남은 시간 ${hm(p.minutes)}`
           : "";
-  const low = p.ac === false && p.pct < 20 ? ' class="low"' : "";
-  return `<p class="mcp"><b${low}>🔋 ${p.pct}%</b> <span>· ${word}${left}</span></p>`;
+  return { bold: `🔋 ${p.pct}%`, low: p.ac === false && p.pct < 20, rest: `${word}${left}` };
 }
 
-function card(m: MachineState, now: number): string {
+export function machineFacts(m: MachineState, now: number): MachineFacts {
   const r = m.reading;
-  const seen = m.up
-    ? `<span class="ast l-done">켜짐</span>`
-    : `<span class="ast l-unknown">안 보임${m.misses > 1 ? ` ${m.misses}번째` : ""}</span>`;
   const when = m.up
     ? `확인 ${ago(now, m.checkedAt)}`
     : m.seenAt
@@ -77,22 +89,43 @@ function card(m: MachineState, now: number): string {
   ].join(" · ");
   const bars = r
     ? [
-        r.load && r.cpus ? bar("load", (r.load[0] / r.cpus) * 100, r.load.map((x) => x.toFixed(2)).join(" / ")) : "",
-        r.memPct !== null ? bar("메모리", r.memPct, left(r.memPct, r.memFreeBytes, m.spec?.memBytes, true)) : "",
-        r.diskPct !== null ? bar("디스크", r.diskPct, left(r.diskPct, r.diskFreeBytes, m.spec?.diskBytes)) : "",
-      ].join("")
-    : "";
-  // What was read wins; board.json's `spec` is only for a computer nothing could be read from (a ping entry).
-  const hw = m.spec ? specLine(m.spec) : (m.specNote ?? "");
-  return `<article class="mca${m.up ? "" : " off"}" id="mc-${esc(m.name)}"><header><b>${esc(m.name)}</b>${seen}</header>${hw ? `<p class="mch">${esc(hw)}</p>` : ""}<p class="mcm">${esc(meta)}</p>${bars}${m.up ? powerLine(m.battery, r?.power) : ""}</article>`;
+        ...(r.load && r.cpus
+          ? [bar("load", (r.load[0] / r.cpus) * 100, r.load.map((x) => x.toFixed(2)).join(" / "))]
+          : []),
+        ...(r.memPct !== null ? [bar("메모리", r.memPct, left(r.memPct, r.memFreeBytes, m.spec?.memBytes, true))] : []),
+        ...(r.diskPct !== null ? [bar("디스크", r.diskPct, left(r.diskPct, r.diskFreeBytes, m.spec?.diskBytes))] : []),
+      ]
+    : [];
+  return {
+    name: m.name,
+    up: m.up,
+    seen: m.up ? "켜짐" : `안 보임${m.misses > 1 ? ` ${m.misses}번째` : ""}`,
+    // What was read wins; board.json's `spec` is only for a computer nothing could be read from (a ping entry).
+    hw: m.spec ? specLine(m.spec) : (m.specNote ?? ""),
+    meta,
+    bars,
+    power: m.up ? power(m.battery, r?.power) : null,
+  };
 }
+
+function card(m: MachineState, now: number): string {
+  const f = machineFacts(m, now);
+  const p = f.power;
+  return (
+    `<article class="mca${f.up ? "" : " off"}" id="mc-${esc(f.name)}"><header><b>${esc(f.name)}</b><span class="ast ${f.up ? "l-done" : "l-unknown"}">${f.seen}</span></header>` +
+    `${f.hw ? `<p class="mch">${esc(f.hw)}</p>` : ""}<p class="mcm">${esc(f.meta)}</p>${f.bars.map(barHtml).join("")}` +
+    `${p ? `<p class="mcp"><b${p.low ? ' class="low"' : ""}>${p.bold}</b> <span>· ${p.rest}</span></p>` : ""}</article>`
+  );
+}
+
+/** The line above the cards when the timer looks stopped, or null. */
+export const machinesStale = (f: MachinesFile, now: number): string | null =>
+  now - f.at > STALE_MS ? `마지막 수집이 ${ago(now, f.at)}이에요. 타이머가 멈췄을 수 있어요.` : null;
 
 function cards(f: MachinesFile | null, now: number): string {
   if (!f || f.machines.length === 0) return EMPTY;
-  const stale =
-    now - f.at > STALE_MS
-      ? `<p class="note">마지막 수집이 ${ago(now, f.at)}이에요. 타이머가 멈췄을 수 있어요.</p>`
-      : "";
+  const late = machinesStale(f, now);
+  const stale = late ? `<p class="note">${late}</p>` : "";
   const up = f.machines.filter((m) => m.up).length;
   return `${stale}<h3 class="sec"><span>머신 ${f.machines.length} · 켜짐 ${up}</span></h3><div class="mcs">${f.machines.map((m) => card(m, now)).join("")}</div>`;
 }
