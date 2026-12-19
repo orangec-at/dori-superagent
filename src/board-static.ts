@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { THEME_SCRIPT_SRC } from "./board-theme.ts";
 
@@ -42,7 +42,7 @@ const SHEET_FILE = /^\/sheets\/([\w-]+)\.(js|css)$/;
 const APP = join(ASSETS, "app");
 const APP_FILE = /^\/app\/((?:main|chunk|astryx)-[a-z0-9]+)\.(js|css)$/;
 export type AppManifest = { js: string; css: string[] };
-let appManifest: AppManifest | null | undefined;
+let appManifest: { at: number; m: AppManifest | null } | undefined;
 const TYPES: Record<string, string> = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
 /** Third-party bundles kept as they are (assets/board/vendor/README.md): the 문서 tab's mermaid and OpenUI. */
 const VENDOR = join(ASSETS, "vendor");
@@ -108,16 +108,17 @@ export function openuiAssets(): { js: string; css: string; v: string } | null {
   return openuiVersion === null ? null : { js: `/vendor/${OPENUI_JS}`, css: `/vendor/${OPENUI_CSS}`, v: openuiVersion };
 }
 
-/** The /app bundle's manifest (read once); null when it is not built. */
+/** The /app bundle's manifest, read again when build:app rewrote it; null when it is not built. */
 export function appAssets(): AppManifest | null {
-  if (appManifest === undefined) {
-    try {
-      appManifest = JSON.parse(readFileSync(join(APP, "manifest.json"), "utf8")) as AppManifest;
-    } catch {
-      appManifest = null;
-    }
+  const path = join(APP, "manifest.json");
+  let at = 0;
+  try {
+    at = statSync(path).mtimeMs;
+  } catch {
+    return null;
   }
-  return appManifest;
+  if (appManifest?.at !== at) appManifest = { at, m: JSON.parse(readFileSync(path, "utf8")) as AppManifest };
+  return appManifest.m;
 }
 
 function bundleFile(file: string, type: string, req: Request): Response | null {

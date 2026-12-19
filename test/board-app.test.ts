@@ -56,6 +56,7 @@ test("a markdown document is the 문서 tab's article; an HTML one only the addr
     unknown
   >;
   expect(html["frame"]).toBe(`/docs/frame/${HTML}/`);
+  expect(html["scripts"]).toEqual(["/doc-frame.js"]);
   expect(JSON.stringify(html)).not.toContain("alert");
 });
 

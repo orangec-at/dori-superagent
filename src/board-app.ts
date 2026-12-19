@@ -37,10 +37,12 @@ const metaOf = (d: DocMeta): DocMeta => ({
 
 /**
  * One document: markdown as the article the 문서 tab draws (renderMd, its table of contents) and the scripts it needs;
- * an HTML artifact only as the address of its sandboxed frame, never its HTML.
+ * an HTML artifact only as the address of its sandboxed frame, never its HTML, with the script that sizes the frame.
  */
 const docOf = (d: Doc): object =>
-  d.kind === "html" ? { ...metaOf(d), frame: `/docs/frame/${d.id}/` } : { ...metaOf(d), ...docArticle(d) };
+  d.kind === "html"
+    ? { ...metaOf(d), frame: `/docs/frame/${d.id}/`, scripts: docArticle(d).scripts }
+    : { ...metaOf(d), ...docArticle(d) };
 
 /** The 문서 list (`/api/v1/docs?p=`) and one document (`/api/v1/docs/<id>`); null for any other path. */
 export function appApi(home: string, url: URL): Response | null {

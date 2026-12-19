@@ -3,9 +3,12 @@
 // explicitly, in strict mode (no script or click handler in a diagram), in the board's light or dark: the one pinned
 // by the theme button, else the system's (a diagram drawn before the button is tapped changes on the next load). A diagram first fits the column whole; one wider than that opens at its own size on a tap,
 // to scroll sideways, and fits again on the next. A block that cannot be drawn keeps its source text with a short note.
-(async () => {
+// The /app shell, which puts documents in after this script ran, draws each one with `boardDoc.mount(root)`; a block
+// already drawn is left as it is.
+let n = 0;
+const draw = async (root) => {
   const mermaid = globalThis.mermaid;
-  const blocks = [...document.querySelectorAll(".md pre.mermaid")];
+  const blocks = [...root.querySelectorAll(".md pre.mermaid:not(.drawn)")];
   if (!mermaid || blocks.length === 0) return;
   const pinned = document.documentElement.dataset.theme;
   const light = pinned ? pinned === "light" : matchMedia("(prefers-color-scheme: light)").matches;
@@ -21,7 +24,6 @@
     pre.setAttribute("aria-expanded", String(full));
     if (!full) pre.scrollLeft = 0;
   };
-  let n = 0;
   for (const pre of blocks) {
     const id = `mmd-${n++}`;
     try {
@@ -51,4 +53,6 @@
       console.warn("mermaid", e);
     }
   }
-})();
+};
+globalThis.boardDoc = { ...globalThis.boardDoc, mount: draw };
+draw(document);

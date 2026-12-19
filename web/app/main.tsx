@@ -1,12 +1,15 @@
 import "./app.css";
 import { AppShell, BottomSheet, Button, SideNav, SideNavItem } from "@astryxdesign/core";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
 
 type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
 type DocList = { list: DocMeta[]; projects: string[] };
-type DocOpen = DocMeta & ({ html: string; scripts: string[] } | { frame: string });
+type DocOpen = DocMeta & { scripts: string[] } & ({ html: string } | { frame: string });
+declare global {
+  var boardDoc: { mount?: (root: ParentNode) => Promise<void> } | undefined;
+}
 
 const subscribeRoute = (cb: () => void): (() => void) => {
   addEventListener("popstate", cb);
@@ -38,10 +41,10 @@ function useJson<T>(url: string | null): Loaded<T> {
     set(null);
     if (!url) return;
     let live = true;
-    void fetch(url).then(async (r) => {
-      const next: Loaded<T> = r.ok ? { data: (await r.json()) as T } : { status: r.status };
-      if (live) set(next);
-    });
+    void fetch(url)
+      .then(async (r): Promise<Loaded<T>> => (r.ok ? { data: (await r.json()) as T } : { status: r.status }))
+      .catch((): Loaded<T> => ({ status: 0 }))
+      .then((next) => live && set(next));
     return () => {
       live = false;
     };
@@ -56,8 +59,8 @@ const failed = (got: Loaded<unknown>): ReactNode =>
   );
 
 const loaded = new Set<string>();
-function loadScripts(srcs: string[]): void {
-  void srcs.reduce<Promise<void>>(
+function loadScripts(srcs: string[]): Promise<void> {
+  return srcs.reduce<Promise<void>>(
     (prev, src) =>
       prev.then(
         () =>
@@ -130,8 +133,9 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   const docs = useJson<DocList>("/api/v1/docs");
   const open = useJson<DocOpen>(route.item ? `/api/v1/docs/${encodeURIComponent(route.item)}` : null);
   const doc = open && "data" in open ? open.data : null;
+  const article = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (doc && "scripts" in doc) loadScripts(doc.scripts);
+    if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
   }, [doc]);
   const rows = docs && "data" in docs ? docs.data.list : null;
   const list = (
@@ -162,7 +166,10 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
     failed(open)
   ) : "frame" in doc ? (
     <article className="md hd">
-      <h1>{doc.title}</h1>
+      <header className="dhead">
+        <h1>{doc.title}</h1>
+        {doc.summary ? <p className="dsum">{doc.summary}</p> : null}
+      </header>
       <iframe
         className="hframe"
         sandbox="allow-scripts"
@@ -174,7 +181,7 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   ) : (
     // The article is the 문서 tab's own HTML from the server (board-docs-html.ts docArticle), escaped there.
     // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped markdown article
-    <div dangerouslySetInnerHTML={{ __html: doc.html }} />
+    <div ref={article} dangerouslySetInnerHTML={{ __html: doc.html }} />
   );
   if (!wide && route.item)
     return (

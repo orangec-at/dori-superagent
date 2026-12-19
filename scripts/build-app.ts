@@ -5,14 +5,21 @@
  * stylesheet is copied as published (bun's CSS bundler drops its @property rules). Every file name carries a hash and
  * manifest.json names the entry and stylesheets the shell page links.
  */
-import { copyFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
 const OUT = join(ROOT, "assets", "board", "app");
 const REACT = /^react(-dom)?(\/.*)?$/;
 
-rmSync(OUT, { recursive: true, force: true });
+// The files the previous build's manifest names, and the chunks of that build, stay one more generation: a page opened
+// before this build still loads them. Anything older goes.
+const MANIFEST = join(OUT, "manifest.json");
+const previous = existsSync(MANIFEST)
+  ? new Set<string>((JSON.parse(readFileSync(MANIFEST, "utf8")) as { files: string[] }).files ?? [])
+  : new Set<string>();
+mkdirSync(OUT, { recursive: true });
+for (const f of readdirSync(OUT)) if (f !== "manifest.json" && !previous.has(f)) rmSync(join(OUT, f));
 const built = await Bun.build({
   entrypoints: [join(ROOT, "web", "app", "main.tsx")],
   outdir: OUT,
@@ -45,7 +52,7 @@ const astryx = readFileSync(join(ROOT, "node_modules", "@astryxdesign", "core", 
 const astryxName = `astryx-${Bun.hash(astryx).toString(36)}.css`;
 copyFileSync(join(ROOT, "node_modules", "@astryxdesign", "core", "dist", "astryx.css"), join(OUT, astryxName));
 
-const files = readdirSync(OUT);
+const files = built.outputs.map((o) => o.path.slice(OUT.length + 1));
 const js = files.find((f) => /^main-[\w]+\.js$/.test(f));
 const css = files.find((f) => /^main-[\w]+\.css$/.test(f));
 if (!js || !css) throw new Error(`build:app: no main js/css in ${files.join(" ")}`);
@@ -56,10 +63,8 @@ const bundle = files
   .join("\n");
 if (!bundle.includes('"19.1.10"') || /"18\.\d+\.\d+"/.test(bundle))
   throw new Error("build:app: the bundle must hold React 19.1.10 only");
-writeFileSync(
-  join(OUT, "manifest.json"),
-  `${JSON.stringify({ js: `/app/${js}`, css: [`/app/${astryxName}`, `/app/${css}`] })}\n`,
-);
+const manifest = { js: `/app/${js}`, css: [`/app/${astryxName}`, `/app/${css}`], files: [...files, astryxName] };
+writeFileSync(MANIFEST, `${JSON.stringify(manifest)}\n`);
 
 const kb = (n: number): string => `${(n / 1024).toFixed(1)} KB`;
 let raw = 0;
