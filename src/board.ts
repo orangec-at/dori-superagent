@@ -6,7 +6,7 @@ import { appApi, appPage, isAppApi, isAppPage, isReaderApi } from "./board-app.t
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
-import { chanPost } from "./board-chan.ts";
+import { chanApi, chanPost } from "./board-chan.ts";
 import { COUPAS_FILES, coupasPost } from "./board-coupas.ts";
 import { readLinks } from "./board-links-file.ts";
 import { IDEA_BODY_MAX, ideasPost } from "./board-ideas.ts";
@@ -63,7 +63,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
 
   const sources = o.sources ?? [];
   const versions = boardVersions(store, o.now, sources);
-  async function write(req: Request, kind: (typeof WRITES)[number]): Promise<Response> {
+  async function write(req: Request, kind: (typeof WRITES)[number], app = false): Promise<Response> {
     const w = await auth.writer(req);
     if ("code" in w) return reject(kind, w.code, w.why, 403);
     if (req.headers.get("origin") !== w.origin) return reject(kind, "origin", "forbidden: cross-origin request", 403);
@@ -85,7 +85,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       log,
       headers: SECURITY_HEADERS,
     };
-    if (kind === "chan") return chanPost(sources, form, out);
+    if (kind === "chan") return (app ? chanApi : chanPost)(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
     if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
     if (kind === "plan") return planPost(store.root, form, out);
@@ -181,6 +181,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       const url = new URL(req.url);
       if (req.method === "POST") {
         if (!auth.knownHost(hostnameOf(req))) return reject("write", "host", "forbidden: unknown host", 403);
+        // The /app's sends (docs/design/board-app.md 2.3) take the same checks; only their answer differs.
+        if (url.pathname === "/api/v1/chan") return write(req, "chan", true);
         const kind = WRITES.find((k) => url.pathname === `/${k}` || (k === "chan" && url.pathname === "/discord"));
         return kind ? write(req, kind) : text("not found", 404);
       }
@@ -220,8 +222,9 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         const w = await (isReaderApi(url.pathname) ? auth.reader(req) : auth.writer(req));
         if ("code" in w) return reject("read", w.code, w.why, 403);
         const now = o.now();
-        const avatars = () => boardState(store, now).avatars;
-        return appApi(store.root, url, { now, avatars, vault: o.vault ?? null }) ?? text("not found", 404);
+        const state = () => boardState(store, now);
+        const chan = { sources: pageSources(sources, true), token: tokenFor(w.id) };
+        return appApi(store.root, url, { now, state, vault: o.vault ?? null, chan }) ?? text("not found", 404);
       }
       if (url.pathname === "/api/version")
         return Response.json({ v: versions.polled(url.searchParams.get("scope")) }, { headers: SECURITY_HEADERS });
