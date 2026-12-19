@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "../src/cli-args.ts";
@@ -14,7 +14,8 @@ afterAll(() => {
 });
 
 async function world(): Promise<{ clone: string; parent: string }> {
-  const root = mkdtempSync(join(tmpdir(), "dori-worktree-"));
+  // realpath: macOS's tmpdir is under /var, a symlink to /private/var, and git reports the resolved path.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "dori-worktree-")));
   roots.push(root);
   const origin = join(root, "origin.git");
   const seed = join(root, "seed");

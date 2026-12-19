@@ -42,6 +42,8 @@ test("no delegate folders is nothing to do", () => {
 });
 
 test("procStart reads this process's start time and none for a pid that is not there", () => {
-  expect(procStart(process.pid)).toMatch(/^\d+$/);
+  // macOS has no /proc, where procStart is documented to give undefined.
+  if (process.platform === "linux") expect(procStart(process.pid)).toMatch(/^\d+$/);
+  else expect(procStart(process.pid)).toBeUndefined();
   expect(procStart(2 ** 22 + 1)).toBeUndefined();
 });

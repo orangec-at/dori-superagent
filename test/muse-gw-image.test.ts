@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GW, lastAudit, museHome, run, stub, useMuseHome } from "./muse-gw-harness";
+import { GW, lastAudit, museHome, run, stub, withMuseHome } from "./muse-gw-harness";
 
-useMuseHome();
+withMuseHome();
 
 // coupas-image-attach (a Python script, run through muse-gw's redirect guard) and dori are stubs that record their
 // arguments, so nothing touches the network.
@@ -14,7 +14,8 @@ describe("muse-gw image and coupas need-images", () => {
     writeFileSync(path, `#!/usr/bin/env python3\nimport sys, urllib.request\n${body}\n`);
     chmodSync(path, 0o755);
   };
-  const attachOk = () => `open(${JSON.stringify(join(museHome(), "attach.args"))}, "w").write("\\n".join(sys.argv[1:]) + "\\n")
+  const attachOk =
+    () => `open(${JSON.stringify(join(museHome(), "attach.args"))}, "w").write("\\n".join(sys.argv[1:]) + "\\n")
 print("downloading")
 print(f"ATTACHED {sys.argv[1]} /img/{sys.argv[1]}.png 10 bytes image/png")`;
   /** Makes the stub follow one redirect to `target` through whatever opener urlopen would use. */
@@ -135,7 +136,8 @@ ${attachOk()}`;
   }, 10000);
 
   test("refuses image after 20 attempts in an hour, refused ones included", async () => {
-    for (let i = 0; i < 20; i++) expect((await run(["python3", GW, "image", "BAD", "https://muse.ai/a.png"])).code).toBe(2);
+    for (let i = 0; i < 20; i++)
+      expect((await run(["python3", GW, "image", "BAD", "https://muse.ai/a.png"])).code).toBe(2);
     const r = await run(["python3", GW, "image", "early-post", "https://muse.ai/a.png"]);
     expect(r.out.trim()).toBe("REFUSED: 20 image attempts in the last hour; try later");
     expect(readLog(attachLog())).toBe("");

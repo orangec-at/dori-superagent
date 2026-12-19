@@ -5,7 +5,13 @@
   const app = document.querySelector(".app");
   if (!app) return;
   const folds = [
-    { key: "dori.docs.navfold", cls: "navfold", btn: ".mfold", label: "보드 메뉴", text: (on) => (on ? "☰ 메뉴 »" : "☰ 메뉴") },
+    {
+      key: "dori.docs.navfold",
+      cls: "navfold",
+      btn: ".mfold",
+      label: "보드 메뉴",
+      text: (on) => (on ? "☰ 메뉴 »" : "☰ 메뉴"),
+    },
     { key: "dori.docs.fold", cls: "listfold", btn: ".dfold", label: "목록", text: (on) => (on ? "» 목록" : "« 목록") },
   ];
   for (const f of folds) {

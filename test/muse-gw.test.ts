@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { GW, lastAudit, museEnv, REPLY, run, useMuseHome } from "./muse-gw-harness";
+import { GW, lastAudit, museEnv, REPLY, run, withMuseHome } from "./muse-gw-harness";
 
 const WAITING = "(waiting up to";
-useMuseHome();
+withMuseHome();
 
 const gw = (...args: string[]) =>
   Bun.spawn(["python3", GW, ...args], { env: museEnv(), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
