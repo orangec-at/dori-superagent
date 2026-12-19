@@ -83,6 +83,7 @@ const MOVED: Record<string, [path: string, keys: string[]]> = {
   backlog: [pathOf("pile", "backlog"), []],
   plan: [pathOf("pile", "plan"), ["p", "d"]],
   coupas: [pathOf("pile", "coupas"), []],
+  ideas: [pathOf("pile", "ideas"), ["p"]],
 };
 
 /**
@@ -93,6 +94,8 @@ export function appHref(href: string): string | null {
   if (href !== "/" && !href.startsWith("/?") && !href.startsWith("/#")) return null;
   const [q = "", hash] = href.slice(1).replace(/^\?/, "").split("#");
   const p = new URLSearchParams(q);
+  // An idea card's editor (`d`) has not moved here yet (docs/design/board-app.md 3-7): it opens on the old board.
+  if (p.get("tab") === "ideas" && p.get("d")) return null;
   const to = p.get("c") ? MOVED["work"] : p.get("m") ? MOVED["mission"] : MOVED[p.get("tab") ?? "work"];
   if (!to) return null;
   const [path, keys] = to;
