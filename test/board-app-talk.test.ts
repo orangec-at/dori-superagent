@@ -40,6 +40,9 @@ test("POST /api/v1/decide answers {result} with the card; a repeat is not sent t
   expect((await post(b.url, "/api/v1/decide", { ...form, choice: "Z" }, tailnet())).status).toBe(409);
   expect((await post(b.url, "/api/v1/decide", { ...form, csrf: "0".repeat(64) }, tailnet())).status).toBe(403);
   expect((await post(b.url, "/decide", { ...form, choice: "B" }, tailnet())).status).toBe(303);
+  const req = await post(b.url, "/api/v1/request", { csrf: form.csrf, text: "앱에서" }, tailnet());
+  expect(((await req.json()) as { result: string }).result).toBe("sent");
+  expect(b.sent.at(-1)).toBe("[reply=board from=재일-board] 앱에서");
 });
 
 test("POST /api/v1/request says queued, held and failed; held and failed leave the ask unmarked", async () => {
