@@ -34,6 +34,10 @@ test("inline marks: bold, italic, strike and code, where code keeps its stars", 
   expect(inline("2 * 3 * 4 and \\*not\\*")).toBe("2 * 3 * 4 and *not*");
 });
 
+test("a single ~ stays a character: only ~~ strikes", () => {
+  expect(inline("6,000~8,700뷰, 첫 답은 5~10분")).toBe("6,000~8,700뷰, 첫 답은 5~10분");
+});
+
 test("blocks: headings with a toc of h2, nested lists, ordered start, quotes, fenced code and an hr", () => {
   const r = renderMd(
     "# 제목\n\n## 하나 **굵게**\n\n- 가\n  - 나\n- [x] 다\n\n3. 셋\n4. 넷\n\n> 인용 **굵게**\n\n```ts\nconst a = '<b>';\n```\n\n---\n\n## 둘\n",
