@@ -118,6 +118,46 @@ export function CoupasTab({ wide }: { wide: boolean }): ReactNode {
   );
 }
 
+/**
+ * The 아이디어 tab: the quick memo and tag chips (`p`) beside the four columns. A chip stays here; a card opens its
+ * editor on the old board (`/?tab=ideas&d=`), whose auto-save, 409 and leaving guard are not moved yet (3-7). The memo
+ * goes as one POST /api/v1/ideas and the columns reload.
+ */
+export function IdeasTab({ wide }: { wide: boolean }): ReactNode {
+  const search = useSearch();
+  const [n, setN] = useState(0);
+  const got = useJson<Drawn>(`/api/v1/ideas${search}`, 0, n);
+  const busy = useRef(false);
+  async function add(e: FormEvent): Promise<void> {
+    const f = e.target as HTMLFormElement;
+    if (f.getAttribute("action") !== "/ideas") return;
+    e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
+    const body = bodyOf(f, null);
+    const r = await fetch("/api/v1/ideas", { method: "POST", body, cache: "no-store" }).catch(() => null);
+    busy.current = false;
+    if (!r?.ok) return say(f, await refused(r), true);
+    f.reset();
+    setN((x) => x + 1);
+  }
+  if (!got || !("data" in got)) return failed(got);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated; the keyboard reaches the links and forms inside
+    <div className={wide ? "split drawn talk" : "pad drawn talk"} onClick={follow} onSubmit={(e) => void add(e)}>
+      <Html s={got.data.list} className={wide ? "side" : undefined} />
+      <Html s={got.data.pane} className={wide ? "reader pad" : undefined} />
+    </div>
+  );
+}
+
+/** The 시트 tab: the sheets; a sheet and [새 시트] open the old editor (`/?tab=sheets&s=`) until it moves (3-7). */
+export function SheetsTab(): ReactNode {
+  const got = useJson<{ list: string }>("/api/v1/sheets");
+  if (!got || !("data" in got)) return failed(got);
+  return <Html s={got.data.list} className="pad drawn talk" />;
+}
+
 /** Where a 계획 send leaves the page, as /plan's redirect does: week `w`, no project open. */
 const weekPath = (w: string | null): string => appHref(`/?tab=plan${w && w !== "0" ? `&p=${w}` : ""}`) ?? "";
 

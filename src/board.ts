@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
 import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
-import { appApi, appPage, appWrite, isAppApi, isAppPage, isReaderApi, openedPost } from "./board-app.ts";
+import { appApi, appPage, appSent, appWrite, isAppApi, isAppPage, isReaderApi, openedPost } from "./board-app.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
@@ -88,7 +88,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     if (kind === "opened") return openedPost(store.root, o.now(), form);
     if (kind === "chan") return (app ? chanApi : chanPost)(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
-    if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
+    if (kind === "ideas") return appSent(ideasPost(store.root, o.now(), form, out), app);
     // A background answer (board.js) gets the card's new state; the checks above are the same for it.
     const card0 = { token: tokenFor(w.id), headers: SECURITY_HEADERS };
     const card = wantsCard(req) ? { ...card0, now: o.now(), fresh: versions.fresh } : null;

@@ -1,6 +1,9 @@
 import { pileApi } from "./board-app-pile.ts";
+export { appSent } from "./board-app-pile.ts";
 import { tabApi } from "./board-app-tabs.ts";
 import { COUPAS_STYLE } from "./board-coupas-html.ts";
+import { IDEAS_STYLE } from "./board-ideas-html.ts";
+import { SHEETS_STYLE } from "./board-sheets-html.ts";
 import { PLAN_STYLE } from "./board-plan-html.ts";
 import { channelPane, channelsList, openChannel, type Sources } from "./board-channels-html.ts";
 import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
@@ -55,7 +58,7 @@ export function appPage(): Response {
     `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
     `<title>도리 보드</title><link rel="icon" href="/icon-32.png"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">` +
     `<link rel="apple-touch-icon" href="/icon-180.png"><script>${THEME_SCRIPT}</script>` +
-    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}${COUPAS_STYLE}${PLAN_STYLE}${TALK_STYLE}</style>${css}</head>` +
+    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}${COUPAS_STYLE}${PLAN_STYLE}${IDEAS_STYLE}${SHEETS_STYLE}${TALK_STYLE}</style>${css}</head>` +
     `<body><div id="root"></div><script type="module" src="${m.js}"></script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
 }
@@ -194,7 +197,7 @@ function drawnApi(home: string, url: URL, x: AppReads): object | null {
   return { kind: v.kind, list: vaultTab(v), pane: vaultPane(v) };
 }
 
-const APP_WRITES = ["chan", "decide", "request", "backlog", "coupas", "plan"] as const;
+const APP_WRITES = ["chan", "decide", "request", "backlog", "coupas", "plan", "ideas"] as const;
 
 /**
  * The write a POST to `path` is when the /app sends it (docs/design/board-app.md 2.3): POST /api/v1/<kind> for the old
