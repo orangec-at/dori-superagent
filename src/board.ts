@@ -15,7 +15,7 @@ import { SHEET_BODY_MAX, sheetsPost } from "./board-sheets.ts";
 import { tabReads } from "./board-tab-reads.ts";
 import { type BoardOptions, decideEnvelope, requestEnvelope } from "./board-config.ts";
 import { boardHtml, REQUEST_MAX } from "./board-html.ts";
-import { backlogReply, coupasReply, decideReply, wantsCard } from "./board-inline.ts";
+import { appReply, backlogReply, coupasReply, decideReply, wantsCard } from "./board-inline.ts";
 import { tabLive } from "./board-lead-live.ts";
 import { liveState } from "./board-live.ts";
 import { readTimelines } from "./board-timeline.ts";
@@ -34,6 +34,8 @@ import type { Store } from "./store.ts";
 
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas", "plan"] as const;
+/** The writes the /app sends as POST /api/v1/<kind>, answered `{result}` (docs/design/board-app.md 2.3). */
+const APP_WRITES: ReadonlySet<string> = new Set(["chan", "decide", "request"]);
 
 /** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
 const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
@@ -90,9 +92,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     if (kind === "ideas") return ideasPost(store.root, o.now(), form, out);
     if (kind === "plan") return planPost(store.root, form, out);
     // A background answer (board.js) gets the card's new state; the checks above are the same for it.
-    const card = wantsCard(req)
-      ? { now: o.now(), token: tokenFor(w.id), headers: SECURITY_HEADERS, fresh: versions.fresh }
-      : null;
+    const card0 = { token: tokenFor(w.id), headers: SECURITY_HEADERS };
+    const card = wantsCard(req) ? { ...card0, now: o.now(), fresh: versions.fresh } : null;
     // Known gap (#78 review LOW 1): a change landing between this comparison and the write is folded into `v`.
     const inline = card && { ...card, seen: form.get("v") === versions.fresh() };
     if (kind === "backlog") {
@@ -106,15 +107,17 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     }
 
     const done = (flash: string, c = "lead"): Response =>
-      inline && kind === "decide"
-        ? decideReply(store.root, id, flash, inline, form.get("tidy") === "1")
-        : new Response(null, {
-            status: 303,
-            headers: {
-              location: kind === "request" ? `/?c=${encodeURIComponent(c)}&sent=${flash}#end` : `/?sent=${flash}`,
-              ...SECURITY_HEADERS,
-            },
-          });
+      app
+        ? appReply(store.root, kind, id, flash, { ...card0, now: o.now() }, form.get("tidy") === "1")
+        : inline && kind === "decide"
+          ? decideReply(store.root, id, flash, inline, form.get("tidy") === "1")
+          : new Response(null, {
+              status: 303,
+              headers: {
+                location: kind === "request" ? `/?c=${encodeURIComponent(c)}&sent=${flash}#end` : `/?sent=${flash}`,
+                ...SECURITY_HEADERS,
+              },
+            });
     let envelope: string;
     let said: string;
     let id = "";
@@ -182,7 +185,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       if (req.method === "POST") {
         if (!auth.knownHost(hostnameOf(req))) return reject("write", "host", "forbidden: unknown host", 403);
         // The /app's sends (docs/design/board-app.md 2.3) take the same checks; only their answer differs.
-        if (url.pathname === "/api/v1/chan") return write(req, "chan", true);
+        const app = WRITES.find((k) => url.pathname === `/api/v1/${k}` && APP_WRITES.has(k));
+        if (app) return write(req, app, true);
         const kind = WRITES.find((k) => url.pathname === `/${k}` || (k === "chan" && url.pathname === "/discord"));
         return kind ? write(req, kind) : text("not found", 404);
       }
@@ -221,10 +225,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       if (isAppApi(url.pathname)) {
         const w = await (isReaderApi(url.pathname) ? auth.reader(req) : auth.writer(req));
         if ("code" in w) return reject("read", w.code, w.why, 403);
-        const now = o.now();
-        const state = () => boardState(store, now);
-        const chan = { sources: pageSources(sources, true), token: tokenFor(w.id) };
-        return appApi(store.root, url, { now, state, vault: o.vault ?? null, chan }) ?? text("not found", 404);
+        const x = { now: o.now(), token: tokenFor(w.id), vault: o.vault ?? null, sources: pageSources(sources, true) };
+        return appApi(store, url, x) ?? text("not found", 404);
       }
       if (url.pathname === "/api/version")
         return Response.json({ v: versions.polled(url.searchParams.get("scope")) }, { headers: SECURITY_HEADERS });

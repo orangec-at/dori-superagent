@@ -582,3 +582,12 @@ button {
   padding: 0 4px 12px;
   font-size: 19px;
 }
+/* A conversation (tabs-talk.tsx): the app's bar stays on top, and the message box sticks to the bottom of its pane. */
+.talk .rec-h {
+  position: static;
+}
+.talk .cbox {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+}
