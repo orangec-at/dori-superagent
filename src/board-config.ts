@@ -17,8 +17,10 @@ export type AccessConfig = { teamDomain: string; aud: string; allowEmails: strin
  * DORI_HOME/board.json: `allow`, the tailnet logins that may write; `allowNodes`, the tailnet IPs of the devices they
  * may write from (a bot on the operator's own machine carries the operator's login, so the login alone is not enough);
  * `access`, the Cloudflare Access writers (absent: the tunnel stays read-only); `copyTo`, an address (discord:<channel>)
- * that also gets every `dori reply board` answer; `hosts`, Host names served besides loopback and *.ts.net. Without the
- * file nobody can write: the defaults carry no person's account.
+ * that also gets every `dori reply board` answer; `hosts`, Host names served besides loopback and *.ts.net; `appDefault`,
+ * whether `/` sends a GET to the same tab on the /app (a 302, docs/design/board-app.md 2.6; off: the old screen, read
+ * once at start, so turning it back is an edit and a board restart). Without the file nobody can write: the defaults
+ * carry no person's account.
  */
 export type BoardConfig = {
   allow: string[];
@@ -26,8 +28,16 @@ export type BoardConfig = {
   access: AccessConfig | null;
   copyTo: string;
   hosts: string[];
+  appDefault: boolean;
 };
-export const DEFAULT_BOARD: BoardConfig = { allow: [], allowNodes: [], access: null, copyTo: "", hosts: [] };
+export const DEFAULT_BOARD: BoardConfig = {
+  allow: [],
+  allowNodes: [],
+  access: null,
+  copyTo: "",
+  hosts: [],
+  appDefault: false,
+};
 
 const strings = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined;
@@ -57,6 +67,7 @@ export function loadBoardConfig(home: string): BoardConfig {
     access: accessOf(raw["access"]),
     copyTo: typeof copyTo === "string" && /^[a-z]+:[\w:./-]+$/.test(copyTo) ? copyTo : DEFAULT_BOARD.copyTo,
     hosts: strings(raw["hosts"]) ?? DEFAULT_BOARD.hosts,
+    appDefault: raw["appDefault"] === true,
   };
 }
 

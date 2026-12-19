@@ -59,7 +59,7 @@ test("an ask the lead closes while the answer is on its way still answers 303", 
 });
 
 test("without board.json nobody can write, through the tailnet or Cloudflare Access", async () => {
-  expect(DEFAULT_BOARD).toEqual({ allow: [], allowNodes: [], access: null, copyTo: "", hosts: [] });
+  expect(DEFAULT_BOARD).toEqual({ allow: [], allowNodes: [], access: null, copyTo: "", hosts: [], appDefault: false });
   const closed = start({ config: DEFAULT_BOARD });
   expect(await tokenOf(closed.url)).toBe("");
   expect((await post(closed.url, "/request", { csrf: "", text: "x" }, tailnet())).status).toBe(403);
@@ -97,6 +97,7 @@ test("board.json is read with its allow list, reply address and extra hosts; bad
     },
     copyTo: "discord:42",
     hosts: ["board.lan"],
+    appDefault: false,
   });
   const badAccess = [
     { teamDomain: "evil.example.com", aud: "a".repeat(64), allowEmails: ["a@b.c"], origin: "https://x.y" },

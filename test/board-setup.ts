@@ -24,6 +24,7 @@ export const CONFIG: BoardConfig = {
   access: null,
   copyTo: "",
   hosts: [],
+  appDefault: false,
 };
 const servers: Server<undefined>[] = [];
 const roots: string[] = [];
