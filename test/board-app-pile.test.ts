@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readIdeas } from "../src/board-ideas.ts";
 import { readPlan } from "../src/board-plan.ts";
 import { appHref } from "../web/app/nav.ts";
 import { post, start, tailnet, tokenOf } from "./board-setup.ts";
@@ -94,4 +95,39 @@ test("appHref sends the old 백로그, 쿠파스 and 계획 links here, keeping 
   expect(appHref("/?tab=backlog")).toBe("/app/pile/backlog");
   expect(appHref(`/?tab=coupas&sent=coupas#cp-${CABLE}`)).toBe(`/app/pile/coupas#cp-${CABLE}`);
   expect(appHref(`/?tab=plan&p=-1&d=${APP}`)).toBe(`/app/pile/plan?p=-1&d=${APP}`);
+});
+
+test("/api/v1/ideas and /sheets answer the old tabs' HTML; POST /api/v1/ideas answers {result}; /ideas still 303", async () => {
+  const b = board();
+  for (const t of ["ideas", "sheets"])
+    expect((await fetch(`${b.url}/api/v1/${t}`, { headers: tailnet({ "tailscale-user-login": "" }) })).status).toBe(
+      403,
+    );
+  const csrf = await tokenOf(b.url);
+  const jot = (form: Record<string, string>, path = "/api/v1/ideas") => post(b.url, path, { csrf, ...form }, tailnet());
+  expect(await (await jot({ action: "add", text: "보드 메모 #보드" })).json()).toEqual({ result: "sent" });
+  expect((await jot({ action: "add", text: "#태그만" })).status).toBe(400);
+  expect((await jot({ action: "move", id: "nope", col: "draft" })).status).toBe(404);
+  expect((await jot({ action: "add", text: "x", csrf: "0".repeat(csrf.length) })).status).toBe(403);
+  const id = readIdeas(b.home)[0]!.id;
+  const old = await jot({ action: "move", id, col: "draft" }, "/ideas");
+  expect(old.status).toBe(303);
+  expect(old.headers.get("location")).toBe(`/?tab=ideas&d=${id}`);
+  const ideas = await json(`${b.url}/api/v1/ideas?p=${encodeURIComponent("보드")}`);
+  expect(ideas["pane"]).toContain(`href="/?tab=ideas&amp;p=%EB%B3%B4%EB%93%9C&amp;d=${id}"`);
+  expect(ideas["pane"]).not.toContain("<dialog");
+  const page0 = await page(`${b.url}/?tab=ideas&p=${encodeURIComponent("보드")}`);
+  expect(page0).toContain(ideas["list"]!);
+  expect(page0).toContain(ideas["pane"]!);
+  const made = await post(b.url, "/sheets", { csrf, action: "new", name: "가계부" }, tailnet());
+  expect(made.status).toBe(303);
+  const sheets = await json(`${b.url}/api/v1/sheets`);
+  expect(sheets["list"]).toContain("<b>가계부</b>");
+  expect(await page(`${b.url}/?tab=sheets`)).toContain(sheets["list"]!);
+});
+
+test("appHref keeps an idea card's editor and every sheet on the old board", () => {
+  expect(appHref("/?tab=ideas&p=%EB%B3%B4%EB%93%9C")).toBe("/app/pile/ideas?p=%EB%B3%B4%EB%93%9C");
+  expect(appHref("/?tab=ideas&d=ab12cd34")).toBeNull();
+  expect(appHref("/?tab=sheets&s=a")).toBeNull();
 });
