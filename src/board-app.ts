@@ -3,10 +3,17 @@ import { channelPane, channelsList, openChannel, type Sources } from "./board-ch
 import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
 import { LEDGER_STYLE } from "./board-ledger-html.ts";
 import { readLinks } from "./board-links-file.ts";
-import { hrefOf, viewOf } from "./board-list-html.ts";
+import { composer } from "./board-html.ts";
+import { hrefOf, listPane, viewOf } from "./board-list-html.ts";
+import { DETAIL_STYLE, rowFace } from "./board-detail-html.ts";
+import { FRAME_STYLE, LAYOUT_STYLE } from "./board-layout.ts";
+import { MISSION_STYLE, missionCard } from "./board-mission-html.ts";
+import { type Thread, threadOf } from "./board-thread.ts";
+import type { Store } from "./store.ts";
+import { record } from "./board-thread-html.ts";
 import { LINKS_STYLE, linksList, linksPane } from "./board-links-html.ts";
 import { MACHINES_STYLE } from "./board-machines-html.ts";
-import type { BoardState } from "./board-state.ts";
+import { type BoardState, boardState } from "./board-state.ts";
 import { appAssets, SECURITY_HEADERS, text } from "./board-static.ts";
 import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
 import { TIMELINE_STYLE } from "./board-timeline-html.ts";
@@ -36,10 +43,16 @@ export function appPage(): Response {
     `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
     `<title>도리 보드</title><link rel="icon" href="/icon-32.png"><link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">` +
     `<link rel="apple-touch-icon" href="/icon-180.png"><script>${THEME_SCRIPT}</script>` +
-    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}</style>${css}</head>` +
+    `<style>${THEME_STYLE}${DOCS_STYLE}${LEDGER_STYLE}${MACHINES_STYLE}${TIMELINE_STYLE}${LINKS_STYLE}${VAULT_STYLE}${TALK_STYLE}</style>${css}</head>` +
     `<body><div id="root"></div><script type="module" src="${m.js}"></script></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
 }
+
+/**
+ * 확인 필요, 작업 and a conversation draw with the old board's own rules (rows, ask cards, the record, the message box),
+ * nested under their `.talk` box so they reach nothing else in the app.
+ */
+const TALK_STYLE = `.talk{${FRAME_STYLE}${LAYOUT_STYLE}${MISSION_STYLE}${DETAIL_STYLE}}`;
 
 /** The fields a document row shows: the stored file's other contents never leave the server. */
 const metaOf = (d: DocMeta): DocMeta => ({
@@ -61,15 +74,37 @@ const docOf = (d: Doc): object =>
     : { ...metaOf(d), ...docArticle(d) };
 
 /**
- * What the drawn reads need beyond DORI_HOME: the board's state (avatars, the projects and bots a channel belongs to), its
- * vault if any, and for 채널 the messenger copies a writer sees with the writer's CSRF token for the composer.
+ * What the drawn reads need beyond DORI_HOME: the board's state (avatars, asks, the projects and bots a channel belongs
+ * to), a row's record (`thread`, the lead's for an unknown id), the writer's CSRF token for the forms they carry, its
+ * vault if any, and for 채널 the messenger copies a writer sees.
  */
 export type AppReads = {
   now: number;
   state: () => BoardState;
+  thread: (c: string) => Thread;
+  token: string;
   vault: VaultSource | null;
-  chan: { sources: Sources; token: string };
+  sources: Sources;
 };
+
+/** The 확인 필요 and 작업 lists as the old tab draws them (`proj`, `f`, the open row `c`), their links in the old form. */
+function listApi(tab: "asks" | "work", url: URL, x: AppReads): object {
+  const c = url.searchParams.get("c");
+  const v = viewOf(new URLSearchParams([...url.searchParams, ["tab", tab]]));
+  const [, list] = listPane(x.thread("lead").rows, x.state(), { ...v, c: null, m: null }, x.now, c, x.token);
+  return { list };
+}
+
+/** A row's record and its message box (`/api/v1/thread/<c>`), null for an id with no record (an ask, a gone lane). */
+function threadApi(c: string, x: AppReads): object | null {
+  const t = x.thread(c);
+  if (t.row.id !== c) return null;
+  const s = x.state();
+  const card = s.cards[c];
+  const back = hrefOf(viewOf(new URLSearchParams()));
+  const pane = record(t, x.now, x.token, back, card ? missionCard(card, "inline") : "", rowFace(t.row, s.avatars));
+  return { title: t.row.title, pane, composer: composer(c, c === "lead" ? null : t.row.title, x.token) };
+}
 
 /**
  * The 연결 map (`/api/v1/map`) and the 옵시디언 view (`/api/v1/vault?q=&n=&f=`): the old tab's own HTML, escaped there,
@@ -86,22 +121,33 @@ function drawnApi(home: string, url: URL, x: AppReads): object | null {
     const d = url.searchParams.get("d");
     const v = viewOf(new URLSearchParams({ tab: "chan", ...(d ? { d } : {}) }));
     const s = x.state();
-    const picked = openChannel(x.chan.sources, v.d);
-    const pane = picked ? channelPane(picked[0], picked[1], s, x.chan.token, x.now, hrefOf(v, { d: null })) : "";
-    return { list: channelsList(x.chan.sources, s, v, x.now), pane };
+    const picked = openChannel(x.sources, v.d);
+    const pane = picked ? channelPane(picked[0], picked[1], s, x.token, x.now, hrefOf(v, { d: null })) : "";
+    return { list: channelsList(x.sources, s, v, x.now), pane };
   }
+  if (url.pathname === "/api/v1/asks" || url.pathname === "/api/v1/work")
+    return listApi(url.pathname === "/api/v1/asks" ? "asks" : "work", url, x);
   if (url.pathname !== "/api/v1/vault") return null;
   const v = vaultView(x.vault, url.searchParams, true, x.now);
   return { kind: v.kind, list: vaultTab(v), pane: vaultPane(v) };
 }
 
 /** The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`), the file tabs (board-app-tabs.ts) and the drawn ones. */
-export function appApi(home: string, url: URL, x: AppReads): Response | null {
+export function appApi(store: Store, url: URL, r: Omit<AppReads, "state" | "thread">): Response | null {
+  const home = store.root;
+  let s: BoardState | undefined;
+  const state = (): BoardState => (s ??= boardState(store, r.now));
+  const x: AppReads = { ...r, state, thread: (c) => threadOf(store, state(), c) };
   const tab = tabApi(home, url.pathname, x.now) ?? drawnApi(home, url, x);
   if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
   if (url.pathname === "/api/v1/docs") {
     const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);
     return Response.json({ list: list.map(metaOf), projects, p }, { headers: SECURITY_HEADERS });
+  }
+  const c = /^\/api\/v1\/thread\/([^/]+)$/.exec(url.pathname);
+  if (c) {
+    const t = threadApi(decodeURIComponent(c[1]!), x);
+    return t ? Response.json(t, { headers: SECURITY_HEADERS }) : text("no such conversation", 404);
   }
   const one = /^\/api\/v1\/docs\/([^/]+)$/.exec(url.pathname);
   if (!one) return null;

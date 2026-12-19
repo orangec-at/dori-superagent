@@ -1,9 +1,27 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 /** Moves the /app router: the URL is the one source of what is open. */
 export function go(path: string): void {
   history.pushState(null, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
+}
+
+const onMove = (cb: () => void): (() => void) => {
+  addEventListener("popstate", cb);
+  return () => removeEventListener("popstate", cb);
+};
+/** The URL's query, kept current as the router moves. */
+export const useSearch = (): string => useSyncExternalStore(onMove, () => location.search);
+
+/**
+ * Server-rendered tab HTML: the old tab's own markup, escaped where it is drawn (board-*-html.ts), so a tab here draws
+ * exactly as the old board does.
+ */
+export function Html({ s, className }: { s: string; className?: string | undefined }): ReactNode {
+  return (
+    // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped tab HTML (see above)
+    <div className={className} dangerouslySetInnerHTML={{ __html: s }} />
+  );
 }
 
 export function useWide(query: string): boolean {

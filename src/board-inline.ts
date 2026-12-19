@@ -60,11 +60,40 @@ const reply = (card: string | null, gone: boolean, flash: string, o: Inline, row
  * (sent by a 확인 필요 card) draws it as that tab does.
  */
 export function decideReply(home: string, id: string, flash: string, o: Inline, tidy = false): Response {
-  if (flash === "held" || flash === "failed") return reply(null, false, flash, o);
+  const { card, gone } = decided(home, id, flash, o, tidy);
+  return reply(card, gone, flash, o);
+}
+
+/** The ask's card after an answer, as {@link CardReply} says: none when held or failed, `gone` when it closed. */
+function decided(
+  home: string,
+  id: string,
+  flash: string,
+  o: { now: number; token: string },
+  tidy: boolean,
+): { card: string | null; gone: boolean } {
+  if (flash === "held" || flash === "failed") return { card: null, gone: false };
   const ask = readAsk(home, id);
-  if (ask?.status !== "open") return reply(null, true, flash, o);
+  if (ask?.status !== "open") return { card: null, gone: true };
   const card = tidy ? askCard(ask, o.now, o.token, true, askWhen(ask, o.now), true) : askCard(ask, o.now, o.token);
-  return reply(card, false, flash, o);
+  return { card, gone: false };
+}
+
+/**
+ * The answer to the /app's POST /api/v1/decide and /api/v1/request (docs/design/board-app.md 2.3): `result` is sent,
+ * queued, held or failed, with the notice the old board shows; a decide also carries its card as {@link decideReply}.
+ */
+export function appReply(
+  home: string,
+  kind: "decide" | "request",
+  id: string,
+  flash: string,
+  o: { now: number; token: string; headers: Record<string, string> },
+  tidy: boolean,
+): Response {
+  const result = flash === kind ? "sent" : flash;
+  const card = kind === "decide" ? decided(home, id, flash, o, tidy) : {};
+  return Response.json({ result, ...card, held: flash === "held", ...flashNote(flash) }, { headers: o.headers });
 }
 
 /** The answer to a background /coupas the board accepted: the post's card with what posted.json says now. */
