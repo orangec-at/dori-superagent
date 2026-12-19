@@ -129,6 +129,8 @@ async function detach(
     `PATH=${env["PATH"] ?? ""}`,
     "--setenv",
     `DORI_HOME=${home}`,
+    "--setenv",
+    "DORI_DELEGATE_DETACHED=1",
     "--working-directory",
     home,
     "--",
@@ -169,8 +171,9 @@ export async function runDelegate(
     home: d.store.root,
     timeoutMs: ms,
     now: d.now,
-    // Under systemd (a --detach run, INVOCATION_ID set) the log gets a first line at once; a plain run prints as before.
-    ...(env["INVOCATION_ID"] ? { say: (line: string) => console.error(line) } : {}),
+    // A --detach run (DORI_DELEGATE_DETACHED, set by detach) gets a first log line at once; a plain run prints as
+    // before. Not INVOCATION_ID: every process under systemd has it, a CI runner's included.
+    ...(env["DORI_DELEGATE_DETACHED"] ? { say: (line: string) => console.error(line) } : {}),
     ...(mission !== undefined ? { mission } : {}),
   });
   return printDelegation(name, r);
