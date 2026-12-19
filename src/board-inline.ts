@@ -80,13 +80,13 @@ function decided(
 }
 
 /**
- * The answer to the /app's POST /api/v1/decide, /api/v1/request and /api/v1/backlog (docs/design/board-app.md 2.3):
- * `result` is sent, queued, held or failed, with the notice the old board shows; a decide or a task edit also carries
- * its card as {@link decideReply} and {@link backlogReply} do.
+ * The answer to the /app's POST /api/v1/decide, /request, /backlog, /coupas and /plan (docs/design/board-app.md 2.3):
+ * `result` is sent, queued, held or failed, with the notice the old board shows; a decide, a task edit or a 쿠파스 mark
+ * also carries its card as {@link decideReply}, {@link backlogReply} and {@link coupasReply} do.
  */
 export function appReply(
   store: Store,
-  kind: "decide" | "request" | "backlog",
+  kind: "decide" | "request" | "backlog" | "coupas" | "plan",
   id: string,
   flash: string,
   o: { now: number; token: string; headers: Record<string, string> },
@@ -98,15 +98,23 @@ export function appReply(
       ? decided(store.root, id, flash, o, form.get("tidy") === "1")
       : kind === "backlog"
         ? taskOf(store, form, o)
-        : {};
+        : kind === "coupas"
+          ? coupasOf(store.root, form.get("id") ?? "", o)
+          : {};
   return Response.json({ result, ...card, held: flash === "held", ...flashNote(flash) }, { headers: o.headers });
 }
 
 /** The answer to a background /coupas the board accepted: the post's card with what posted.json says now. */
 export function coupasReply(home: string, id: string, o: Inline): Response {
+  const { card, gone, row } = coupasOf(home, id, o);
+  return reply(card, gone, "coupas", o, row);
+}
+
+/** A post's card and upload-table line after a /coupas mark; `gone` when the post is no longer listed. */
+function coupasOf(home: string, id: string, o: { now: number; token: string }) {
   const c = readCoupas(home);
   const card = coupasCard(c, id, o.token);
-  return reply(card, card === null, "coupas", o, coupasRow(c, id, o.token, o.now));
+  return { card, row: coupasRow(c, id, o.token, o.now), gone: card === null };
 }
 
 /**

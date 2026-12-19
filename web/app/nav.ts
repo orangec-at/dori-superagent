@@ -80,6 +80,9 @@ const MOVED: Record<string, [path: string, keys: string[]]> = {
   pr: [pathOf("run", "pr"), []],
   proj: [pathOf("run", "proj"), ["p", "k"]],
   chan: [pathOf("run", "chan"), ["d"]],
+  backlog: [pathOf("pile", "backlog"), []],
+  plan: [pathOf("pile", "plan"), ["p", "d"]],
+  coupas: [pathOf("pile", "coupas"), []],
 };
 
 /**
