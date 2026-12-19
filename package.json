@@ -19,9 +19,11 @@
     "ci": "bun run check && bun run typecheck && bun run knip && bun run lint:loc && bun run test:tmp",
     "test:tmp": "bun scripts/check-tmp-leak.ts",
     "build:sheets": "rm -rf assets/board/sheets && bun build web/sheets.ts --outdir assets/board/sheets --target browser --format esm --splitting --minify --entry-naming '[name].[ext]' --chunk-naming 'chunk-[hash].[ext]' --define 'process.env.NODE_ENV=\"production\"'",
-    "build:ideas": "bun build web/idea-editor.ts --outfile assets/board/idea-editor.js --target browser --format esm --minify --define 'process.env.NODE_ENV=\"production\"'"
+    "build:ideas": "bun build web/idea-editor.ts --outfile assets/board/idea-editor.js --target browser --format esm --minify --define 'process.env.NODE_ENV=\"production\"'",
+    "build:app": "bun scripts/build-app.ts"
   },
   "devDependencies": {
+    "@astryxdesign/core": "0.7.29",
     "@biomejs/biome": "^2.6.6",
     "@editorjs/code": "^2.9.4",
     "@editorjs/delimiter": "^1.4.2",
@@ -29,12 +31,17 @@
     "@editorjs/header": "^2.8.9",
     "@editorjs/list": "^2.0.9",
     "@editorjs/quote": "^2.7.6",
+    "@stylexjs/stylex": "0.19.2",
     "@types/bun": "^1.4.4",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
     "@univerjs/preset-sheets-core": "1.6.2",
     "@univerjs/presets": "1.6.2",
     "knip": "^6.44.2",
     "react": "18",
     "react-dom": "18",
+    "react-dom19": "npm:react-dom@19.1.10",
+    "react19": "npm:react@19.1.10",
     "rxjs": "^7.8.2",
     "typescript": "^5.9"
   },
