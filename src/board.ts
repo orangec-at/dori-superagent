@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Server } from "bun";
 import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
+import { appDefaultAnswer } from "./board-app-default.ts";
 import { appApi, appPage, appSent, appWrite, isAppApi, isAppPage, isReaderApi, openedPost } from "./board-app.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
@@ -17,7 +18,6 @@ import { type BoardOptions, decideEnvelope, requestEnvelope } from "./board-conf
 import { boardHtml, REQUEST_MAX } from "./board-html.ts";
 import { appReply, backlogReply, coupasReply, decideReply, wantsCard } from "./board-inline.ts";
 import { tabLive } from "./board-lead-live.ts";
-import { liveState } from "./board-live.ts";
 import { readTimelines } from "./board-timeline.ts";
 import { boardVersions } from "./board-version.ts";
 import { viewOf } from "./board-list-html.ts";
@@ -31,15 +31,10 @@ import { failureDetail } from "./delivery.ts";
 import { docsResponse } from "./doc-frame.ts";
 import { PaneGone, Refusal } from "./refusal.ts";
 import type { Store } from "./store.ts";
+import { READ_API } from "./board-read-api.ts";
 
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas", "plan"] as const;
-
-/** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
-const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
-  "/api/board": boardState,
-  "/api/live": (store, now, o) => liveState(store, now, o.office?.gateway),
-};
 
 /**
  * Serves the phone board. Reads are open to anyone who reaches the loopback port (tailscale serve limits that to the
@@ -194,6 +189,8 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       }
       if (req.method !== "GET" && req.method !== "HEAD") return text("method not allowed", 405);
       if (!auth.knownHost(hostnameOf(req))) return reject("read", "host", "forbidden: unknown host", 403);
+      const moved = appDefaultAnswer(url, o.config.appDefault);
+      if (moved) return moved;
       if (url.pathname === "/") {
         const w = await auth.writer(req);
         const flash = url.searchParams.get("sent") ?? undefined;
