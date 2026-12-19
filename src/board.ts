@@ -18,7 +18,6 @@ import { type BoardOptions, decideEnvelope, requestEnvelope } from "./board-conf
 import { boardHtml, REQUEST_MAX } from "./board-html.ts";
 import { appReply, backlogReply, coupasReply, decideReply, wantsCard } from "./board-inline.ts";
 import { tabLive } from "./board-lead-live.ts";
-import { liveState } from "./board-live.ts";
 import { readTimelines } from "./board-timeline.ts";
 import { boardVersions } from "./board-version.ts";
 import { viewOf } from "./board-list-html.ts";
@@ -32,14 +31,10 @@ import { failureDetail } from "./delivery.ts";
 import { docsResponse } from "./doc-frame.ts";
 import { PaneGone, Refusal } from "./refusal.ts";
 import type { Store } from "./store.ts";
+import { READ_API } from "./board-read-api.ts";
 
 const BODY_MAX = 8 * 1024;
 const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ideas", "plan"] as const;
-/** The JSON reads: answered only to a viewer board-auth.ts accepts as a writer (they carry what the page shows). */
-const READ_API: Record<string, (store: Store, now: number, o: BoardOptions) => unknown> = {
-  "/api/board": boardState,
-  "/api/live": (store, now, o) => liveState(store, now, o.office?.gateway),
-};
 
 /**
  * Serves the phone board. Reads are open to anyone who reaches the loopback port (tailscale serve limits that to the
@@ -60,6 +55,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
     log(`BOARD_REJECT ${stamp()} ${kind} ${status} ${code}`);
     return text(why, status);
   };
+
   const sources = o.sources ?? [];
   const versions = boardVersions(store, o.now, sources);
   async function write(req: Request, kind: (typeof WRITES)[number] | "opened", app = false): Promise<Response> {
@@ -106,6 +102,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       if (app) return appReply(store, kind, "", kind, { ...card0, now: o.now() }, form);
       return inline && kind === "coupas" ? coupasReply(store.root, form.get("id") ?? "", inline) : res;
     }
+
     const done = (flash: string, c = "lead"): Response =>
       app
         ? appReply(store, kind, id, flash, { ...card0, now: o.now() }, form)

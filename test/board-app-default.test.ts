@@ -18,18 +18,20 @@ test("with appDefault on, / answers a no-store 302 to the same tab on the /app, 
     ["/?tab=machines", "/app/run/machines"],
     ["/?tab=sheets", "/app/pile/sheets"],
     ["/?tab=nope", "/app/now/work"],
-    ["/?sent=decide", "/app/now/work"],
+    ["/?tab=docs&d=", "/app/log/docs"],
   ];
   for (const [from, to] of cases) {
     const res = await get(url, from);
     expect([from, res.status, res.headers.get("location")]).toEqual([from, 302, to]);
     expect(res.headers.get("cache-control")).toBe("no-store");
   }
+  const head = await fetch(`${url}/?tab=machines`, { method: "HEAD", headers: tailnet(), redirect: "manual" });
+  expect([head.status, head.headers.get("location")]).toEqual([302, "/app/run/machines"]);
 });
 
 test("with appDefault on, the old screen still opens: legacy=1, /legacy, and the editors not moved yet", async () => {
   const { url } = start({ config: ON });
-  for (const path of ["/?legacy=1", "/?tab=docs&legacy=1", "/?tab=ideas&d=i1", "/?tab=sheets&s=s1"]) {
+  for (const path of ["/?legacy=1", "/?tab=docs&legacy=1", "/?tab=ideas&d=i1", "/?tab=sheets&s=s1", "/?sent=decide"]) {
     const res = await get(url, path);
     expect([path, res.status]).toEqual([path, 200]);
     expect(res.headers.get("content-type")).toContain("text/html");
@@ -46,6 +48,21 @@ test("with appDefault on, writes and JSON reads are not redirected", async () =>
   expect(sent).toHaveLength(1);
   expect((await get(url, "/api/board")).status).toBe(200);
   expect((await get(url, "/api/v1/docs")).status).toBe(200);
+});
+
+test("with appDefault on, an old form's failed send still lands on the old screen with its notice", async () => {
+  const { url } = start({
+    config: ON,
+    toLead: async () => {
+      throw new Error("down");
+    },
+  });
+  const token = /name="csrf" value="([0-9a-f]+)"/.exec(await (await get(url, "/?legacy=1")).text())?.[1] ?? "";
+  const res = await post(url, "/request", { csrf: token, text: "안녕" }, tailnet());
+  expect(res.status).toBe(303);
+  const back = await get(url, res.headers.get("location") ?? "");
+  expect(back.status).toBe(200);
+  expect(await back.text()).toContain("보내지 못했어요");
 });
 
 test("with appDefault off, / is the old screen as before", async () => {
