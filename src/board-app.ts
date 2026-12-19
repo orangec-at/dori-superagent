@@ -5,9 +5,12 @@ import { LEDGER_STYLE } from "./board-ledger-html.ts";
 import { readLinks } from "./board-links-file.ts";
 import { composer } from "./board-html.ts";
 import { hrefOf, listPane, viewOf } from "./board-list-html.ts";
-import { DETAIL_STYLE, rowFace } from "./board-detail-html.ts";
+import { AGENTS_STYLE } from "./board-agents-html.ts";
+import { DETAIL_STYLE, missionDetail, rowFace } from "./board-detail-html.ts";
+import { PROJECTS_STYLE, projectPane, projectsList } from "./board-projects-html.ts";
+import { mergedView } from "./channel-source.ts";
 import { FRAME_STYLE, LAYOUT_STYLE } from "./board-layout.ts";
-import { MISSION_STYLE, missionCard } from "./board-mission-html.ts";
+import { MISSION_STYLE, missionCard, missionPane } from "./board-mission-html.ts";
 import { type Thread, threadOf } from "./board-thread.ts";
 import type { Store } from "./store.ts";
 import { record } from "./board-thread-html.ts";
@@ -49,10 +52,11 @@ export function appPage(): Response {
 }
 
 /**
- * 확인 필요, 작업 and a conversation draw with the old board's own rules (rows, ask cards, the record, the message box),
- * nested under their `.talk` box so they reach nothing else in the app.
+ * 확인 필요, 작업, a conversation and the 돌아가는 것 tabs (미션, 에이전트, PR, 프로젝트) draw with the old board's own rules
+ * (rows, ask cards, the record, the message box, mission and project panes), nested under their `.talk` box so they reach
+ * nothing else in the app.
  */
-const TALK_STYLE = `.talk{${FRAME_STYLE}${LAYOUT_STYLE}${MISSION_STYLE}${DETAIL_STYLE}}`;
+const TALK_STYLE = `.talk{${FRAME_STYLE}${LAYOUT_STYLE}${MISSION_STYLE}${DETAIL_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}}`;
 
 /** The fields a document row shows: the stored file's other contents never leave the server. */
 const metaOf = (d: DocMeta): DocMeta => ({
@@ -103,13 +107,40 @@ const decoded = (s: string): string | null => {
   }
 };
 
-/** A row's record and its message box (`/api/v1/thread/<c>`), null for an id with no record (an ask, a gone lane). */
-function threadApi(c: string, x: AppReads): object | null {
+/**
+ * The 돌아가는 것 tabs as the old ones draw them: 미션 (`m`, the open mission with who takes part), 에이전트, PR (`c`, the
+ * open row) and 프로젝트 (`p`, `k`: the project open, its first when none is picked, with its task forms for the writer).
+ */
+function runApi(tab: "mission" | "agent" | "pr" | "proj", url: URL, x: AppReads): object {
+  const v = viewOf(new URLSearchParams([...url.searchParams, ["tab", tab]]));
+  const s = x.state();
+  if (tab === "proj") {
+    const g = s.projects.find((p) => p.name === v.p) ?? s.projects[0];
+    const d = Array.isArray(x.sources) ? mergedView(x.sources) : null;
+    const back = hrefOf(v, { c: null, m: null });
+    const pane = g ? projectPane(g, s, d, v, x.now, back, x.token) : `<p class="note">진행 중인 프로젝트가 없어요.</p>`;
+    return { list: projectsList(s, v, x.now), pane };
+  }
+  const [, list] = listPane(x.thread("lead").rows, s, v, x.now, tab === "pr" ? v.c : null, x.token);
+  if (tab !== "mission") return { list };
+  const m = v.m ? s.missions.find((y) => y.id === v.m) : undefined;
+  return m
+    ? { list, pane: missionPane(m, x.now, hrefOf(v, { m: null })), side: missionDetail(m) }
+    : { list, pane: "", side: "" };
+}
+
+const RUN = ["mission", "agent", "pr", "proj"] as const;
+
+/**
+ * A row's record and its message box (`/api/v1/thread/<c>?f=`), null for an id with no record (an ask, a gone lane);
+ * its ← goes back to the 작업 list under the same filter.
+ */
+function threadApi(c: string, f: string | null, x: AppReads): object | null {
   const t = x.thread(c);
   if (t.row.id !== c) return null;
   const s = x.state();
   const card = s.cards[c];
-  const back = hrefOf(viewOf(new URLSearchParams()));
+  const back = hrefOf(viewOf(new URLSearchParams(f ? { f } : {})));
   const pane = record(t, x.now, x.token, back, card ? missionCard(card, "inline") : "", rowFace(t.row, s.avatars));
   return { title: t.row.title, pane, composer: composer(c, c === "lead" ? null : t.row.title, x.token) };
 }
@@ -135,6 +166,8 @@ function drawnApi(home: string, url: URL, x: AppReads): object | null {
   }
   if (url.pathname === "/api/v1/asks" || url.pathname === "/api/v1/work")
     return listApi(url.pathname === "/api/v1/asks" ? "asks" : "work", url, x);
+  const run = RUN.find((t) => url.pathname === `/api/v1/${t}`);
+  if (run) return runApi(run, url, x);
   if (url.pathname !== "/api/v1/vault") return null;
   const v = vaultView(x.vault, url.searchParams, true, x.now);
   return { kind: v.kind, list: vaultTab(v), pane: vaultPane(v) };
@@ -155,7 +188,7 @@ export function appApi(store: Store, url: URL, r: Omit<AppReads, "state" | "thre
   const c = /^\/api\/v1\/thread\/([^/]+)$/.exec(url.pathname);
   if (c) {
     const id = decoded(c[1]!);
-    const t = id === null ? null : threadApi(id, x);
+    const t = id === null ? null : threadApi(id, url.searchParams.get("f"), x);
     return t ? Response.json(t, { headers: SECURITY_HEADERS }) : text("no such conversation", 404);
   }
   const one = /^\/api\/v1\/docs\/([^/]+)$/.exec(url.pathname);
