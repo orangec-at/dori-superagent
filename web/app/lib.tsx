@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /** Moves the /app router: the URL is the one source of what is open. */
 export function go(path: string): void {
@@ -38,12 +38,15 @@ export function useWide(query: string): boolean {
 export type Loaded<T> = { data: T } | { status: number } | null;
 /**
  * One /api/v1 read: null while it loads, the status when it failed (0 for the network), a late answer dropped. With
- * `every` (ms) it is read again that often, the last answer kept on screen until the next one lands.
+ * `every` (ms) it is read again that often, and once more each time `again` changes, the last answer kept on screen
+ * until the next one lands; only a new `url` clears it.
  */
-export function useJson<T>(url: string | null, every = 0): Loaded<T> {
+export function useJson<T>(url: string | null, every = 0, again = 0): Loaded<T> {
   const [got, set] = useState<Loaded<T>>(null);
+  const shown = useRef<string | null>(null);
   useEffect(() => {
-    set(null);
+    if (shown.current !== url) set(null);
+    shown.current = url;
     if (!url) return;
     let live = true;
     const read = (): void =>
@@ -57,7 +60,7 @@ export function useJson<T>(url: string | null, every = 0): Loaded<T> {
       live = false;
       clearInterval(timer);
     };
-  }, [url, every]);
+  }, [url, every, again]);
   return got;
 }
 

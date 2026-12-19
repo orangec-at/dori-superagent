@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { failed, Html, useJson, useSearch } from "./lib.tsx";
 import { follow, submit } from "./tabs-talk.tsx";
 
@@ -31,11 +31,13 @@ type Office = { list: string; pane: string; side: string; csrf: string };
 export function OfficeTab({ wide }: { wide: boolean }): ReactNode {
   const search = useSearch();
   const [n, setN] = useState(0);
-  const got = useJson<Office>(`/api/v1/office${search}${search ? "&" : "?"}n=${n}`, EVERY);
+  const got = useJson<Office>(`/api/v1/office${search}`, EVERY, n);
   const d = new URLSearchParams(search).get("d");
   const csrf = got && "data" in got ? got.data.csrf : null;
+  const sent = useRef<string | null>(null);
   useEffect(() => {
-    if (!d || !csrf) return;
+    if (!d || !csrf || sent.current === d) return;
+    sent.current = d;
     const body = new URLSearchParams({ csrf, id: d });
     void fetch("/api/v1/office/opened", { method: "POST", body, cache: "no-store" })
       .then((r) => r.ok && setN((x) => x + 1))
