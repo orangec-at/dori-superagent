@@ -95,6 +95,14 @@ function listApi(tab: "asks" | "work", url: URL, x: AppReads): object {
   return { list };
 }
 
+const decoded = (s: string): string | null => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+};
+
 /** A row's record and its message box (`/api/v1/thread/<c>`), null for an id with no record (an ask, a gone lane). */
 function threadApi(c: string, x: AppReads): object | null {
   const t = x.thread(c);
@@ -146,7 +154,8 @@ export function appApi(store: Store, url: URL, r: Omit<AppReads, "state" | "thre
   }
   const c = /^\/api\/v1\/thread\/([^/]+)$/.exec(url.pathname);
   if (c) {
-    const t = threadApi(decodeURIComponent(c[1]!), x);
+    const id = decoded(c[1]!);
+    const t = id === null ? null : threadApi(id, x);
     return t ? Response.json(t, { headers: SECURITY_HEADERS }) : text("no such conversation", 404);
   }
   const one = /^\/api\/v1\/docs\/([^/]+)$/.exec(url.pathname);

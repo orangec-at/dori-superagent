@@ -212,13 +212,19 @@ function Conversation({ c, wide }: { c: string; wide: boolean }): ReactNode {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
+    try {
+      await post(f);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function post(f: HTMLFormElement): Promise<void> {
     const body = new URLSearchParams(new FormData(f) as unknown as Record<string, string>);
     const r = await fetch("/api/v1/request", { method: "POST", body, cache: "no-store" }).catch(() => null);
-    const j: Answer | null = r?.ok ? ((await r.json()) as Answer) : null;
+    const j: Answer | null = r?.ok ? ((await r.json().catch(() => null)) as Answer | null) : null;
     const note =
       j?.note ?? (r ? `보내지 못했어요 (${r.status} ${(await r.text()).trim()}).` : "연결이 끊겨 보내지 못했어요.");
     setSent({ c, result: j?.result ?? "failed", note, bad: j?.bad ?? true });
-    setBusy(false);
     if (j && j.result !== "failed") {
       f.reset();
       setN((x) => x + 1);
@@ -266,10 +272,17 @@ export function WorkTab({ wide }: { wide: boolean }): ReactNode {
   const p = new URLSearchParams(search);
   const c = p.get("c") ?? (wide ? "lead" : null);
   const got = useJson<{ list: string }>(`/api/v1/work${search}`);
+  const loaded = Boolean(got && "data" in got);
   useEffect(() => {
-    if (!location.hash) return;
-    document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: "start" });
-  });
+    if (!loaded || !location.hash) return;
+    let id = location.hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // a malformed hash: look it up as written
+    }
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [loaded]);
   if (!wide && c) return <Conversation c={c} wide={false} />;
   if (!got || !("data" in got)) return failed(got);
   if (!wide)

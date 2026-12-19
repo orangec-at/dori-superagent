@@ -23,6 +23,7 @@ test("/api/v1/asks, /work and /thread/<c> answer a writer the old tabs' HTML, th
   expect(lead["composer"]).toContain('action="/request"');
   expect(lead["composer"]).toContain('name="c" value="lead"');
   expect((await fetch(`${b.url}/api/v1/thread/lane%3Anope`, { headers: tailnet() })).status).toBe(404);
+  expect((await fetch(`${b.url}/api/v1/thread/%E0%A4%A`, { headers: tailnet() })).status).toBe(404);
 });
 
 test("POST /api/v1/decide answers {result} with the card; a repeat is not sent twice; /decide still answers 303", async () => {
