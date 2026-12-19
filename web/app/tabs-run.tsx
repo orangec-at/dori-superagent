@@ -76,7 +76,13 @@ export function ProjTab({ wide }: { wide: boolean }): ReactNode {
   const loaded = Boolean(got && "data" in got);
   useEffect(() => {
     if (!loaded || !location.hash) return;
-    pane.current?.querySelector(location.hash.replace(/[^#\w-]/g, ""))?.scrollIntoView({ block: "start" });
+    let id = location.hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // a malformed hash: look it up as written
+    }
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [loaded]);
   async function send(e: FormEvent): Promise<void> {
     const f = e.target as HTMLFormElement;
@@ -91,6 +97,11 @@ export function ProjTab({ wide }: { wide: boolean }): ReactNode {
     const r = await fetch("/api/v1/backlog", { method: "POST", body, cache: "no-store" }).catch(() => null);
     const j: Answer | null = r?.ok ? ((await r.json().catch(() => null)) as Answer | null) : null;
     if (set) set.disabled = false;
+    if (r?.ok && !j) {
+      say(card, "답을 읽지 못했어요. 반영됐을 수 있어 프로젝트를 다시 불러왔어요.", true);
+      setN((x) => x + 1);
+      return;
+    }
     if (!j) {
       const why = r
         ? `보내지 못했어요 (${r.status} ${(await r.text().catch(() => "")).trim()}).`

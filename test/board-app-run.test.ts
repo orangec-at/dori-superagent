@@ -23,7 +23,8 @@ const item = (id: string, over: Partial<Item> = {}): Item => ({
 function board() {
   const b = start();
   writeFileSync(join(b.home, "board.json"), JSON.stringify({ projects: { coupas: { words: ["coupas"] } } }));
-  b.store.saveItem(item("coupas-next", { decision: "A or B?" }));
+  writeFileSync(join(b.home, "brief.md"), "# brief\n");
+  b.store.saveItem(item("coupas-next", { decision: "A or B?", brief: join(b.home, "brief.md") }));
   b.store.saveItem(item("coupas-live", { status: "running" }));
   return b;
 }
@@ -62,6 +63,13 @@ test("POST /api/v1/backlog answers {result} with the task's card; a refusal is 4
   expect(pri).toMatchObject({ result: "sent", gone: false, held: false, bad: false, note: "백로그에 반영했어요." });
   expect(pri["card"]).toStartWith('<div class="tk mine" id="t-coupas-next">');
   expect(b.store.item("coupas-next")?.priority).toBe(1);
+  const decided = (await (await edit({ action: "decide", text: "A" })).json()) as Record<string, unknown>;
+  expect(decided).toMatchObject({ result: "sent", bad: false });
+  expect(decided["card"]).not.toContain("결정 필요");
+  expect(b.store.item("coupas-next")?.decision).toBeUndefined();
+  const added = (await (await edit({ id: "", action: "add", title: "앱에서 추가" })).json()) as Record<string, unknown>;
+  expect(added).toMatchObject({ result: "sent", card: null, gone: false, bad: false });
+  expect(b.store.items().some((i) => i.title === "앱에서 추가")).toBe(true);
   expect((await edit({ id: "coupas-live", action: "priority", priority: "1" })).status).toBe(409);
   expect((await edit({ action: "drop" }, "/backlog")).status).toBe(303);
   expect(((await (await edit({ action: "drop" })).json()) as { result: string }).result).toBe("sent");
