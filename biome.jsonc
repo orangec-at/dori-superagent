@@ -13,6 +13,7 @@
       "!**/*.md",
       "!docs/**/*.svg",
       "!assets/board/sheets",
+      "!assets/board/app",
       "!assets/board/idea-editor.js",
       "!assets/board/vendor"
     ]

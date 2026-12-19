@@ -3,7 +3,8 @@
   "compilerOptions": {
     "module": "ESNext",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": []
+    "types": [],
+    "jsx": "react-jsx"
   },
-  "include": ["sheets.ts", "idea-editor.ts"]
+  "include": ["sheets.ts", "idea-editor.ts", "app/main.tsx", "app/nav.ts"]
 }
