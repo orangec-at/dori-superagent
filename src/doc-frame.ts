@@ -11,7 +11,8 @@ import { renderMd } from "./docs-md.ts";
  * (scripts and popups only, an opaque origin: no cookies, no board API, no same-origin reach into the board) under a
  * CSP that allows no network at all but its own pictures and data: URLs. It gets the board's color variables,
  * phone-safe defaults, a script that tells the board its height (assets/board/doc-frame.js sets the frame to it) and
- * `<base target="_blank">`: a link opens in a new tab (most sites refuse to be framed), an in-page #anchor in place.
+ * `<base target="_blank">`: a link opens in a new tab (most sites refuse to be framed), an in-page #anchor scrolls the
+ * board to its target (LINKS).
  */
 /** An HTML document's sandbox, the iframe attribute and the CSP alike: no allow-same-origin, no allow-top-navigation. */
 export const DOC_SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
@@ -28,10 +29,20 @@ const BASE =
 const HEIGHT =
   "(()=>{const s=()=>parent.postMessage({doriDocHeight:Math.ceil(document.documentElement.scrollHeight)},'*');" +
   "addEventListener('load',s);new ResizeObserver(s).observe(document.documentElement)})()";
-/** Under <base target="_blank">: an in-page #anchor stays in the frame, and a new tab gets no handle on it. */
+/**
+ * Under <base target="_blank">: an in-page #anchor and a javascript: link stay in the frame, and a new tab gets no
+ * handle on it. The frame is as tall as its page, so an #anchor scrolls the board instead: once the page's own scripts
+ * had the click and did not take it, the target's place in the page goes to the board as {doriDocAnchor: y}
+ * (assets/board/doc-frame.js). A target is an id (getElementById: one starting with a digit too) or else a name.
+ */
 const LINKS =
   "addEventListener('click',e=>{const a=e.target instanceof Element&&e.target.closest('a[href]');if(!a)return;" +
-  "if(a.getAttribute('href').startsWith('#')){if(!a.target)a.target='_self'}else a.relList.add('noopener')},true)";
+  "if(a.getAttribute('href').startsWith('#')||a.protocol==='javascript:'){if(!a.target)a.target='_self'}" +
+  "else a.relList.add('noopener')},true);" +
+  "addEventListener('click',e=>{const a=!e.defaultPrevented&&e.target instanceof Element&&e.target.closest('a[href]');" +
+  "const h=a&&a.getAttribute('href');if(!h||!h.startsWith('#'))return;let k=h.slice(1);try{k=decodeURIComponent(k)}catch{}" +
+  "const t=k&&(document.getElementById(k)||document.getElementsByName(k)[0]);if(!t)return;e.preventDefault();" +
+  "parent.postMessage({doriDocAnchor:Math.round(t.getBoundingClientRect().top+scrollY)},'*')})";
 const PRELUDE =
   '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   `<style>${THEME_VARS}\n${BASE}</style><script>${HEIGHT};${LINKS}</script>`;
