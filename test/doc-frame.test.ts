@@ -44,17 +44,17 @@ test("dori doc add takes an .html file: kept as docs/<id>.html with the same met
   expect(listed).toContainEqual(["2026-11-13-x", "html"]);
 });
 
-test("an HTML document opens in a scripts-only sandboxed frame; a markdown one is drawn as before", async () => {
+test("an HTML document opens in a scripts-and-popups sandboxed frame; a markdown one is drawn as before", async () => {
   const { url, home } = start();
   addDoc(home, PAGE, { title: "카드 <판>", name: "p.html", id: "2026-12-08-h", summary: "요약" }, NOW);
   addDoc(home, "# 제목\n\n본문 **굵게**\n", { title: "m", name: "m.md", id: "2026-12-08-m" }, NOW);
   const page = await (await fetch(`${url}/?tab=docs&d=2026-12-08-h`, { headers: tailnet() })).text();
   const frames = [...page.matchAll(/<iframe [^>]*>/g)].map((m) => m[0]);
   expect(frames).toHaveLength(1);
-  expect(frames[0]).toContain('sandbox="allow-scripts"');
+  expect(frames[0]).toContain('sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"');
   expect(frames[0]).toContain('src="/docs/frame/2026-12-08-h/"');
   expect(page).toContain('<p class="dsum">요약</p>');
-  expect(page).not.toContain("allow-same-origin");
+  expect(page).not.toMatch(/allow-same-origin|allow-top-navigation/);
   expect(page).not.toContain('class="tiles"');
   expect([...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])).toEqual([
     "/board.js",
@@ -92,7 +92,7 @@ test("the header and <title> name the open tab, or the open document", async () 
   expect((await titles("?tab=docs&d=2026-12-08-m"))[0]).toBe("도리 보드 · 계획 &lt;판&gt;");
 });
 
-test("the frame answers the page under a no-network CSP with sandbox allow-scripts, and only this document's pictures", async () => {
+test("the frame answers the page under a no-network CSP with a scripts-and-popups sandbox, and only this document's pictures", async () => {
   const { url, home } = start();
   addDoc(
     home,
@@ -105,7 +105,7 @@ test("the frame answers the page under a no-network CSP with sandbox allow-scrip
   expect([res.status, res.headers.get("content-type")]).toEqual([200, "text/html; charset=utf-8"]);
   const csp = (res.headers.get("content-security-policy") ?? "").split("; ");
   expect(csp).toContain("default-src 'none'");
-  expect(csp).toContain("sandbox allow-scripts");
+  expect(csp).toContain("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox");
   expect(csp).toContain("script-src 'unsafe-inline'");
   expect(csp).toContain("style-src 'unsafe-inline' https://fonts.googleapis.com");
   expect(csp).toContain("font-src https://fonts.gstatic.com");
@@ -115,9 +115,12 @@ test("the frame answers the page under a no-network CSP with sandbox allow-scrip
     .slice(1);
   expect(img[0]).toBe("data:");
   for (const src of img.slice(1)) expect(src).toMatch(/^https?:\/\/[^/]+\/docs\/frame\/2026-12-08-h\/assets\/$/);
-  expect(csp.join(" ")).not.toMatch(/connect-src|allow-same-origin|\*/);
+  expect(csp.join(" ")).not.toMatch(/connect-src|allow-same-origin|allow-top-navigation|\*/);
   const body = await res.text();
   expect(body).toContain('<div class="tiles">카드</div>');
+  expect(body).toContain('<base target="_blank"><title>t');
+  // The stored document is the author's page as written.
+  expect(readDoc(home, "2026-12-08-h")?.body).toBe(PAGE);
   expect(body).toContain("doriDocHeight");
   const pic = await fetch(`${url}/docs/frame/2026-12-08-h/assets/a.png`, { headers: tailnet() });
   expect([pic.status, pic.headers.get("content-type")]).toEqual([200, "image/png"]);
@@ -127,8 +130,21 @@ test("the frame answers the page under a no-network CSP with sandbox allow-scrip
 
 test("the prelude goes first in the author's head, or a whole page is made around a fragment", () => {
   expect(framed(PAGE)).toMatch(
-    /^<!doctype html><html><head><meta charset="utf-8">.*doriDocHeight.*<\/script><title>t/s,
+    /^<!doctype html><html><head><meta charset="utf-8">.*doriDocHeight.*<\/script><base target="_blank"><title>t/s,
   );
   expect(framed("<html lang=ko><body>x</body></html>")).toMatch(/^<html lang=ko><head><meta charset.*<\/head><body>x/s);
   expect(framed("<p>x</p>")).toMatch(/^<!doctype html><html><head>.*<\/head><body><p>x<\/p><\/body><\/html>$/s);
+});
+
+test("links open in a new tab through <base target=_blank>, unless the author set a base target of their own", () => {
+  const bases = (page: string): string[] => [...framed(page).matchAll(/<base\s[^>]*>/gi)].map((m) => m[0]);
+  for (const page of [PAGE, "<html><body>x</body></html>", '<a href="https://x.com/">x</a>'])
+    expect(bases(page)).toEqual(['<base target="_blank">']);
+  // An author's base without a target is kept and ours still decides where links open.
+  expect(bases('<head><base href="https://a.example/"></head>')).toEqual([
+    '<base target="_blank">',
+    '<base href="https://a.example/">',
+  ]);
+  for (const own of ['<base target="_self">', "<BASE href=x TARGET=frame>"])
+    expect(bases(`<html><head>${own}</head><body></body></html>`)).toEqual([own]);
 });
