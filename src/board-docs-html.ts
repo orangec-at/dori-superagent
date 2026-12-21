@@ -1,5 +1,6 @@
 import { mermaidSrc } from "./board-static.ts";
 import { esc } from "./board-thread-html.ts";
+import { DOC_SANDBOX } from "./doc-frame.ts";
 import type { Doc, DocMeta, DocsView } from "./docs.ts";
 import { inline, renderMd } from "./docs-md.ts";
 
@@ -107,11 +108,11 @@ export function docPane(v: DocsView | null): string {
  * and the /app shell (board-app.ts) draw the same HTML.
  */
 export function docArticle(d: Doc): { html: string; scripts: string[] } {
-  // An HTML artifact runs in a sandboxed frame of its own (doc-frame.ts): scripts only, never the board's origin.
+  // An HTML artifact runs in a sandboxed frame of its own (doc-frame.ts): scripts and new tabs, never the board's origin.
   if (d.kind === "html")
     return {
       html:
-        `<article class="md hd">${card(d, esc(d.title))}<iframe class="hframe" sandbox="allow-scripts" ` +
+        `<article class="md hd">${card(d, esc(d.title))}<iframe class="hframe" sandbox="${DOC_SANDBOX}" ` +
         `src="/docs/frame/${esc(d.id)}/" title="${esc(d.title)}" referrerpolicy="no-referrer"></iframe></article>`,
       scripts: ["/doc-frame.js"],
     };

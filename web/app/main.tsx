@@ -161,7 +161,8 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
       </header>
       <iframe
         className="hframe"
-        sandbox="allow-scripts"
+        // The same sandbox as the 문서 tab's frame (src/doc-frame.ts DOC_SANDBOX): a link may open a new tab.
+        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
         src={doc.frame}
         title={doc.title}
         referrerPolicy="no-referrer"

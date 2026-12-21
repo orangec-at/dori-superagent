@@ -8,10 +8,13 @@ import { renderMd } from "./docs-md.ts";
 /**
  * An HTML artifact document is drawn in its own frame: GET /docs/frame/<id>/ answers the author's page, and
  * /docs/frame/<id>/assets/<name> its pictures, so `<img src="assets/x.png">` works as written. The page runs sandboxed
- * (scripts only, an opaque origin: no cookies, no board API, no same-origin reach into the board) under a CSP that
- * allows no network at all but its own pictures and data: URLs. It gets the board's color variables, phone-safe
- * defaults and a script that tells the board its height (assets/board/doc-frame.js sets the frame to it).
+ * (scripts and popups only, an opaque origin: no cookies, no board API, no same-origin reach into the board) under a
+ * CSP that allows no network at all but its own pictures and data: URLs. It gets the board's color variables,
+ * phone-safe defaults, a script that tells the board its height (assets/board/doc-frame.js sets the frame to it) and
+ * `<base target="_blank">`: a link opens in a new tab (most sites refuse to be framed), an in-page #anchor in place.
  */
+/** An HTML document's sandbox, the iframe attribute and the CSP alike: no allow-same-origin, no allow-top-navigation. */
+export const DOC_SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
 const FRAME_PATH = /^\/docs\/frame\/([^/]+)\/(?:assets\/([^/]+))?$/;
 /** A markdown document's n-th ```openui block, drawn alone in a frame of its own (openuiPage). */
 const OUI_PATH = /^\/docs\/oui\/([^/]+)\/(\d{1,4})$/;
@@ -25,21 +28,29 @@ const BASE =
 const HEIGHT =
   "(()=>{const s=()=>parent.postMessage({doriDocHeight:Math.ceil(document.documentElement.scrollHeight)},'*');" +
   "addEventListener('load',s);new ResizeObserver(s).observe(document.documentElement)})()";
+/** Under <base target="_blank">: an in-page #anchor stays in the frame, and a new tab gets no handle on it. */
+const LINKS =
+  "addEventListener('click',e=>{const a=e.target instanceof Element&&e.target.closest('a[href]');if(!a)return;" +
+  "if(a.getAttribute('href').startsWith('#')){if(!a.target)a.target='_self'}else a.relList.add('noopener')},true)";
 const PRELUDE =
   '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  `<style>${THEME_VARS}\n${BASE}</style><script>${HEIGHT}</script>`;
+  `<style>${THEME_VARS}\n${BASE}</style><script>${HEIGHT};${LINKS}</script>`;
+/** The author's own <base target> wins: the first one in the document is the one a link follows. */
+const AUTHOR_TARGET = /<base\s[^>]*\btarget\s*=/i;
 
 /** The author's page with the prelude first in its <head> (made when missing), standards mode kept. */
 export function framed(body: string): string {
+  const prelude = AUTHOR_TARGET.test(body) ? PRELUDE : `${PRELUDE}<base target="_blank">`;
   const head = /<head(\s[^>]*)?>/i.exec(body);
-  if (head) return body.slice(0, head.index + head[0].length) + PRELUDE + body.slice(head.index + head[0].length);
+  if (head) return body.slice(0, head.index + head[0].length) + prelude + body.slice(head.index + head[0].length);
   const html = /<html(\s[^>]*)?>/i.exec(body);
   if (html)
-    return `${body.slice(0, html.index + html[0].length)}<head>${PRELUDE}</head>${body.slice(html.index + html[0].length)}`;
-  return `<!doctype html><html><head>${PRELUDE}</head><body>${body}</body></html>`;
+    return `${body.slice(0, html.index + html[0].length)}<head>${prelude}</head>${body.slice(html.index + html[0].length)}`;
+  return `<!doctype html><html><head>${prelude}</head><body>${body}</body></html>`;
 }
 
-/** The frame's CSP: nothing from the network but Google Fonts, inline style and script, pictures only from this document's assets. */
+/** The frame's CSP: nothing from the network but Google Fonts, inline style and script, pictures only from this document's
+ * assets; a link may open a new tab, outside the sandbox (the iframe's own sandbox attribute says the same). */
 export function frameCsp(home: string, origin: string, id: string): string {
   const assets = origins(home, origin).map((o) => `${o}/docs/frame/${id}/assets/`);
   return [
@@ -51,7 +62,7 @@ export function frameCsp(home: string, origin: string, id: string): string {
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'self'",
-    "sandbox allow-scripts",
+    `sandbox ${DOC_SANDBOX}`,
   ].join("; ");
 }
 
