@@ -1,5 +1,6 @@
 import { machineFacts, machinesStale } from "./board-machines-html.ts";
-import { sianList, sianPic } from "./board-sian.ts";
+import { sianList } from "./board-sian.ts";
+import { sianPic } from "./board-sian-pic.ts";
 import { SECURITY_HEADERS, text } from "./board-static.ts";
 import { ownerCounts, readTimelines, type Timeline } from "./board-timeline.ts";
 import { ledgerView } from "./ledger-auto.ts";
@@ -46,7 +47,7 @@ const timelineOf = (t: Timeline): object => ({
   })),
 });
 
-/** `/api/v1/sian` (the 시안판's rows) and `/api/v1/sian/pic` (one picture), board-sian.ts; 404 for any other path. */
+/** `/api/v1/sian` (the 시안판's rows) and `/api/v1/sian/pic` (one picture), board-sian.ts and board-sian-pic.ts; 404 for any other path. */
 export function sianApi(home: string, url: URL): Response | Promise<Response> {
   if (url.pathname === "/api/v1/sian/pic") return sianPic(home, url);
   if (url.pathname === "/api/v1/sian") return Response.json(sianList(home), { headers: SECURITY_HEADERS });

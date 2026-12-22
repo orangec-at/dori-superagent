@@ -2,19 +2,20 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { failed, useJson } from "./lib.tsx";
 
 /**
- * The 시안판 tab: the 재일 앱 mock-ups (src/board-sian.ts) on one canvas, a row per 기능 and its 판 oldest first, each
+ * The 시안판 tab: the 재일 앱 mock-ups (src/board-sian.ts) on one canvas, a row per 기능 and its 판 newest first, each
  * screen's folded and unfolded Fold side by side. One finger (or the mouse) drags it, two fingers or the wheel zoom,
  * and a tap on a picture opens its original; the canvas only ever loads the small previews.
  */
 
 type View = "fold" | "open" | "long" | "one";
-type Pic = { p: string; w: number; h: number; v: View; dp: number | null };
+type Pic = { p: string; r: string; w: number; h: number; v: View; dp: number | null };
 type Tile = { name: string; pics: Pic[]; from?: string };
 type Board = { folder: string; title: string; date: string; tiles: Tile[] };
 type Row = { key: string; label: string; boards: Board[] };
 
-const picUrl = (p: string, original = false): string =>
-  `/api/v1/sian/pic?p=${encodeURIComponent(p)}${original ? "&s=o" : ""}`;
+/** A picture's address with its version, so one rendered again under the same name is read anew. */
+const picUrl = (pic: Pic, original = false): string =>
+  `/api/v1/sian/pic?p=${encodeURIComponent(pic.p)}&r=${pic.r}${original ? "&s=o" : ""}`;
 
 const SIDE: Record<View, string> = { fold: "접은", open: "펼친", long: "접은·긴", one: "" };
 const tagOf = (pic: Pic): string => [SIDE[pic.v], pic.dp].filter(Boolean).join(" ");
@@ -118,7 +119,7 @@ function Lightbox({
             </button>
           ))}
         </span>
-        <a href={picUrl(pic.p, true)} target="_blank" rel="noreferrer">
+        <a href={picUrl(pic, true)} target="_blank" rel="noreferrer">
           새 탭
         </a>
         <button type="button" className="schip" onClick={onClose} aria-label="닫기">
@@ -133,7 +134,7 @@ function Lightbox({
           aria-label={full ? "화면에 맞추기" : "원본 크기로"}
           onClick={() => setFull((f) => !f)}
         >
-          <img key={pic.p} src={picUrl(pic.p, true)} alt={tile.name} style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
+          <img key={pic.p} src={picUrl(pic, true)} alt={tile.name} style={{ aspectRatio: `${pic.w} / ${pic.h}` }} />
         </button>
       </div>
     </section>
@@ -314,7 +315,7 @@ function Canvas({ rows, wide }: { rows: Row[]; wide: boolean }): ReactNode {
                             style={{ left: p.x, top: p.y, width: p.w, height: p.h }}
                           >
                             {tagOf(p.pic) ? <i>{tagOf(p.pic)}</i> : null}
-                            <img src={picUrl(p.pic.p)} alt="" loading="lazy" decoding="async" draggable={false} />
+                            <img src={picUrl(p.pic)} alt="" loading="lazy" decoding="async" draggable={false} />
                           </div>
                         ))}
                       </figure>

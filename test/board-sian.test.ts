@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { start, tailnet } from "./board-setup.ts";
@@ -17,7 +17,7 @@ function picture(home: string, rel: string, at = 0): void {
   if (at) utimesSync(path, at / 1000, at / 1000);
 }
 
-type Pic = { p: string; v: string; dp: number | null };
+type Pic = { p: string; r: string; w: number; v: string; dp: number | null };
 type Tile = { name: string; pics: Pic[]; from?: string };
 type Board = { folder: string; date: string; tiles: Tile[] };
 type Row = { key: string; label: string; boards: Board[] };
@@ -106,6 +106,12 @@ test("a picture is served only from inside a 재일 앱 folder: a preview first,
     writeFileSync(join(outside, "secret.png"), PNG);
     symlinkSync(join(outside, "secret.png"), join(home, "out", "sf-star-tab-1222", "link.png"));
     symlinkSync(outside, join(home, "out", "sf-outside-1222"));
+    symlinkSync(
+      join(home, "out", "drawhatha-plan-1222", "a.png"),
+      join(home, "out", "sf-star-tab-1222", "next-door.png"),
+    );
+    symlinkSync(join(home, "out", "gone"), join(home, "out", "sf-broken-1222"));
+    expect((await list(url)).flatMap((r) => r.boards.map((b) => b.folder))).toEqual(["sf-star-tab-1222"]);
 
     const preview = await pic(url, "sf-star-tab-1222/screens/fold360/a.png");
     expect(preview.status).toBe(200);
@@ -121,6 +127,8 @@ test("a picture is served only from inside a 재일 앱 folder: a preview first,
       "sf-star-tab-1222/notes.md",
       "sf-star-tab-1222/link.png",
       "sf-outside-1222/secret.png",
+      "sf-star-tab-1222/next-door.png",
+      "sf-broken-1222/a.png",
       "sf-star-tab-1222//screens/fold360/a.png",
       "/etc/passwd.png",
       "",
@@ -129,4 +137,39 @@ test("a picture is served only from inside a 재일 앱 folder: a preview first,
   } finally {
     rmSync(outside, { recursive: true, force: true });
   }
+});
+
+test("a 12.30 판 rendered in December sorts before a 01.05 one rendered in January, and 지금 앱 is January's", async () => {
+  const { url, home } = start();
+  picture(home, "sf-writing-room-1230/impl/g01.png", Date.UTC(2026, 11, 30, 3));
+  picture(home, "sf-writing-room-0105/impl/g02.png", Date.UTC(2027, 0, 5, 3));
+  picture(home, "sf-drafts-merge-1231/a.png", Date.UTC(2027, 0, 2, 3));
+  const rows = await list(url);
+  expect(rows[1]!.boards.map((b) => b.folder)).toEqual([
+    "sf-writing-room-0105",
+    "sf-drafts-merge-1231",
+    "sf-writing-room-1230",
+  ]);
+  expect(rows[0]!.boards[0]!.tiles.map((t) => t.from)).toEqual(["sf-writing-room-0105"]);
+});
+
+test("a picture rendered again under the same name gets a new version, its new original and one preview", async () => {
+  const { url, home } = start();
+  const rel = "sf-star-tab-1222/screens/fold360/a.png";
+  picture(home, rel, Date.UTC(2026, 11, 22, 1));
+  const first = (await list(url))[0]!.boards[0]!.tiles[0]!.pics[0]!;
+  expect((await pic(url, rel)).status).toBe(200);
+  const wider = await Bun.file(join(home, "out", rel))
+    .image()
+    .resize(3)
+    .png()
+    .bytes();
+  writeFileSync(join(home, "out", rel), wider);
+  utimesSync(join(home, "out", rel), Date.UTC(2026, 11, 22, 2) / 1000, Date.UTC(2026, 11, 22, 2) / 1000);
+  const again = (await list(url))[0]!.boards[0]!.tiles[0]!.pics[0]!;
+  expect(again.r).not.toBe(first.r);
+  expect(again.w).toBe(3);
+  expect(Buffer.from(await (await pic(url, rel, "o")).arrayBuffer()).equals(Buffer.from(wider))).toBe(true);
+  expect((await pic(url, rel)).status).toBe(200);
+  expect(readdirSync(join(home, "board", "sian-thumbs"))).toHaveLength(1);
 });
