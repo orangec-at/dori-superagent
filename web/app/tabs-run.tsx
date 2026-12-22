@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { failed, Html, useJson, useSearch } from "./lib.tsx";
+import { failed, Html, Split, useJson, useSearch } from "./lib.tsx";
 import { follow, say } from "./tabs-talk.tsx";
 
 /**
@@ -12,7 +12,7 @@ import { follow, say } from "./tabs-talk.tsx";
 type Run = { list: string; pane?: string; side?: string };
 
 /** The list beside the open item on a desktop; narrower, the open item alone (its ← goes back), else the list. */
-function Split({ got, open, wide }: { got: Run; open: ReactNode; wide: boolean }): ReactNode {
+function ListOrOpen({ got, open, wide }: { got: Run; open: ReactNode; wide: boolean }): ReactNode {
   if (!wide)
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated; the keyboard reaches the links inside
@@ -20,14 +20,16 @@ function Split({ got, open, wide }: { got: Run; open: ReactNode; wide: boolean }
         {open ?? <Html s={got.list} className="pad" />}
       </div>
     );
-  return (
-    <div className="split drawn talk">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated, as above */}
-      <div className="side" onClick={follow}>
-        <Html s={got.list} />
-      </div>
-      {open ?? <p className="muted pad">왼쪽에서 고르면 여기에 보여요.</p>}
+  const side = (
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated, as above
+    <div className="side" onClick={follow}>
+      <Html s={got.list} />
     </div>
+  );
+  return (
+    <Split className="drawn talk" side={side}>
+      {open ?? <p className="muted pad">왼쪽에서 고르면 여기에 보여요.</p>}
+    </Split>
   );
 }
 
@@ -44,7 +46,7 @@ export function MissionTab({ wide }: { wide: boolean }): ReactNode {
       <Html s={side ?? ""} className="mside" />
     </div>
   ) : null;
-  return <Split got={got.data} open={open} wide={wide} />;
+  return <ListOrOpen got={got.data} open={open} wide={wide} />;
 }
 
 /** 에이전트 and PR: the old tab's list alone; a PR's row opens its lane's conversation on 작업. */
@@ -139,5 +141,5 @@ export function ProjTab({ wide }: { wide: boolean }): ReactNode {
         <Html s={got.data.pane ?? ""} />
       </div>
     ) : null;
-  return <Split got={got.data} open={open} wide={wide} />;
+  return <ListOrOpen got={got.data} open={open} wide={wide} />;
 }

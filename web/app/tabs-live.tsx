@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { failed, Html, useJson, useSearch } from "./lib.tsx";
+import { failed, Html, Split, useJson, useSearch } from "./lib.tsx";
 import { follow, submit } from "./tabs-talk.tsx";
 
 /**
@@ -54,11 +54,8 @@ export function OfficeTab({ wide }: { wide: boolean }): ReactNode {
   );
   if (!wide) return <div className="drawn talk">{main}</div>;
   return (
-    <div className="split drawn talk">
-      <div className="side">
-        <Html s={list} />
-      </div>
+    <Split className="drawn talk" side={<Html s={list} className="side" />}>
       {main}
-    </div>
+    </Split>
   );
 }

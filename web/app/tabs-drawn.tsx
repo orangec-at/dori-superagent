@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { failed, go, Html, useJson, useSearch, useWide } from "./lib.tsx";
+import { failed, go, Html, Split, useJson, useSearch, useWide } from "./lib.tsx";
 import { pathOf } from "./nav.ts";
 
 /**
@@ -24,10 +24,9 @@ export function MapTab({ wide }: { wide: boolean }): ReactNode {
   if (!got || !("data" in got)) return failed(got);
   if (!wide) return <Html s={phone ? got.data.list : got.data.pane} className="pad drawn" />;
   return (
-    <div className="split drawn">
-      <Html s={got.data.list} className="side" />
+    <Split className="drawn" side={<Html s={got.data.list} className="side" />}>
       <Html s={got.data.pane} className="reader pad" />
-    </div>
+    </Split>
   );
 }
 
@@ -120,14 +119,16 @@ export function ChanTab({ wide }: { wide: boolean }): ReactNode {
         {open ?? <Html s={got.data.list} className="pad" />}
       </div>
     );
-  return (
-    <div className="split drawn">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated, as above */}
-      <div className="side" onClick={chanLink}>
-        <Html s={got.data.list} />
-      </div>
-      {open ?? <p className="muted pad">채널을 고르면 메시지가 보여요.</p>}
+  const side = (
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated, as above
+    <div className="side" onClick={chanLink}>
+      <Html s={got.data.list} />
     </div>
+  );
+  return (
+    <Split className="drawn" side={side}>
+      {open ?? <p className="muted pad">채널을 고르면 메시지가 보여요.</p>}
+    </Split>
   );
 }
 
@@ -143,11 +144,16 @@ export function VaultTab({ wide }: { wide: boolean }): ReactNode {
       failed(got)
     );
   // A desktop: the list beside the graph and the open note; narrower, the list alone carries them (its `.vx` part).
+  if (!wide)
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated; the keyboard reaches the links and form inside, whose Enter is a click or submit
+      <div className="drawn" onClick={stay} onSubmit={stay}>
+        <Html s={got.data.list} className="pad" />
+      </div>
+    );
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated; the keyboard reaches the links and form inside, whose Enter is a click or submit
-    <div className={wide ? "split drawn" : "drawn"} onClick={stay} onSubmit={stay}>
-      <Html s={got.data.list} className={wide ? "list side" : "pad"} />
-      {wide ? <Html s={got.data.pane} className="reader" /> : null}
-    </div>
+    <Split className="drawn" onClick={stay} onSubmit={stay} side={<Html s={got.data.list} className="list side" />}>
+      <Html s={got.data.pane} className="reader" />
+    </Split>
   );
 }

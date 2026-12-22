@@ -238,10 +238,28 @@ header.top {
   text-align: center;
   color: var(--muted);
 }
+/* A list-beside-pane tab fills what the shell's content box has left under the page bar, and only its two panes scroll:
+   each list stays in place, as tall as the box, so its last row is never under the window's edge. 100dvh would count
+   the top bar and the page bar twice and run past the box. */
+.astryx-layout-content:has(> .split) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.astryx-layout-content > .pbar2 {
+  flex: none;
+}
 .split {
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  min-height: 100dvh;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.split > * {
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
 }
 .dlist {
   display: flex;
@@ -251,10 +269,6 @@ header.top {
 }
 .split > .dlist {
   border-right: 1px solid var(--line);
-  max-height: 100dvh;
-  overflow-y: auto;
-  position: sticky;
-  top: 0;
 }
 .drow {
   text-decoration: none;
@@ -294,28 +308,9 @@ header.top {
 .reader {
   min-width: 0;
 }
-/* The 문서 tab fills the shell's content box and only its reader scrolls: the list stays in place, as tall as the box,
-   so its last row is never under the window's edge. Folded, the list is gone and the reader takes the width. */
-.astryx-layout-content:has(> .split.docs) {
-  overflow: hidden;
-}
-.split.docs {
-  height: 100%;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
-}
-.split.docs.folded {
+/* A folded list (the 문서 tab's): the list is gone and the pane takes the width. */
+.split.one {
   grid-template-columns: minmax(0, 1fr);
-}
-.split.docs > .dlist {
-  position: static;
-  height: 100%;
-  max-height: none;
-  box-sizing: border-box;
-}
-.split.docs > .reader {
-  height: 100%;
-  overflow-y: auto;
 }
 .split.docs .md.hd {
   padding-top: 12px;
@@ -346,10 +341,6 @@ header.top {
 /* The 연결 and 옵시디언 tabs draw the old board's HTML: the few shared old-board rules it leans on, kept inside it. */
 .split > .side {
   border-right: 1px solid var(--line);
-  max-height: 100dvh;
-  overflow-y: auto;
-  position: sticky;
-  top: 0;
   padding: 10px 6px;
 }
 .drawn .rec-h {

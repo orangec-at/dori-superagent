@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { failed, go, Html, useJson, useSearch } from "./lib.tsx";
+import { failed, go, Html, Split, useJson, useSearch } from "./lib.tsx";
 import { appHref, pathOf } from "./nav.ts";
 
 /**
@@ -280,13 +280,15 @@ export function WorkTab({ wide }: { wide: boolean }): ReactNode {
         <Html s={got.data.list} className="pad" />
       </div>
     );
-  return (
-    <div className="split drawn talk">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated, as above */}
-      <div className="side" onClick={follow}>
-        <Html s={got.data.list} />
-      </div>
-      {c ? <Conversation c={c} f={f} wide /> : null}
+  const side = (
+    // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated, as above
+    <div className="side" onClick={follow}>
+      <Html s={got.data.list} />
     </div>
+  );
+  return (
+    <Split className="drawn talk" side={side}>
+      {c ? <Conversation c={c} f={f} wide /> : null}
+    </Split>
   );
 }

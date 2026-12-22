@@ -1,5 +1,5 @@
 import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { failed, go, Html, useJson, useSearch, useWide } from "./lib.tsx";
+import { failed, go, Html, Split, useJson, useSearch, useWide } from "./lib.tsx";
 import { appHref } from "./nav.ts";
 import { follow, say } from "./tabs-talk.tsx";
 
@@ -111,10 +111,9 @@ export function CoupasTab({ wide }: { wide: boolean }): ReactNode {
       </div>
     );
   return (
-    <div className="split drawn talk" {...on}>
-      <Html s={got.data.list} className="side" />
+    <Split className="drawn talk" {...on} side={<Html s={got.data.list} className="side" />}>
       <Html s={got.data.pane} className="reader pad" />
-    </div>
+    </Split>
   );
 }
 
@@ -142,11 +141,22 @@ export function IdeasTab({ wide }: { wide: boolean }): ReactNode {
     setN((x) => x + 1);
   }
   if (!got || !("data" in got)) return failed(got);
+  if (wide)
+    return (
+      <Split
+        className="drawn talk"
+        onClick={follow}
+        onSubmit={(e) => void add(e)}
+        side={<Html s={got.data.list} className="side" />}
+      >
+        <Html s={got.data.pane} className="reader pad" />
+      </Split>
+    );
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated; the keyboard reaches the links and forms inside
-    <div className={wide ? "split drawn talk" : "pad drawn talk"} onClick={follow} onSubmit={(e) => void add(e)}>
-      <Html s={got.data.list} className={wide ? "side" : undefined} />
-      <Html s={got.data.pane} className={wide ? "reader pad" : undefined} />
+    <div className="pad drawn talk" onClick={follow} onSubmit={(e) => void add(e)}>
+      <Html s={got.data.list} />
+      <Html s={got.data.pane} />
     </div>
   );
 }
@@ -298,12 +308,23 @@ export function PlanTab({ wide }: { wide: boolean }): ReactNode {
     void plan(bodyOf(f, (e.nativeEvent as SubmitEvent).submitter), f.closest(".ple, td, .plq, form") ?? f);
   }
   if (!got || !("data" in got)) return failed(got);
-  const list = <Html s={got.data.list} className={wide ? "side" : undefined} />;
+  if (wide)
+    return (
+      <Split
+        ref={setRoot}
+        className="drawn talk"
+        onClick={follow}
+        onSubmit={send}
+        side={<Html s={got.data.list} className="side" />}
+      >
+        <Html s={got.data.pane} className="reader pad" />
+      </Split>
+    );
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegated; the keyboard reaches the links and forms inside
-    <div ref={setRoot} className={wide ? "split drawn talk" : "pad drawn talk"} onClick={follow} onSubmit={send}>
-      {list}
-      <Html s={got.data.pane} className={wide ? "reader pad" : undefined} />
+    <div ref={setRoot} className="pad drawn talk" onClick={follow} onSubmit={send}>
+      <Html s={got.data.list} />
+      <Html s={got.data.pane} />
     </div>
   );
 }
