@@ -77,8 +77,21 @@ function useInstall(): { shown: boolean; steps: boolean; press: () => void } {
   return { shown, steps, press };
 }
 
-/** The top bar: brand, where the page is (묶음 › 탭), the KST time, the theme and 앱으로 설치; a phone's menu button. */
-export function TopBar({ route, onMenu }: { route: Route; onMenu?: () => void }): ReactNode {
+/**
+ * The top bar: brand, where the page is (묶음 › 탭, and › the open item's `title`), the KST time, the theme and 앱으로 설치;
+ * a phone's menu button. `lead` sits at the left end, in one place whatever is folded.
+ */
+export function TopBar({
+  route,
+  onMenu,
+  lead,
+  title,
+}: {
+  route: Route;
+  onMenu?: () => void;
+  lead?: ReactNode;
+  title?: string;
+}): ReactNode {
   const [theme, nextTheme] = useTheme();
   const install = useInstall();
   const now = useClock();
@@ -87,6 +100,7 @@ export function TopBar({ route, onMenu }: { route: Route; onMenu?: () => void })
   return (
     <>
       <header className="top">
+        {lead}
         {onMenu ? (
           <button type="button" className="ib" aria-label="보드 탐색 열기" onClick={onMenu}>
             <Icon name="menu" />
@@ -102,7 +116,15 @@ export function TopBar({ route, onMenu }: { route: Route; onMenu?: () => void })
           {onMenu ? null : (
             <>
               <span aria-hidden="true">›</span>
-              <b>{tab}</b>
+              {title ? (
+                <>
+                  <span>{tab}</span>
+                  <span aria-hidden="true">›</span>
+                  <b className="ctitle">{title}</b>
+                </>
+              ) : (
+                <b>{tab}</b>
+              )}
             </>
           )}
         </nav>
