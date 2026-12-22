@@ -11,6 +11,7 @@ import { LiveTab, OfficeTab } from "./tabs-live.tsx";
 import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
 import { BacklogTab, CoupasTab, IdeasTab, PlanTab, SheetsTab } from "./tabs-pile.tsx";
 import { ListTab, MissionTab, ProjTab } from "./tabs-run.tsx";
+import { SianTab } from "./tabs-sian.tsx";
 import { AsksTab, WorkTab } from "./tabs-talk.tsx";
 
 type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
@@ -191,6 +192,7 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
 
 function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   if (route.tab === "docs") return <DocsTab route={route} wide={wide} />;
+  if (route.tab === "sian") return <SianTab wide={wide} />;
   if (route.tab === "ledger") return <LedgerTab route={route} />;
   if (route.tab === "machines") return <MachinesTab />;
   if (route.tab === "timeline") return <TimelineTab />;

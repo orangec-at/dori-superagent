@@ -1,6 +1,6 @@
 import { pileApi } from "./board-app-pile.ts";
 export { appSent } from "./board-app-pile.ts";
-import { tabApi } from "./board-app-tabs.ts";
+import { sianApi, tabApi } from "./board-app-tabs.ts";
 import { COUPAS_STYLE } from "./board-coupas-html.ts";
 import { IDEAS_STYLE } from "./board-ideas-html.ts";
 import { SHEETS_STYLE } from "./board-sheets-html.ts";
@@ -216,8 +216,8 @@ export function openedPost(home: string, now: number, form: URLSearchParams): Re
 }
 
 /**
- * The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`), the file tabs (board-app-tabs.ts) and the drawn
- * ones; 지금 and 사무실 read the bots through `office` as `/` does.
+ * The 문서 list (`/api/v1/docs?p=`), one document (`/api/v1/docs/<id>`), the file tabs and 시안판 (board-app-tabs.ts) and
+ * the drawn ones; 지금 and 사무실 read the bots through `office` as `/` does.
  */
 export async function appApi(
   store: Store,
@@ -230,6 +230,7 @@ export async function appApi(
   const on = url.pathname === "/api/v1/live" ? "live" : url.pathname === "/api/v1/office" ? "office" : "";
   const live = on ? await tabLive(on, store, r.now, r.office) : null;
   const x: AppReads = { ...r, live, state, thread: (c) => threadOf(store, state(), c) };
+  if (url.pathname.startsWith("/api/v1/sian")) return sianApi(home, url);
   const tab = tabApi(home, url.pathname, x.now) ?? pileApi(home, url, x) ?? drawnApi(home, url, x);
   if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
   if (url.pathname === "/api/v1/docs") {

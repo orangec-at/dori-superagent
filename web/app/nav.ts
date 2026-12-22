@@ -38,6 +38,7 @@ export const GROUPS = [
     label: "기록",
     tabs: [
       ["docs", "문서"],
+      ["sian", "시안판"],
       ["ledger", "장부"],
       ["timeline", "드로우하타 일정"],
       ["map", "연결"],
