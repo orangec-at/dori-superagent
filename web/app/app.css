@@ -31,10 +31,11 @@ button {
 #root {
   min-height: 100dvh;
 }
+/* The side column fills the shell's panel, which already stops under the top bar: 100dvh would run past it. */
 .double {
   display: flex;
   height: 100%;
-  min-height: 100dvh;
+  min-height: 100%;
 }
 .rail {
   flex: none;
@@ -126,6 +127,10 @@ header.top {
 }
 .crumbs b {
   color: var(--text);
+}
+.crumbs .ctitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .clock {
   color: var(--muted);
@@ -288,6 +293,55 @@ header.top {
 }
 .reader {
   min-width: 0;
+}
+/* The 문서 tab fills the shell's content box and only its reader scrolls: the list stays in place, as tall as the box,
+   so its last row is never under the window's edge. Folded, the list is gone and the reader takes the width. */
+.astryx-layout-content:has(> .split.docs) {
+  overflow: hidden;
+}
+.split.docs {
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.split.docs.folded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.split.docs > .dlist {
+  position: static;
+  height: 100%;
+  max-height: none;
+  box-sizing: border-box;
+}
+.split.docs > .reader {
+  height: 100%;
+  overflow-y: auto;
+}
+.split.docs .md.hd {
+  padding-top: 12px;
+}
+/* The page's title block shows only where the top bar has no room for the title (a phone), and there in one line. */
+.titled .dhead {
+  display: none;
+}
+.phone .dhead {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+.phone .dhead h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone .dsum,
+.phone .dmeta {
+  display: none;
+}
+.phone .md.hd {
+  padding-top: 12px;
 }
 /* The 연결 and 옵시디언 tabs draw the old board's HTML: the few shared old-board rules it leans on, kept inside it. */
 .split > .side {

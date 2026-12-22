@@ -1,10 +1,10 @@
 import "./app.css";
-import { AppShell, BottomSheet, Button, SideNav, SideNavItem } from "@astryxdesign/core";
+import { AppShell, BottomSheet, Button, IconButton, SideNav, SideNavItem } from "@astryxdesign/core";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { TopBar } from "./chrome.tsx";
 import { Icon, tabIcon } from "./icons.tsx";
-import { failed, go, useJson, useWide } from "./lib.tsx";
+import { failed, go, type Loaded, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
 import { ChanTab, MapTab, VaultTab } from "./tabs-drawn.tsx";
 import { LiveTab, OfficeTab } from "./tabs-live.tsx";
@@ -53,8 +53,11 @@ function loadScripts(srcs: string[]): Promise<void> {
   );
 }
 
-/** The rail: one icon per group; `labeled` (the phone's sheet) puts the group's name under it. */
-function Rail({ open, labeled = false }: { open: Group; labeled?: boolean }): ReactNode {
+/**
+ * The rail: one icon per group; `labeled` (the phone's sheet) puts the group's name under it. The open group's icon
+ * pressed again calls `onAgain` (the tab list folds or comes back), as an editor's activity bar does.
+ */
+function Rail({ open, labeled = false, onAgain }: { open: Group; labeled?: boolean; onAgain?: () => void }): ReactNode {
   return (
     <nav className={labeled ? "rail labeled" : "rail"} aria-label="묶음">
       {GROUPS.map((g) => (
@@ -65,7 +68,7 @@ function Rail({ open, labeled = false }: { open: Group; labeled?: boolean }): Re
           aria-current={g === open ? "page" : undefined}
           aria-label={g.label}
           title={g.label}
-          onClick={() => go(pathOf(g.key, g.tabs[0][0]))}
+          onClick={() => (g === open && onAgain ? onAgain() : go(pathOf(g.key, g.tabs[0][0])))}
         >
           <Icon name={g.key} size={labeled ? 20 : 22} />
           {labeled ? <small>{g.label}</small> : null}
@@ -90,7 +93,7 @@ function TabList({ route, onPick }: { route: Route; onPick?: () => void }): Reac
   ));
 }
 
-/** The tab list folds away whole (0px): the page's own bar then holds the button that brings it back. */
+/** The tab list folds away whole (0px): the page's own bar, or the open group's rail icon, brings it back. */
 const FOLD_KEY = "board-app-nav";
 function useFold(wide: boolean): [boolean, (f: boolean) => void] {
   const [saved, setSaved] = useState(() => localStorage.getItem(FOLD_KEY));
@@ -100,6 +103,31 @@ function useFold(wide: boolean): [boolean, (f: boolean) => void] {
   };
   // A fold (768..1023px) starts with the list folded until the operator chose; a desktop starts with it open.
   return [saved === null ? !wide : saved === "1", set];
+}
+
+/**
+ * The 문서 tab's document list folds away too, from the button at the top bar's left end or the `[` key (as Linear and
+ * Notion do), while `keys` is on; the choice is kept like the tab list's.
+ */
+const DOC_FOLD_KEY = "board-app-docs";
+const flipDocFold = (f: boolean): boolean => {
+  localStorage.setItem(DOC_FOLD_KEY, f ? "0" : "1");
+  return !f;
+};
+function useDocFold(keys: boolean): [boolean, () => void] {
+  const [folded, setFolded] = useState(() => localStorage.getItem(DOC_FOLD_KEY) === "1");
+  useEffect(() => {
+    if (!keys) return;
+    const key = (e: KeyboardEvent): void => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || t?.closest("input, textarea, [contenteditable]"))
+        return;
+      setFolded(flipDocFold);
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [keys]);
+  return [folded, () => setFolded(flipDocFold)];
 }
 
 function TabsNav({ route, onFold }: { route: Route; onFold: () => void }): ReactNode {
@@ -119,9 +147,15 @@ function TabsNav({ route, onFold }: { route: Route; onFold: () => void }): React
   );
 }
 
-function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
+/**
+ * What the shell hands the 문서 tab: the open document (read once, its title also shown in the top bar's path when
+ * `titled`, so the page drops its own title block) and whether the list is folded.
+ */
+type DocsView = { open: Loaded<DocOpen>; titled: boolean; folded: boolean };
+
+function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: DocsView }): ReactNode {
   const docs = useJson<DocList>("/api/v1/docs");
-  const open = useJson<DocOpen>(route.item ? `/api/v1/docs/${encodeURIComponent(route.item)}` : null);
+  const { open, titled, folded } = view;
   const doc = open && "data" in open ? open.data : null;
   const article = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -156,10 +190,12 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
     failed(open)
   ) : "frame" in doc ? (
     <article className="md hd">
-      <header className="dhead">
-        <h1>{doc.title}</h1>
-        {doc.summary ? <p className="dsum">{doc.summary}</p> : null}
-      </header>
+      {titled ? null : (
+        <header className="dhead">
+          <h1>{doc.title}</h1>
+          {doc.summary ? <p className="dsum">{doc.summary}</p> : null}
+        </header>
+      )}
       <iframe
         className="hframe"
         // The same sandbox as the 문서 tab's frame (src/doc-frame.ts DOC_SANDBOX): a link may open a new tab.
@@ -172,7 +208,7 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
   ) : (
     // The article is the 문서 tab's own HTML from the server (board-docs-html.ts docArticle), escaped there.
     // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped markdown article
-    <div ref={article} dangerouslySetInnerHTML={{ __html: doc.html }} />
+    <div ref={article} className={titled ? "titled" : undefined} dangerouslySetInnerHTML={{ __html: doc.html }} />
   );
   if (!wide && route.item)
     return (
@@ -183,15 +219,15 @@ function DocsTab({ route, wide }: { route: Route; wide: boolean }): ReactNode {
     );
   if (!wide) return list;
   return (
-    <div className="split">
-      {list}
+    <div className={folded ? "split docs folded" : "split docs"}>
+      {folded ? null : list}
       <div className="reader">{body}</div>
     </div>
   );
 }
 
-function Body({ route, wide }: { route: Route; wide: boolean }): ReactNode {
-  if (route.tab === "docs") return <DocsTab route={route} wide={wide} />;
+function Body({ route, wide, docs }: { route: Route; wide: boolean; docs: DocsView }): ReactNode {
+  if (route.tab === "docs") return <DocsTab route={route} wide={wide} view={docs} />;
   if (route.tab === "sian") return <SianTab wide={wide} />;
   if (route.tab === "ledger") return <LedgerTab route={route} />;
   if (route.tab === "machines") return <MachinesTab />;
@@ -242,13 +278,19 @@ function App(): ReactNode {
   const wide = useWide("(min-width: 1024px)");
   const [folded, setFolded] = useFold(wide);
   const [sheet, setSheet] = useState(false);
+  const split = route.tab === "docs" && wide;
+  const [docFolded, toggleDocs] = useDocFold(split);
+  const open = useJson<DocOpen>(
+    route.tab === "docs" && route.item ? `/api/v1/docs/${encodeURIComponent(route.item)}` : null,
+  );
+  const docs: DocsView = { open, titled: !phone, folded: docFolded };
   if (phone)
     return (
       <div className="phone">
         <TopBar route={route} onMenu={() => setSheet(true)} />
         <PageBar route={route} folded={false} onUnfold={() => setSheet(true)} />
         <main>
-          <Body route={route} wide={false} />
+          <Body route={route} wide={false} docs={docs} />
         </main>
         <BottomSheet label="보드 탐색" isOpen={sheet} onOpenChange={setSheet}>
           <div className="sheetnav">
@@ -266,16 +308,34 @@ function App(): ReactNode {
       variant="section"
       mobileNav={false}
       contentPadding={0}
-      topNav={<TopBar route={route} />}
+      topNav={
+        <TopBar
+          route={route}
+          {...(open && "data" in open ? { title: open.data.title } : {})}
+          {...(split
+            ? {
+                lead: (
+                  <IconButton
+                    label={docFolded ? "문서 목록 펼치기" : "문서 목록 접기"}
+                    tooltip={`${docFolded ? "문서 목록 펼치기" : "문서 목록 접기"} [`}
+                    icon={<Icon name={docFolded ? "unfold" : "fold"} size={20} />}
+                    variant="ghost"
+                    onClick={toggleDocs}
+                  />
+                ),
+              }
+            : {})}
+        />
+      }
       sideNav={
         <div className="double">
-          <Rail open={route.group} />
+          <Rail open={route.group} onAgain={() => setFolded(!folded)} />
           {folded ? null : <TabsNav route={route} onFold={() => setFolded(true)} />}
         </div>
       }
     >
-      <PageBar route={route} folded={folded} onUnfold={() => setFolded(false)} />
-      <Body route={route} wide={wide} />
+      {route.tab === "docs" ? null : <PageBar route={route} folded={folded} onUnfold={() => setFolded(false)} />}
+      <Body route={route} wide={wide} docs={docs} />
     </AppShell>
   );
 }
