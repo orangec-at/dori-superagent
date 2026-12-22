@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { createRoot } from "react-dom/client";
 import { TopBar } from "./chrome.tsx";
 import { Icon, tabIcon } from "./icons.tsx";
-import { failed, go, type Loaded, useJson, useWide } from "./lib.tsx";
+import { failed, go, type Loaded, Split, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
 import { ChanTab, MapTab, VaultTab } from "./tabs-drawn.tsx";
 import { LiveTab, OfficeTab } from "./tabs-live.tsx";
@@ -219,10 +219,9 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
     );
   if (!wide) return list;
   return (
-    <div className={folded ? "split docs folded" : "split docs"}>
-      {folded ? null : list}
+    <Split className="docs" side={folded ? null : list}>
       <div className="reader">{body}</div>
-    </div>
+    </Split>
   );
 }
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /** Moves the /app router: the URL is the one source of what is open. */
 export function go(path: string): void {
@@ -21,6 +21,26 @@ export function Html({ s, className }: { s: string; className?: string | undefin
   return (
     // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped tab HTML (see above)
     <div className={className} dangerouslySetInnerHTML={{ __html: s }} />
+  );
+}
+
+/**
+ * A list beside its pane: the one layout every wide tab with a list uses, the 문서 tab's too. It fills what the shell's
+ * content box leaves under the page bar and sets no height of its own (app.css `.split`). The content box does not
+ * scroll; the list and the pane each scroll on their own, so wherever the pointer is, exactly one box moves. Without a
+ * `side` (a folded list) the pane takes the width.
+ */
+export function Split({
+  side,
+  children,
+  className,
+  ...div
+}: ComponentProps<"div"> & { side: ReactNode; className: string }): ReactNode {
+  return (
+    <div className={`${side == null ? "split one" : "split"} ${className}`} {...div}>
+      {side}
+      {children}
+    </div>
   );
 }
 
