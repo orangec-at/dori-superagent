@@ -5,12 +5,14 @@ import { isDocId, readDoc } from "./docs.ts";
 /**
  * The 문서 tab's pins: DORI_HOME/docs/.pins.json, `{rev, ids}` with the pinned ids in the order they were pinned (the
  * first pinned on top). Kept apart from the documents, so a new version of an id (`dori doc add`) keeps its pin; a pin
- * whose document is gone is left out of the list and dropped at the next change. `rev` counts the changes: a change
+ * whose document is gone is left out of the list. A change never drops it: `dori doc add` has the old version moved
+ * away for a moment before the new one lands, and a pin read then must not be lost. `rev` counts the changes: a change
  * made against another one is refused, so two pages cannot undo each other's pins unseen. A file that cannot be read
  * (not JSON, another shape, a read error other than its absence) is never taken for "no pins": no change is written over it.
  */
 export type Pins = { rev: number; ids: string[] };
-export type PinRefusal = { status: 404 | 409; code: "missing" | "stale" | "unreadable"; why: string };
+/** 404 no such document, 409 pins changed since `rev`, 423 a pins file that cannot be read (no 5xx: Cloudflare would replace it). */
+export type PinRefusal = { status: 404 | 409 | 423; code: "missing" | "stale" | "unreadable"; why: string };
 
 const file = (home: string): string => join(home, "docs", ".pins.json");
 
@@ -30,10 +32,10 @@ export function readPins(home: string): Pins | null {
 /** Pins (`on`) or unpins the document as of `rev`; a new pin goes under the others, a pinned one keeps its place. */
 export function setPin(home: string, id: string, on: boolean, rev: number): Pins | PinRefusal {
   const was = readPins(home);
-  if (!was) return { status: 409, code: "unreadable", why: "docs/.pins.json cannot be read: fix or remove it" };
+  if (!was) return { status: 423, code: "unreadable", why: "docs/.pins.json cannot be read: fix or remove it" };
   if (rev !== was.rev) return { status: 409, code: "stale", why: "the pins changed on another page: reload the board" };
   if (on && !readDoc(home, id)) return { status: 404, code: "missing", why: "no such document" };
-  const ids = was.ids.filter((x) => (on || x !== id) && readDoc(home, x) !== null);
+  const ids = was.ids.filter((x) => on || x !== id);
   if (on && !ids.includes(id)) ids.push(id);
   const next = { rev: was.rev + 1, ids };
   mkdirSync(join(home, "docs"), { recursive: true });

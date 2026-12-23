@@ -157,7 +157,10 @@ type DocsView = { open: Loaded<DocOpen>; titled: boolean; folded: boolean };
 function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: DocsView }): ReactNode {
   const [again, setAgain] = useState(0);
   const docs = useJson<DocList>("/api/v1/docs", 0, again);
-  const data = docs && "data" in docs ? docs.data : null;
+  // A read again after a pin that fails (no network) keeps the last list on screen, with its pins to press again.
+  const last = useRef<DocList | null>(null);
+  if (docs && "data" in docs) last.current = docs.data;
+  const data = last.current;
   const { open, titled, folded } = view;
   const doc = open && "data" in open ? open.data : null;
   const article = useRef<HTMLDivElement>(null);
@@ -176,7 +179,9 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
         ? ""
         : r?.status === 409
           ? "고정이 그사이 바뀌었어요. 지금 상태를 다시 읽었어요."
-          : "고정을 바꾸지 못했어요. 다시 눌러 주세요.",
+          : r?.status === 423
+            ? "고정 목록 파일을 읽을 수 없어 바꾸지 못했어요. 도리에게 알려 주세요."
+            : "고정을 바꾸지 못했어요. 다시 눌러 주세요.",
     );
     setAgain((n) => n + 1);
   };
@@ -217,9 +222,9 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
   const pinned = data?.list.filter((d) => d.pinned) ?? [];
   const list = (
     <div className="dlist">
+      {notice}
       {data ? (
         <>
-          {notice}
           {pinned.length ? (
             <>
               <span className="dd dpinh">

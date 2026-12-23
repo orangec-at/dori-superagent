@@ -36,7 +36,7 @@ test("pins are kept in pin order above the rest, and unpinning puts a document b
   expect(ids(h)).toEqual([C, B, A]);
 });
 
-test("a new version of a pinned document keeps its pin; a deleted one drops out quietly", () => {
+test("a new version of a pinned document keeps its pin; a deleted one drops out of the list, its pin kept for a re-add", () => {
   const h = home();
   setPin(h, A, true, 0);
   setPin(h, B, true, 1);
@@ -44,7 +44,10 @@ test("a new version of a pinned document keeps its pin; a deleted one drops out 
   expect(ids(h)).toEqual([A, B, C]);
   rmSync(join(h, "docs", `${B}.md`));
   expect(ids(h)).toEqual([A, C]);
-  expect(setPin(h, C, true, 2)).toEqual({ rev: 3, ids: [A, C] });
+  expect(setPin(h, C, true, 2)).toEqual({ rev: 3, ids: [A, B, C] });
+  expect(ids(h)).toEqual([A, C]);
+  addDoc(h, "# 돌아옴", { title: "돌아옴", name: "b.md", id: B }, NOW + 20);
+  expect(ids(h)).toEqual([A, B, C]);
 });
 
 test("a change against stale pins is 409 and an unknown document 404, the file unchanged", () => {
@@ -61,7 +64,7 @@ test("an unreadable pins file is not taken for no pins: every change is refused 
   for (const bad of ['{"rev":2,"ids":["2026-12-01-a"', '{"ids":[]}']) {
     writeFileSync(file, bad);
     expect(readPins(h)).toBeNull();
-    for (const rev of [0, -1, 2]) expect(setPin(h, B, true, rev)).toMatchObject({ status: 409, code: "unreadable" });
+    for (const rev of [0, -1, 2]) expect(setPin(h, B, true, rev)).toMatchObject({ status: 423, code: "unreadable" });
     expect(readFileSync(file, "utf8")).toBe(bad);
   }
 });
