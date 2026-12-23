@@ -99,6 +99,7 @@ header.top {
   background: var(--bg);
 }
 .logo {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -137,29 +138,11 @@ header.top {
   font-size: 13px;
   white-space: nowrap;
 }
-.ins2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.steps {
-  margin: 0;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 13.5px;
-  text-align: right;
+/* The open document's buttons in the top bar (목록, 고정), as tall as the bar's own. */
+header.top .hb {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
 }
 .snh {
   display: flex;
@@ -306,7 +289,7 @@ header.top {
   overflow: hidden;
 }
 /* A row's pin: shown on a pinned row, and on a desktop under the pointer or the keyboard (opacity, so a hidden pin
-   still takes the focus); a narrow touch screen pins from the open document's bar (.dbar) and cannot press a hidden one. */
+   still takes the focus); a narrow touch screen pins from the top bar of the open document and cannot press a hidden one. */
 .dpin {
   position: relative;
   display: flex;
@@ -359,10 +342,19 @@ header.top {
 .pinnote {
   margin: 4px 12px;
 }
-.dbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* Under the top bar (pin-note.ts): a fold scrolls the box below the bar, a phone the whole page. */
+.pinnote.stuck {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.phone .pinnote.stuck {
+  top: max(56px, calc(41px + env(safe-area-inset-top)));
+  margin: 0 -4px;
 }
 .reader {
   min-width: 0;
@@ -371,31 +363,12 @@ header.top {
 .split.one {
   grid-template-columns: minmax(0, 1fr);
 }
-.split.docs .md.hd {
+#root .md.hd {
   padding-top: 12px;
 }
-/* The page's title block shows only where the top bar has no room for the title (a phone), and there in one line. */
+/* The top bar shows the open document's title, so the page's own title block is left out. */
 .titled .dhead {
   display: none;
-}
-.phone .dhead {
-  margin: 0 0 8px;
-  padding: 0;
-  border: 0;
-}
-.phone .dhead h1 {
-  margin: 0;
-  overflow: hidden;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.phone .dsum,
-.phone .dmeta {
-  display: none;
-}
-.phone .md.hd {
-  padding-top: 12px;
 }
 /* The 연결 and 옵시디언 tabs draw the old board's HTML: the few shared old-board rules it leans on, kept inside it. */
 .split > .side {
@@ -664,17 +637,11 @@ header.top {
 .phone .cd {
   display: none;
 }
-.phone .crumbs {
+.phone .crumbs:not(.only) {
   flex: none;
 }
 .phone .brand {
   font-size: 16px;
-}
-.phone .ins2 span {
-  display: none;
-}
-.phone .ins2 {
-  padding: 0 10px;
 }
 .phone main {
   padding: 0 4px 40px;

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { addDoc } from "../src/docs.ts";
 import { readPins } from "../src/doc-pins.ts";
+import { pinNote, pinNoteClass } from "../web/app/pin-note.ts";
 import { NOW, post, start, tailnet } from "./board-setup.ts";
 
 const MD = "2026-11-13-plan";
@@ -86,6 +87,26 @@ test("POST /api/v1/docs/pin from an allowed device puts the document first; anot
     [MD, false],
   ]);
   expect(after.rev).toBe(1);
+});
+
+test("a refused pin says why, and over an open document its note sticks under the top bar however far it is scrolled", async () => {
+  expect(new Set([409, 423, 0].map(pinNote)).size).toBe(3);
+  expect(pinNoteClass(false, MD).split(" ")).toContain("stuck");
+  for (const [beside, item] of [
+    [true, MD],
+    [true, null],
+    [false, null],
+  ] as const)
+    expect(pinNoteClass(beside, item).split(" ")).not.toContain("stuck");
+  const { url } = start();
+  const html = await (await fetch(`${url}/app/log/docs/${MD}`)).text();
+  const href = /<link rel="stylesheet" href="(\/app\/main-[a-z0-9]+\.css)">/.exec(html)?.[1];
+  const css = await (await fetch(`${url}${href}`)).text();
+  const rule = (selector: string) => css.split("}").find((r) => r.startsWith(`${selector}{`)) ?? "";
+  expect(rule(".pinnote.stuck")).toMatch(/[{;]position:sticky(;|$)/);
+  expect(rule(".pinnote.stuck")).toMatch(/[{;]top:0(;|$)/);
+  // A phone scrolls the whole page under its sticky bar, so there the note stops at the bar's height.
+  expect(rule(".phone .pinnote.stuck")).toMatch(/[{;]top:max\(56px,/);
 });
 
 test("an unknown document or /api/v1 path is 404, not another tab's data", async () => {
