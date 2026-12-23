@@ -149,30 +149,32 @@ function TabsNav({ route, onFold }: { route: Route; onFold: () => void }): React
 }
 
 /**
- * What the shell hands the 문서 tab: the open document (read once, its title also shown in the top bar's path when
- * `titled`, so the page drops its own title block) and whether the list is folded.
+ * The 문서 tab's list and its pins, held by the shell while that tab is open (`on`): the rows and the top bar's pin
+ * button work on the same one. `got` is the last read, `data` the last list that arrived.
  */
-type DocsView = { open: Loaded<DocOpen>; titled: boolean; folded: boolean };
-
-function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: DocsView }): ReactNode {
+type DocPins = {
+  got: Loaded<DocList>;
+  data: DocList | null;
+  note: string;
+  pin: (id: string, on: boolean) => Promise<void>;
+};
+function useDocPins(on: boolean): DocPins {
   const [again, setAgain] = useState(0);
-  const docs = useJson<DocList>("/api/v1/docs", 0, again);
+  const got = useJson<DocList>(on ? "/api/v1/docs" : null, 0, again);
   // A read again after a pin that fails (no network) keeps the last list on screen, with its pins to press again.
   const last = useRef<DocList | null>(null);
-  if (docs && "data" in docs) last.current = docs.data;
+  if (!on) last.current = null;
+  else if (got && "data" in got) last.current = got.data;
   const data = last.current;
-  const { open, titled, folded } = view;
-  const doc = open && "data" in open ? open.data : null;
-  const article = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
-  }, [doc]);
   // A pin or its undo, then the list read again (a fresh token and the pins as they are now); a refusal or no network
-  // says so above the list, and the same press can be tried again.
+  // says so above the list or the open document, and the same press can be tried again.
   const [note, setNote] = useState("");
-  const pin = async (id: string, on: boolean): Promise<void> => {
+  useEffect(() => {
+    if (!on) setNote("");
+  }, [on]);
+  const pin = async (id: string, pinned: boolean): Promise<void> => {
     if (!data) return;
-    const body = new URLSearchParams({ csrf: data.csrf, id, on: on ? "1" : "0", rev: String(data.rev) });
+    const body = new URLSearchParams({ csrf: data.csrf, id, on: pinned ? "1" : "0", rev: String(data.rev) });
     const r = await fetch("/api/v1/docs/pin", { method: "POST", body, cache: "no-store" }).catch(() => null);
     setNote(
       r?.ok
@@ -185,6 +187,48 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
     );
     setAgain((n) => n + 1);
   };
+  return { got, data, note, pin };
+}
+
+/**
+ * Where the list is not beside the document (a phone, a fold), the open document's two buttons in the top bar: ← 목록 at
+ * its left end and the pin at its right end (a row shows the pin only once it is pinned). A phone has room for the icons.
+ */
+function docButtons(id: string, { data, pin }: DocPins, phone: boolean): { lead: ReactNode; tail: ReactNode } {
+  const back = (): void => go(pathOf("log", "docs"));
+  const here = data?.list.find((d) => d.id === id);
+  const pinIcon = <Icon name="pin" size={phone ? 20 : 16} filled={Boolean(here?.pinned)} />;
+  const pinLabel = here?.pinned ? "고정됨" : "고정";
+  const flip = (): Promise<void> | undefined => here && pin(id, !here.pinned);
+  if (phone)
+    return {
+      lead: <IconButton className="hb" label="목록" icon={<Icon name="back" />} variant="ghost" onClick={back} />,
+      tail: here ? (
+        <IconButton className="hb" label={pinLabel} icon={pinIcon} variant="ghost" clickAction={flip} />
+      ) : null,
+    };
+  return {
+    lead: <Button className="hb" label="← 목록" variant="secondary" onClick={back} />,
+    tail: here ? (
+      <Button className="hb" label={pinLabel} icon={pinIcon} variant="secondary" clickAction={flip} />
+    ) : null,
+  };
+}
+
+/**
+ * What the shell hands the 문서 tab: the open document (read once, its title shown in the top bar, so the page drops its
+ * own title block), the list with its pins, and whether the list is folded.
+ */
+type DocsView = { open: Loaded<DocOpen>; pins: DocPins; folded: boolean };
+
+function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: DocsView }): ReactNode {
+  const { open, folded } = view;
+  const { got, data, note, pin } = view.pins;
+  const doc = open && "data" in open ? open.data : null;
+  const article = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
+  }, [doc]);
   const notice = note ? (
     <p className="dd pinnote" role="status">
       {note}
@@ -238,7 +282,7 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
           {data.list.filter((d) => !d.pinned).map(row)}
         </>
       ) : (
-        failed(docs)
+        failed(got)
       )}
     </div>
   );
@@ -248,12 +292,6 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
     failed(open)
   ) : "frame" in doc ? (
     <article className="md hd">
-      {titled ? null : (
-        <header className="dhead">
-          <h1>{doc.title}</h1>
-          {doc.summary ? <p className="dsum">{doc.summary}</p> : null}
-        </header>
-      )}
       <iframe
         className="hframe"
         // The same sandbox as the 문서 tab's frame (src/doc-frame.ts DOC_SANDBOX): a link may open a new tab.
@@ -266,24 +304,11 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
   ) : (
     // The article is the 문서 tab's own HTML from the server (board-docs-html.ts docArticle), escaped there.
     // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped markdown article
-    <div ref={article} className={titled ? "titled" : undefined} dangerouslySetInnerHTML={{ __html: doc.html }} />
+    <div ref={article} className="titled" dangerouslySetInnerHTML={{ __html: doc.html }} />
   );
-  // A phone pins from the open document (a row shows the pin only once it is pinned): the button across from ← 목록.
-  const here = data?.list.find((d) => d.id === route.item);
   if (!wide && route.item)
     return (
       <>
-        <div className="dbar">
-          <Button label="← 목록" variant="secondary" onClick={() => go(pathOf("log", "docs"))} />
-          {here ? (
-            <Button
-              label={here.pinned ? "고정됨" : "고정"}
-              icon={<Icon name="pin" size={16} filled={Boolean(here.pinned)} />}
-              variant="secondary"
-              clickAction={() => pin(here.id, !here.pinned)}
-            />
-          ) : null}
-        </div>
         {notice}
         {body}
       </>
@@ -353,11 +378,19 @@ function App(): ReactNode {
   const open = useJson<DocOpen>(
     route.tab === "docs" && route.item ? `/api/v1/docs/${encodeURIComponent(route.item)}` : null,
   );
-  const docs: DocsView = { open, titled: !phone, folded: docFolded };
+  const pins = useDocPins(route.tab === "docs");
+  const docs: DocsView = { open, pins, folded: docFolded };
+  const title = open && "data" in open ? open.data.title : undefined;
+  const buttons = route.tab === "docs" && route.item && !wide ? docButtons(route.item, pins, phone) : {};
   if (phone)
     return (
       <div className="phone">
-        <TopBar route={route} onMenu={() => setSheet(true)} />
+        <TopBar
+          route={route}
+          onMenu={() => setSheet(true)}
+          {...(route.tab === "docs" && route.item ? { title: title ?? "문서" } : {})}
+          {...buttons}
+        />
         <PageBar route={route} folded={false} onUnfold={() => setSheet(true)} />
         <main>
           <Body route={route} wide={false} docs={docs} />
@@ -381,7 +414,8 @@ function App(): ReactNode {
       topNav={
         <TopBar
           route={route}
-          {...(open && "data" in open ? { title: open.data.title } : {})}
+          {...(title ? { title } : {})}
+          {...buttons}
           {...(split
             ? {
                 lead: (
@@ -410,4 +444,6 @@ function App(): ReactNode {
   );
 }
 
+// The service worker (assets/board/sw.js, caches nothing) an installed board opens through.
+navigator.serviceWorker?.register("/sw.js").catch((e) => console.warn("service worker not registered", e));
 createRoot(document.getElementById("root")!).render(<App />);
