@@ -200,7 +200,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
         const now = o.now();
         const view = viewOf(url.searchParams);
         if (view.tab === "office" && view.d && !("code" in w)) markOpened(store.root, view.d, now);
-        const state = boardState(store, now);
+        const state = boardState(store, now, o.office?.gateway);
         const html = boardHtml(threadOf(store, state, view.c ?? "lead"), state, now, {
           quotas: "code" in w ? null : (o.quotas?.read(now) ?? null),
           quotasOpen: !/(?:^|;\s*)board-quotas=0/.test(req.headers.get("cookie") ?? ""),

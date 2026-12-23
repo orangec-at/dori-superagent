@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { Agent } from "./agents.ts";
 import { type BotCard, decodeEscapes, delegateSummary, delegations, firstLine } from "./board-bots.ts";
 import type { ChatMessage } from "./board-chat.ts";
+import type { GatewayLookup } from "./board-gateway.ts";
 import { briefTitle } from "./board-hub-state.ts";
 import { museInbox } from "./board-mission-sources.ts";
+import { auditTime, type BotRule, botRules, lastDrop, musePresence, type Scope } from "./board-presence.ts";
 import { lanePrs } from "./board-prs.ts";
 import { NO_ASSIGNMENT } from "./board-status.ts";
 import { type RunningDelegation, runningDelegations, tailJson } from "./running-delegations.ts";
@@ -14,10 +17,19 @@ import type { Store } from "./store.ts";
  * when it last did something. Read only from files the harness already writes; a fact no file records is shown as
  * 기록 없음 (null), never guessed.
  */
-export type AgentState = "working" | "waiting" | "silent";
-export const STATE_WORD: Record<AgentState, string> = { working: "작업 중", waiting: "대기", silent: "응답 없음" };
+export type AgentState = "working" | "waiting" | "silent" | "stopped";
+export const STATE_WORD: Record<AgentState, string> = {
+  working: "작업 중",
+  waiting: "대기",
+  silent: "응답 없음",
+  stopped: "멈춤",
+};
 export type AgentLink = { label: string; href: string };
-/** `href`: the agent's record on the board (none for Muse); `detail`: the lines its row unfolds to. */
+/**
+ * `href`: the agent's record on the board (none for Muse); `detail`: the lines its row unfolds to. A bot and Muse also
+ * have `atWord`, what `at` is the time of; `unread`, its messages not read yet (null: it has no inbox, it works when
+ * called); and `scope`, how far it may go on its own (null: no rule found).
+ */
 export type AgentActivity = {
   id: string;
   kind: "lead" | "lane" | "bot" | "muse";
@@ -29,6 +41,7 @@ export type AgentActivity = {
   at: number | null;
   links: AgentLink[];
   href: string | null;
+  presence?: { atWord: string; unread: number | null; scope: Scope | null };
 };
 
 /** Activity older than this is dimmed on the tab. */
@@ -105,7 +118,21 @@ function lanes(store: Store, now: number): AgentActivity[] {
     });
 }
 
-function bot(b: BotCard, log: ReturnType<typeof delegations>, running: RunningDelegation[], now: number) {
+const HOUR_MS = 3_600_000;
+const scopeFrom = (r: BotRule): string => `허락 근거: ${r.from ?? "확인 안 됨"}`;
+
+/**
+ * `seen`: when the bot last did something no delegation records (a messenger turn, a scheduled answer); newer than a
+ * delegation that got no answer, it clears that 응답 없음, as on the 지금 tab (seatLive).
+ */
+function bot(
+  b: BotCard,
+  log: ReturnType<typeof delegations>,
+  running: RunningDelegation[],
+  now: number,
+  rule: BotRule,
+  seen: number | null,
+) {
   const last = log.filter((d) => d.agent === b.name).at(-1);
   // A run that died without its end is forgotten once a later delegation to the same bot ends.
   const run = running.filter((r) => r.agent === b.name && (!last || Date.parse(r.at) > Date.parse(last.at))).at(-1);
@@ -128,38 +155,41 @@ function bot(b: BotCard, log: ReturnType<typeof delegations>, running: RunningDe
       : assigned
         ? "waiting"
         : null;
+  const recorded = run ? Date.parse(run.at) : last ? Date.parse(last.at) : null;
+  const at = recorded === null ? seen : Math.max(recorded, seen ?? recorded);
+  const stopped = rule.quietHours !== null && at !== null && now - at > rule.quietHours * HOUR_MS;
   const activity: AgentActivity = {
     id: `bot:${b.name}`,
     kind: "bot",
     name: b.label,
     sub: `${b.role || "봇"} · 오늘: ${b.today ?? "배정 기록 없음"}`,
-    state,
+    state: stopped ? "stopped" : state === "silent" && at !== recorded ? "waiting" : state,
     line: run ? `지시: ${one(run.text)} · 답 기다리는 중` : last ? `지시: ${one(last.text)} · ${answered}` : null,
     detail: [
       `오늘 배정: ${b.today ?? "기록 없음"}`,
       ...(b.result ? [`오늘 결과: ${b.result}`] : []),
       ...(last ? [`마지막 답: ${last.outcome === "ok" ? delegateSummary(last.output) : answered}`] : []),
+      scopeFrom(rule),
     ],
-    at: run ? Date.parse(run.at) : last ? Date.parse(last.at) : null,
+    at,
     links: last ? urls(last.output).map((href) => ({ label: href.replace(/^https?:\/\//, ""), href })) : [],
     href: `/?c=${encodeURIComponent(`bot:${b.name}`)}`,
+    presence: { atWord: "마지막 일", unread: null, scope: rule.scope },
   };
   return activity;
 }
 
-/** audit.jsonl times look like 2026-11-16T21:11:53+0900; the offset gets its colon so every engine parses it. */
-const auditTime = (v: unknown): number => Date.parse(String(v).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-
-/** Muse: only the last request the lead handed over and whether Muse sent anything back since. */
-function muse(home: string, now: number): AgentActivity[] {
+/** Muse: the last request the lead handed over, whether Muse sent anything back since, and when it last came by. */
+function muse(home: string, now: number, rule: BotRule): AgentActivity[] {
   if (!existsSync(join(home, "muse"))) return [];
+  const here = musePresence(home, now);
   const last = museInbox(home).at(-1);
   const sends = tailJson(join(home, "muse", "audit.jsonl"))
     .filter((v) => Array.isArray(v["cmd"]) && v["cmd"][0] === "send")
     .map((v) => auditTime(v["at"]))
     .filter((t) => !Number.isNaN(t));
   const reply = last ? sends.filter((t) => t > last.at).at(-1) : undefined;
-  const state: AgentState | null = !last
+  const answer: AgentState | null = !last
     ? null
     : reply !== undefined
       ? "waiting"
@@ -172,25 +202,41 @@ function muse(home: string, now: number): AgentActivity[] {
       kind: "muse",
       name: "Muse",
       sub: `외부 협업 · ${!last ? "요청 기록 없음" : reply !== undefined ? "회신 받음" : "회신 대기"}`,
-      state,
+      state: here.stopped ? "stopped" : answer,
       line: last ? `요청: ${one(last.text)}` : null,
-      detail: last ? [`마지막 요청: ${decodeEscapes(last.text).trim()}`] : [],
-      at: reply ?? last?.at ?? null,
+      detail: [...(last ? [`마지막 요청: ${decodeEscapes(last.text).trim()}`] : []), scopeFrom(rule)],
+      at: here.at ?? reply ?? last?.at ?? null,
       links: [],
       href: null,
+      presence: { atWord: here.at === null ? "" : "마지막 접속", unread: here.unread, scope: rule.scope },
     },
   ];
 }
 
-/** Every agent: the lead, its open lanes, the bots of agents.json and Muse when DORI_HOME has a Muse inbox. */
-export function agentActivity(store: Store, now: number, bots: BotCard[], chat: ChatMessage[]): AgentActivity[] {
+/**
+ * Every agent: the lead, its open lanes, the bots of agents.json (`agents`, their cards `bots`) and Muse when DORI_HOME
+ * has a Muse inbox. `gateway`: the bots' messenger turns, when the board process reads them.
+ */
+export function agentActivity(
+  store: Store,
+  now: number,
+  bots: BotCard[],
+  chat: ChatMessage[],
+  agents: Agent[],
+  gateway?: GatewayLookup,
+): AgentActivity[] {
+  const rule = botRules(store.root);
+  const seen = (name: string): number | null => {
+    const a = agents.find((x) => x.name === name)!;
+    return Math.max(gateway?.(a)?.at ?? 0, lastDrop(a) ?? 0) || null;
+  };
   const open = lanes(store, now);
   const log = delegations(store.root);
   const running = runningDelegations(store.root);
   return [
     lead(chat, open.filter((l) => l.state === "working").length, now),
     ...open,
-    ...bots.map((b) => bot(b, log, running, now)),
-    ...muse(store.root, now),
+    ...bots.map((b) => bot(b, log, running, now, rule(b.name), seen(b.name))),
+    ...muse(store.root, now, rule("muse")),
   ];
 }
