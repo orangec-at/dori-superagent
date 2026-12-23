@@ -24,12 +24,13 @@ const docOf = (d: Doc): object =>
 
 /**
  * The 문서 list (`/api/v1/docs?p=`), its pinned documents first (doc-pins.ts) with the pins' `rev` and the writer's
- * `csrf` a pin is sent with, and one document (`/api/v1/docs/<id>`); null for any other path.
+ * `csrf` a pin is sent with, and one document (`/api/v1/docs/<id>`); null for any other path. An unreadable pins file
+ * shows no pins and `rev` -1, which every pin is refused against.
  */
 export function docsApi(home: string, url: URL, csrf: string): Response | null {
   if (url.pathname === "/api/v1/docs") {
     const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);
-    const { rev, ids } = readPins(home);
+    const { rev, ids } = readPins(home) ?? { rev: -1, ids: [] };
     const rows = pinnedFirst(list.map(metaOf), ids);
     return Response.json({ list: rows, projects, p, rev, csrf }, { headers: SECURITY_HEADERS });
   }
@@ -52,6 +53,6 @@ export function pinPost(
   const rev = Number(form.get("rev") ?? "");
   if (!isDocId(id) || !Number.isInteger(rev)) return out.reject("pin", "bad pin", 400);
   const r = setPin(home, id, form.get("on") === "1", rev);
-  if ("why" in r) return out.reject(r.status === 409 ? "stale" : "missing", r.why, r.status);
+  if ("why" in r) return out.reject(r.code, r.why, r.status);
   return Response.json(r, { headers: out.headers });
 }

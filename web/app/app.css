@@ -305,8 +305,8 @@ header.top {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-/* A row's pin: shown on a pinned row, and on a desktop under the pointer or the keyboard; a phone pins from the
-   open document's bar (.dbar). */
+/* A row's pin: shown on a pinned row, and on a desktop under the pointer or the keyboard (opacity, so a hidden pin
+   still takes the focus); a narrow touch screen pins from the open document's bar (.dbar) and cannot press a hidden one. */
 .dpin {
   position: relative;
   display: flex;
@@ -319,23 +319,30 @@ header.top {
   position: absolute;
   top: 8px;
   right: 6px;
-  visibility: hidden;
+  opacity: 0;
   color: var(--muted);
+}
+.pinb.on {
+  color: var(--text);
 }
 .pinb.on,
 .pinb:focus-within {
-  visibility: visible;
-  color: var(--text);
+  opacity: 1;
 }
 @media (hover: hover) {
   .dpin:hover .pinb {
-    visibility: visible;
+    opacity: 1;
   }
 }
 /* A wide touch screen has the list beside the document and no pointer to hover with: every row keeps its pin. */
 @media (hover: none) and (min-width: 1024px) {
   .pinb {
-    visibility: visible;
+    opacity: 1;
+  }
+}
+@media (hover: none) and (max-width: 1023px) {
+  .pinb:not(.on) {
+    visibility: hidden;
   }
 }
 .dpinh {
@@ -348,6 +355,9 @@ header.top {
   margin: 8px 4px;
   border: 0;
   border-top: 1px solid var(--line);
+}
+.pinnote {
+  margin: 4px 12px;
 }
 .dbar {
   display: flex;

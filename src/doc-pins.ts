@@ -6,30 +6,33 @@ import { isDocId, readDoc } from "./docs.ts";
  * The 문서 tab's pins: DORI_HOME/docs/.pins.json, `{rev, ids}` with the pinned ids in the order they were pinned (the
  * first pinned on top). Kept apart from the documents, so a new version of an id (`dori doc add`) keeps its pin; a pin
  * whose document is gone is left out of the list and dropped at the next change. `rev` counts the changes: a change
- * made against another one is refused, so two pages cannot undo each other's pins unseen.
+ * made against another one is refused, so two pages cannot undo each other's pins unseen. A file that cannot be read
+ * (not JSON, another shape, a read error other than its absence) is never taken for "no pins": no change is written over it.
  */
 export type Pins = { rev: number; ids: string[] };
-export type PinRefusal = { status: 404 | 409; why: string };
+export type PinRefusal = { status: 404 | 409; code: "missing" | "stale" | "unreadable"; why: string };
 
 const file = (home: string): string => join(home, "docs", ".pins.json");
 
-export function readPins(home: string): Pins {
+/** The pins, `{rev: 0, ids: []}` when there is no file yet, null when the file cannot be read. */
+export function readPins(home: string): Pins | null {
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(file(home), "utf8"));
-  } catch {
-    return { rev: 0, ids: [] };
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? { rev: 0, ids: [] } : null;
   }
   const { rev, ids } = (raw ?? {}) as Record<string, unknown>;
-  if (typeof rev !== "number" || !Number.isInteger(rev) || !Array.isArray(ids)) return { rev: 0, ids: [] };
+  if (typeof rev !== "number" || !Number.isInteger(rev) || !Array.isArray(ids)) return null;
   return { rev, ids: ids.filter((x): x is string => typeof x === "string" && isDocId(x)) };
 }
 
 /** Pins (`on`) or unpins the document as of `rev`; a new pin goes under the others, a pinned one keeps its place. */
 export function setPin(home: string, id: string, on: boolean, rev: number): Pins | PinRefusal {
   const was = readPins(home);
-  if (rev !== was.rev) return { status: 409, why: "the pins changed on another page: reload the board" };
-  if (on && !readDoc(home, id)) return { status: 404, why: "no such document" };
+  if (!was) return { status: 409, code: "unreadable", why: "docs/.pins.json cannot be read: fix or remove it" };
+  if (rev !== was.rev) return { status: 409, code: "stale", why: "the pins changed on another page: reload the board" };
+  if (on && !readDoc(home, id)) return { status: 404, code: "missing", why: "no such document" };
   const ids = was.ids.filter((x) => (on || x !== id) && readDoc(home, x) !== null);
   if (on && !ids.includes(id)) ids.push(id);
   const next = { rev: was.rev + 1, ids };

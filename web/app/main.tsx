@@ -164,13 +164,27 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
   useEffect(() => {
     if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
   }, [doc]);
-  // A pin or its undo, then the list read again; a refusal (another page changed the pins) shows them as they are now.
+  // A pin or its undo, then the list read again (a fresh token and the pins as they are now); a refusal or no network
+  // says so above the list, and the same press can be tried again.
+  const [note, setNote] = useState("");
   const pin = async (id: string, on: boolean): Promise<void> => {
     if (!data) return;
     const body = new URLSearchParams({ csrf: data.csrf, id, on: on ? "1" : "0", rev: String(data.rev) });
-    await fetch("/api/v1/docs/pin", { method: "POST", body, cache: "no-store" }).catch(() => null);
+    const r = await fetch("/api/v1/docs/pin", { method: "POST", body, cache: "no-store" }).catch(() => null);
+    setNote(
+      r?.ok
+        ? ""
+        : r?.status === 409
+          ? "고정이 그사이 바뀌었어요. 지금 상태를 다시 읽었어요."
+          : "고정을 바꾸지 못했어요. 다시 눌러 주세요.",
+    );
     setAgain((n) => n + 1);
   };
+  const notice = note ? (
+    <p className="dd pinnote" role="status">
+      {note}
+    </p>
+  ) : null;
   const row = (d: DocMeta): ReactNode => (
     <div key={d.id} className="dpin">
       <a
@@ -205,6 +219,7 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
     <div className="dlist">
       {data ? (
         <>
+          {notice}
           {pinned.length ? (
             <>
               <span className="dd dpinh">
@@ -264,6 +279,7 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
             />
           ) : null}
         </div>
+        {notice}
         {body}
       </>
     );
