@@ -6,6 +6,7 @@ import { TopBar } from "./chrome.tsx";
 import { Icon, tabIcon } from "./icons.tsx";
 import { failed, go, type Loaded, Split, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
+import { pinNote, pinNoteClass } from "./pin-note.ts";
 import { ChanTab, MapTab, VaultTab } from "./tabs-drawn.tsx";
 import { LiveTab, OfficeTab } from "./tabs-live.tsx";
 import { LedgerTab, MachinesTab, TimelineTab } from "./tabs-files.tsx";
@@ -158,7 +159,7 @@ type DocPins = {
   note: string;
   pin: (id: string, on: boolean) => Promise<void>;
 };
-function useDocPins(on: boolean): DocPins {
+function useDocPins(on: boolean, item: string | null): DocPins {
   const [again, setAgain] = useState(0);
   const got = useJson<DocList>(on ? "/api/v1/docs" : null, 0, again);
   // A read again after a pin that fails (no network) keeps the last list on screen, with its pins to press again.
@@ -167,24 +168,20 @@ function useDocPins(on: boolean): DocPins {
   else if (got && "data" in got) last.current = got.data;
   const data = last.current;
   // A pin or its undo, then the list read again (a fresh token and the pins as they are now); a refusal or no network
-  // says so above the list or the open document, and the same press can be tried again.
+  // says so above the list or the open document, and the same press can be tried again. The note belongs to the place
+  // it was pressed in: moving on clears it, and an answer that lands after that says nothing.
   const [note, setNote] = useState("");
+  const at = on ? `docs/${item ?? ""}` : null;
+  const place = useRef(at);
   useEffect(() => {
-    if (!on) setNote("");
-  }, [on]);
+    place.current = at;
+    return () => setNote("");
+  }, [at]);
   const pin = async (id: string, pinned: boolean): Promise<void> => {
     if (!data) return;
     const body = new URLSearchParams({ csrf: data.csrf, id, on: pinned ? "1" : "0", rev: String(data.rev) });
     const r = await fetch("/api/v1/docs/pin", { method: "POST", body, cache: "no-store" }).catch(() => null);
-    setNote(
-      r?.ok
-        ? ""
-        : r?.status === 409
-          ? "고정이 그사이 바뀌었어요. 지금 상태를 다시 읽었어요."
-          : r?.status === 423
-            ? "고정 목록 파일을 읽을 수 없어 바꾸지 못했어요. 도리에게 알려 주세요."
-            : "고정을 바꾸지 못했어요. 다시 눌러 주세요.",
-    );
+    if (place.current === at) setNote(r?.ok ? "" : pinNote(r?.status ?? 0));
     setAgain((n) => n + 1);
   };
   return { got, data, note, pin };
@@ -230,7 +227,7 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
     if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
   }, [doc]);
   const notice = note ? (
-    <p className="dd pinnote" role="status">
+    <p className={pinNoteClass(wide, route.item)} role="status">
       {note}
     </p>
   ) : null;
@@ -378,7 +375,7 @@ function App(): ReactNode {
   const open = useJson<DocOpen>(
     route.tab === "docs" && route.item ? `/api/v1/docs/${encodeURIComponent(route.item)}` : null,
   );
-  const pins = useDocPins(route.tab === "docs");
+  const pins = useDocPins(route.tab === "docs", route.item);
   const docs: DocsView = { open, pins, folded: docFolded };
   const title = open && "data" in open ? open.data.title : undefined;
   const buttons = route.tab === "docs" && route.item && !wide ? docButtons(route.item, pins, phone) : {};

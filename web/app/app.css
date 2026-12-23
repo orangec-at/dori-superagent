@@ -342,6 +342,20 @@ header.top .hb {
 .pinnote {
   margin: 4px 12px;
 }
+/* Under the top bar (pin-note.ts): a fold scrolls the box below the bar, a phone the whole page. */
+.pinnote.stuck {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.phone .pinnote.stuck {
+  top: max(56px, calc(41px + env(safe-area-inset-top)));
+  margin: 0 -4px;
+}
 .reader {
   min-width: 0;
 }
