@@ -4,6 +4,7 @@ import { type Ask, markOpened, markSent, openAsk } from "./asks.ts";
 import { boardAuth, hostnameOf, LOOPBACK_HOSTS } from "./board-auth.ts";
 import { appDefaultAnswer } from "./board-app-default.ts";
 import { appApi, appPage, appSent, appWrite, isAppApi, isAppPage, isReaderApi, openedPost } from "./board-app.ts";
+import { pinPost } from "./board-app-docs.ts";
 import { avatarResponse } from "./board-avatars.ts";
 import { backlogPost } from "./board-backlog.ts";
 import { appendChat } from "./board-chat.ts";
@@ -41,7 +42,8 @@ const WRITES = ["decide", "request", "chan", "backlog", "coupas", "sheets", "ide
  * tailnet, Cloudflare Access to its allowed logins). A write (POST /decide, POST /request) is accepted only from a
  * writer board-auth.ts accepts, from that writer's own https origin, with the CSRF token bound to that writer. It delivers
  * text to the lead, posts to Discord, edits the backlog, marks a 쿠파스 post (DORI_HOME/coupas-copy/posted.json only), saves
- * a sheet (DORI_HOME/sheets only) and an idea card (DORI_HOME/ideas, DORI_HOME/docs) and the 계획 tab (DORI_HOME/plan): no merge, done or deploy path.
+ * a sheet (DORI_HOME/sheets only) and an idea card (DORI_HOME/ideas, DORI_HOME/docs), the 계획 tab (DORI_HOME/plan) and the
+ * 문서 tab's pins (DORI_HOME/docs/.pins.json): no merge, done or deploy path.
  */
 export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
   if (!LOOPBACK_HOSTS.has(o.host))
@@ -58,7 +60,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
 
   const sources = o.sources ?? [];
   const versions = boardVersions(store, o.now, sources);
-  async function write(req: Request, kind: (typeof WRITES)[number] | "opened", app = false): Promise<Response> {
+  async function write(req: Request, kind: (typeof WRITES)[number] | "opened" | "pin", app = false): Promise<Response> {
     const w = await auth.writer(req);
     if ("code" in w) return reject(kind, w.code, w.why, 403);
     if (req.headers.get("origin") !== w.origin) return reject(kind, "origin", "forbidden: cross-origin request", 403);
@@ -81,6 +83,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
       headers: SECURITY_HEADERS,
     };
     if (kind === "opened") return openedPost(store.root, o.now(), form);
+    if (kind === "pin") return pinPost(store.root, form, out);
     if (kind === "chan") return (app ? chanApi : chanPost)(sources, form, out);
     if (kind === "sheets") return sheetsPost(store.root, o.now(), form, out, wantsCard(req));
     if (kind === "ideas") return appSent(ideasPost(store.root, o.now(), form, out), app);

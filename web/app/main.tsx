@@ -14,8 +14,9 @@ import { ListTab, MissionTab, ProjTab } from "./tabs-run.tsx";
 import { SianTab } from "./tabs-sian.tsx";
 import { AsksTab, WorkTab } from "./tabs-talk.tsx";
 
-type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string };
-type DocList = { list: DocMeta[]; projects: string[] };
+type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string; pinned?: boolean };
+/** The list arrives pinned documents first (src/doc-pins.ts); `rev` and `csrf` go with a pin. */
+type DocList = { list: DocMeta[]; projects: string[]; rev: number; csrf: string };
 type DocOpen = DocMeta & { scripts: string[] } & ({ html: string } | { frame: string });
 declare global {
   var boardDoc: { mount?: (root: ParentNode) => Promise<void> } | undefined;
@@ -154,34 +155,71 @@ function TabsNav({ route, onFold }: { route: Route; onFold: () => void }): React
 type DocsView = { open: Loaded<DocOpen>; titled: boolean; folded: boolean };
 
 function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: DocsView }): ReactNode {
-  const docs = useJson<DocList>("/api/v1/docs");
+  const [again, setAgain] = useState(0);
+  const docs = useJson<DocList>("/api/v1/docs", 0, again);
+  const data = docs && "data" in docs ? docs.data : null;
   const { open, titled, folded } = view;
   const doc = open && "data" in open ? open.data : null;
   const article = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
   }, [doc]);
-  const rows = docs && "data" in docs ? docs.data.list : null;
+  // A pin or its undo, then the list read again; a refusal (another page changed the pins) shows them as they are now.
+  const pin = async (id: string, on: boolean): Promise<void> => {
+    if (!data) return;
+    const body = new URLSearchParams({ csrf: data.csrf, id, on: on ? "1" : "0", rev: String(data.rev) });
+    await fetch("/api/v1/docs/pin", { method: "POST", body, cache: "no-store" }).catch(() => null);
+    setAgain((n) => n + 1);
+  };
+  const row = (d: DocMeta): ReactNode => (
+    <div key={d.id} className="dpin">
+      <a
+        href={pathOf("log", "docs", d.id)}
+        className={d.id === route.item ? "drow on" : "drow"}
+        onClick={(e) => {
+          e.preventDefault();
+          go(pathOf("log", "docs", d.id));
+        }}
+      >
+        <b>{d.title}</b>
+        <span className="dd">
+          {d.date.slice(0, 10)}
+          {d.project ? ` · ${d.project}` : ""}
+        </span>
+        {d.summary ? <em>{d.summary}</em> : null}
+      </a>
+      <span className={d.pinned ? "pinb on" : "pinb"}>
+        <IconButton
+          label={d.pinned ? "고정 해제" : "맨 위에 고정"}
+          tooltip={d.pinned ? "고정 해제" : "맨 위에 고정"}
+          icon={<Icon name="pin" size={16} filled={Boolean(d.pinned)} />}
+          variant="ghost"
+          size="sm"
+          clickAction={() => pin(d.id, !d.pinned)}
+        />
+      </span>
+    </div>
+  );
+  const pinned = data?.list.filter((d) => d.pinned) ?? [];
   const list = (
     <div className="dlist">
-      {rows?.map((d) => (
-        <a
-          key={d.id}
-          href={pathOf("log", "docs", d.id)}
-          className={d.id === route.item ? "drow on" : "drow"}
-          onClick={(e) => {
-            e.preventDefault();
-            go(pathOf("log", "docs", d.id));
-          }}
-        >
-          <b>{d.title}</b>
-          <span className="dd">
-            {d.date.slice(0, 10)}
-            {d.project ? ` · ${d.project}` : ""}
-          </span>
-          {d.summary ? <em>{d.summary}</em> : null}
-        </a>
-      )) ?? failed(docs)}
+      {data ? (
+        <>
+          {pinned.length ? (
+            <>
+              <span className="dd dpinh">
+                <Icon name="pin" size={13} filled />
+                고정
+              </span>
+              {pinned.map(row)}
+              <hr className="dpinr" />
+            </>
+          ) : null}
+          {data.list.filter((d) => !d.pinned).map(row)}
+        </>
+      ) : (
+        failed(docs)
+      )}
     </div>
   );
   const body = !route.item ? (
@@ -210,10 +248,22 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
     // biome-ignore lint/security/noDangerouslySetInnerHtml: server-rendered, escaped markdown article
     <div ref={article} className={titled ? "titled" : undefined} dangerouslySetInnerHTML={{ __html: doc.html }} />
   );
+  // A phone pins from the open document (a row shows the pin only once it is pinned): the button across from ← 목록.
+  const here = data?.list.find((d) => d.id === route.item);
   if (!wide && route.item)
     return (
       <>
-        <Button label="← 목록" variant="secondary" onClick={() => go(pathOf("log", "docs"))} />
+        <div className="dbar">
+          <Button label="← 목록" variant="secondary" onClick={() => go(pathOf("log", "docs"))} />
+          {here ? (
+            <Button
+              label={here.pinned ? "고정됨" : "고정"}
+              icon={<Icon name="pin" size={16} filled={Boolean(here.pinned)} />}
+              variant="secondary"
+              clickAction={() => pin(here.id, !here.pinned)}
+            />
+          ) : null}
+        </div>
         {body}
       </>
     );

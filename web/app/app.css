@@ -305,6 +305,55 @@ header.top {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* A row's pin: shown on a pinned row, and on a desktop under the pointer or the keyboard; a phone pins from the
+   open document's bar (.dbar). */
+.dpin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.dpin > .drow {
+  padding-right: 44px;
+}
+.pinb {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  visibility: hidden;
+  color: var(--muted);
+}
+.pinb.on,
+.pinb:focus-within {
+  visibility: visible;
+  color: var(--text);
+}
+@media (hover: hover) {
+  .dpin:hover .pinb {
+    visibility: visible;
+  }
+}
+/* A wide touch screen has the list beside the document and no pointer to hover with: every row keeps its pin. */
+@media (hover: none) and (min-width: 1024px) {
+  .pinb {
+    visibility: visible;
+  }
+}
+.dpinh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 2px;
+}
+.dpinr {
+  margin: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.dbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 .reader {
   min-width: 0;
 }
