@@ -1,12 +1,13 @@
 import { pileApi } from "./board-app-pile.ts";
 export { appSent } from "./board-app-pile.ts";
 import { sianApi, tabApi } from "./board-app-tabs.ts";
+import { docsApi } from "./board-app-docs.ts";
 import { COUPAS_STYLE } from "./board-coupas-html.ts";
 import { IDEAS_STYLE } from "./board-ideas-html.ts";
 import { SHEETS_STYLE } from "./board-sheets-html.ts";
 import { PLAN_STYLE } from "./board-plan-html.ts";
 import { channelPane, channelsList, openChannel, type Sources } from "./board-channels-html.ts";
-import { DOCS_STYLE, docArticle } from "./board-docs-html.ts";
+import { DOCS_STYLE } from "./board-docs-html.ts";
 import { LEDGER_STYLE } from "./board-ledger-html.ts";
 import { readLinks } from "./board-links-file.ts";
 import { composer } from "./board-html.ts";
@@ -34,7 +35,6 @@ import { THEME_SCRIPT, THEME_STYLE } from "./board-theme.ts";
 import { TIMELINE_STYLE } from "./board-timeline-html.ts";
 import { vaultView } from "./board-vault.ts";
 import { VAULT_STYLE, vaultPane, vaultTab } from "./board-vault-html.ts";
-import { type Doc, type DocMeta, docsView, isDocId, readDoc } from "./docs.ts";
 import type { VaultSource } from "./vault-index.ts";
 
 /** A page of the /app shell (docs/design/board-app.md): every path under /app without a file extension. */
@@ -69,25 +69,6 @@ export function appPage(): Response {
  * nothing else in the app.
  */
 const TALK_STYLE = `.talk{${FRAME_STYLE}${LAYOUT_STYLE}${MISSION_STYLE}${DETAIL_STYLE}${PROJECTS_STYLE}${AGENTS_STYLE}${LIVE_STYLE}${OFFICE_STYLE}}`;
-
-/** The fields a document row shows: the stored file's other contents never leave the server. */
-const metaOf = (d: DocMeta): DocMeta => ({
-  id: d.id,
-  title: d.title,
-  date: d.date,
-  kind: d.kind,
-  ...(d.project ? { project: d.project } : {}),
-  ...(d.summary ? { summary: d.summary } : {}),
-});
-
-/**
- * One document: markdown as the article the 문서 tab draws (renderMd, its table of contents) and the scripts it needs;
- * an HTML artifact only as the address of its sandboxed frame, never its HTML, with the script that sizes the frame.
- */
-const docOf = (d: Doc): object =>
-  d.kind === "html"
-    ? { ...metaOf(d), frame: `/docs/frame/${d.id}/`, scripts: docArticle(d).scripts }
-    : { ...metaOf(d), ...docArticle(d) };
 
 /**
  * What the drawn reads need beyond DORI_HOME: the board's state (avatars, asks, the projects and bots a channel belongs
@@ -201,10 +182,14 @@ const APP_WRITES = ["chan", "decide", "request", "backlog", "coupas", "plan", "i
 
 /**
  * The write a POST to `path` is when the /app sends it (docs/design/board-app.md 2.3): POST /api/v1/<kind> for the old
- * board's writes it shares, answered `{result}`, and POST /api/v1/office/opened, which has no old form.
+ * board's writes it shares, answered `{result}`, and POST /api/v1/office/opened and /docs/pin, which have no old form.
  */
-export const appWrite = (path: string): (typeof APP_WRITES)[number] | "opened" | undefined =>
-  path === "/api/v1/office/opened" ? "opened" : APP_WRITES.find((k) => path === `/api/v1/${k}`);
+export const appWrite = (path: string): (typeof APP_WRITES)[number] | "opened" | "pin" | undefined =>
+  path === "/api/v1/office/opened"
+    ? "opened"
+    : path === "/api/v1/docs/pin"
+      ? "pin"
+      : APP_WRITES.find((k) => path === `/api/v1/${k}`);
 
 /**
  * The /app's 사무실 marks an ask opened by this explicit send (POST /api/v1/office/opened, after write()'s checks);
@@ -233,18 +218,9 @@ export async function appApi(
   if (url.pathname.startsWith("/api/v1/sian")) return sianApi(home, url);
   const tab = tabApi(home, url.pathname, x.now) ?? pileApi(home, url, x) ?? drawnApi(home, url, x);
   if (tab) return Response.json(tab, { headers: SECURITY_HEADERS });
-  if (url.pathname === "/api/v1/docs") {
-    const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);
-    return Response.json({ list: list.map(metaOf), projects, p }, { headers: SECURITY_HEADERS });
-  }
   const c = /^\/api\/v1\/thread\/([^/]+)$/.exec(url.pathname);
-  if (c) {
-    const id = decoded(c[1]!);
-    const t = id === null ? null : threadApi(id, url.searchParams.get("f"), x);
-    return t ? Response.json(t, { headers: SECURITY_HEADERS }) : text("no such conversation", 404);
-  }
-  const one = /^\/api\/v1\/docs\/([^/]+)$/.exec(url.pathname);
-  if (!one) return null;
-  const doc = isDocId(one[1]!) ? readDoc(home, one[1]!) : null;
-  return doc ? Response.json(docOf(doc), { headers: SECURITY_HEADERS }) : text("no such document", 404);
+  if (!c) return docsApi(home, url, x.token);
+  const id = decoded(c[1]!);
+  const t = id === null ? null : threadApi(id, url.searchParams.get("f"), x);
+  return t ? Response.json(t, { headers: SECURITY_HEADERS }) : text("no such conversation", 404);
 }

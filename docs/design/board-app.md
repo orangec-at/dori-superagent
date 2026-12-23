@@ -55,7 +55,7 @@ flowchart LR
 | map | 연결 | `readLinks` | |
 | coupas | 쿠파스 | `readCoupas` | `/coupas`(게시 표시, 되돌리기) |
 | sheets | 시트 | `sheetsView`(목록 + 선택 `s`의 snapshot/rev) | `/sheets`(새로 만들기, 저장, 진단 204) |
-| docs | 문서 | `docsView` | (CLI `dori doc add`만) |
+| docs | 문서 | `docsView` + `readPins`(고정 먼저, `rev`) | `/api/v1/docs/pin`(고정, 풀기; 문서 내용은 CLI `dori doc add`만) |
 | ideas | 아이디어 | `readIdeas` + `openingBody` | `/ideas`(카드, 본문 자동저장) |
 | plan | 계획 | `readPlan` | `/plan`(추가, 셀 순환, 행 이동, 수정, 삭제) |
 | ledger | 장부 | `ledgerView` | |

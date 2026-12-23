@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { addDoc } from "../src/docs.ts";
-import { NOW, start, tailnet } from "./board-setup.ts";
+import { readPins } from "../src/doc-pins.ts";
+import { NOW, post, start, tailnet } from "./board-setup.ts";
 
 const MD = "2026-11-13-plan";
 const HTML = "2026-11-13-deck";
@@ -58,6 +59,33 @@ test("a markdown document is the 문서 tab's article; an HTML one only the addr
   expect(html["frame"]).toBe(`/docs/frame/${HTML}/`);
   expect(html["scripts"]).toEqual(["/doc-frame.js"]);
   expect(JSON.stringify(html)).not.toContain("alert");
+});
+
+test("POST /api/v1/docs/pin from an allowed device puts the document first; another device, a stale rev or token are refused", async () => {
+  const { url, home } = withDocs();
+  const list = async () =>
+    (await (await fetch(`${url}/api/v1/docs`, { headers: tailnet() })).json()) as {
+      list: { id: string; pinned?: boolean }[];
+      rev: number;
+      csrf: string;
+    };
+  const before = await list();
+  expect(before.list.map((d) => d.id)).toEqual([MD, HTML]);
+  const pin = (form: Record<string, string>, headers = tailnet()) =>
+    post(url, "/api/v1/docs/pin", { csrf: before.csrf, id: HTML, on: "1", rev: "0", ...form }, headers);
+  expect((await pin({}, tailnet({ "x-forwarded-for": "100.64.9.9" }))).status).toBe(403);
+  expect((await pin({ csrf: "0".repeat(before.csrf.length) })).status).toBe(403);
+  expect(readPins(home)).toEqual({ rev: 0, ids: [] });
+  const ok = await pin({});
+  expect(ok.status).toBe(200);
+  expect(await ok.json()).toEqual({ rev: 1, ids: [HTML] });
+  expect((await pin({ id: MD })).status).toBe(409);
+  const after = await list();
+  expect(after.list.map((d) => [d.id, d.pinned ?? false])).toEqual([
+    [HTML, true],
+    [MD, false],
+  ]);
+  expect(after.rev).toBe(1);
 });
 
 test("an unknown document or /api/v1 path is 404, not another tab's data", async () => {
