@@ -5,6 +5,7 @@ import { type BotCard, decodeEscapes, delegateSummary, delegations, firstLine } 
 import type { ChatMessage } from "./board-chat.ts";
 import type { GatewayLookup } from "./board-gateway.ts";
 import { briefTitle } from "./board-hub-state.ts";
+import { type LeadSeen, leadSeen } from "./board-lead-seen.ts";
 import { museInbox } from "./board-mission-sources.ts";
 import { auditTime, type BotRule, botRules, lastDrop, musePresence, type Scope } from "./board-presence.ts";
 import { lanePrs } from "./board-prs.ts";
@@ -49,7 +50,7 @@ export type AgentActivity = {
 export const STALE_MS = 24 * 3_600_000;
 /** A working lane this quiet has stopped answering (the same two hours the work tab calls 조용함). */
 const LANE_QUIET_MS = 2 * 3_600_000;
-/** The operator's message the lead has not answered in this long. */
+/** The lead has left no record, or not answered the operator's message, in this long. */
 const LEAD_ANSWER_MS = 30 * 60_000;
 /** A request Muse has not answered in this long. */
 const MUSE_ANSWER_MS = 6 * 3_600_000;
@@ -60,26 +61,25 @@ const LINKS_MAX = 3;
 const one = (s: string): string => firstLine(decodeEscapes(s));
 const urls = (s: string): string[] => [...new Set(s.match(/https?:\/\/[^\s"'<>)\]]+/g) ?? [])].slice(0, LINKS_MAX);
 
-function lead(chat: ChatMessage[], working: number, now: number): AgentActivity {
+/**
+ * The lead, by its newest record (leadSeen, as its 사무실 seat): at work while that or a board message is recent, and
+ * 응답 없음 only when the operator's message is newer than everything it did since.
+ */
+function lead(chat: ChatMessage[], seen: LeadSeen | null, working: number, now: number): AgentActivity {
   const last = chat.at(-1);
-  const asked = last?.from === "operator";
-  const state: AgentState | null = !last
-    ? null
-    : !asked
-      ? "waiting"
-      : now - last.at < LEAD_ANSWER_MS
-        ? "working"
-        : "silent";
-  const say = last ? one(last.text) : "";
+  const at = Math.max(last?.at ?? 0, seen?.at ?? 0) || null;
+  const recent = (t: number): boolean => now - t < LEAD_ANSWER_MS;
+  const asked = last?.from === "operator" && (recent(last.at) || last.at === at);
+  const state: AgentState | null = at === null ? null : recent(at) ? "working" : asked ? "silent" : "waiting";
   return {
     id: "lead",
     kind: "lead",
     name: "도리도라",
     sub: `리드 · lane ${working}개 진행 중`,
     state,
-    line: !last ? null : !asked ? `답함 · ${say}` : state === "working" ? `요청 처리 중 · ${say}` : `답 없음 · ${say}`,
-    detail: last ? [`${asked ? "재일 님" : "도리도라"}: ${decodeEscapes(last.text).trim()}`] : [],
-    at: last?.at ?? null,
+    line: asked ? `${state === "working" ? "요청 처리 중" : "답 없음"} · ${one(last.text)}` : (seen?.what ?? null),
+    detail: last ? [`${last.from === "operator" ? "재일 님" : "도리도라"}: ${decodeEscapes(last.text).trim()}`] : [],
+    at,
     links: [],
     href: "/?c=lead",
   };
@@ -241,7 +241,7 @@ export function agentActivity(
   const log = delegations(store.root);
   const running = runningDelegations(store.root);
   return [
-    lead(chat, open.filter((l) => l.state === "working").length, now),
+    lead(chat, leadSeen(store), open.filter((l) => l.state === "working").length, now),
     ...open,
     ...bots.map((b) => bot(b, log, running, now, rule(b.name), seen(b.name))),
     ...muse(store.root, now, rule("muse")),
