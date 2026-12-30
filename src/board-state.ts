@@ -3,6 +3,7 @@ import { type AgentActivity, agentActivity } from "./board-agents.ts";
 import { type BotCard, botCards, firstLine } from "./board-bots.ts";
 import { type ChatMessage, chatTail } from "./board-chat.ts";
 import { agentsOrNone, avatarUrls } from "./board-avatars.ts";
+import type { GatewayLookup } from "./board-gateway.ts";
 import { type Hub, readHub } from "./board-hub.ts";
 import { openAsks } from "./board-asks.ts";
 import { type HubEvent, itemEvents, laneEvents, lanePurpose } from "./board-hub-state.ts";
@@ -84,7 +85,7 @@ const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 const CHAT_SHOWN = 60;
 
-export function boardState(store: Store, now: number): BoardState {
+export function boardState(store: Store, now: number, gateway?: GatewayLookup): BoardState {
   const seeds = projectSeeds(store.root);
   const lanes = store.lanes();
   const items = store.items();
@@ -230,7 +231,7 @@ export function boardState(store: Store, now: number): BoardState {
     standing: standing.cards,
     standingError: standing.error,
     chat,
-    agents: agentActivity(store, now, bots, chat),
+    agents: agentActivity(store, now, bots, chat, agents, gateway),
     asks: open,
     checks,
     hub: readHub(store.root),

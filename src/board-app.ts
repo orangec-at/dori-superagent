@@ -211,7 +211,7 @@ export async function appApi(
 ): Promise<Response | null> {
   const home = store.root;
   let s: BoardState | undefined;
-  const state = (): BoardState => (s ??= boardState(store, r.now));
+  const state = (): BoardState => (s ??= boardState(store, r.now, r.office?.gateway));
   const on = url.pathname === "/api/v1/live" ? "live" : url.pathname === "/api/v1/office" ? "office" : "";
   const live = on ? await tabLive(on, store, r.now, r.office) : null;
   const x: AppReads = { ...r, live, state, thread: (c) => threadOf(store, state(), c) };

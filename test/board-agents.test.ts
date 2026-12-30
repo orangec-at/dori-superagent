@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { delegate } from "../src/agents.ts";
@@ -110,6 +110,22 @@ test("each agent gets a state, one line and its last activity from the lane, del
     at: Date.parse("2026-11-13T00:30:00Z"),
     href: null,
   });
+});
+
+test("the lead's row follows its newest record: an old unanswered message is not 응답 없음 once it did something since", () => {
+  const { store, home } = start();
+  rmSync(join(home, "asks"), { recursive: true });
+  const lead = () => boardState(store, NOW).agents[0]!;
+  const did = (at: number): void =>
+    writeFileSync(join(home, "delegate-runs.jsonl"), jsonl([{ at: iso(at), agent: "endo", text: "PR 검토" }]));
+  appendChat(home, { at: NOW - 24 * HOUR, from: "operator", text: "decide", kind: "decide" });
+  expect(lead()).toMatchObject({ state: "silent", line: "답 없음 · decide", at: NOW - 24 * HOUR });
+  did(NOW - 25 * HOUR);
+  expect(lead().state).toBe("silent");
+  did(NOW - 30 * MIN);
+  expect(lead()).toMatchObject({ state: "waiting", line: "endo에게 위임 · PR 검토", at: NOW - 30 * MIN });
+  did(NOW - 30 * MIN + 1);
+  expect(lead().state).toBe("working");
 });
 
 test("dori delegate writes its start before the agent answers, so the board sees the run until its end is logged", async () => {
