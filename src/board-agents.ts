@@ -17,12 +17,13 @@ import type { Store } from "./store.ts";
  * when it last did something. Read only from files the harness already writes; a fact no file records is shown as
  * 기록 없음 (null), never guessed.
  */
-export type AgentState = "working" | "waiting" | "silent" | "stopped";
+export type AgentState = "working" | "waiting" | "silent" | "stopped" | "blocked";
 export const STATE_WORD: Record<AgentState, string> = {
   working: "작업 중",
   waiting: "대기",
   silent: "응답 없음",
   stopped: "멈춤",
+  blocked: "막아 둠",
 };
 export type AgentLink = { label: string; href: string };
 /**
@@ -123,7 +124,7 @@ const scopeFrom = (r: BotRule): string => `허락 근거: ${r.from ?? "확인 �
 
 /**
  * `seen`: when the bot last did something no delegation records (a messenger turn, a scheduled answer); newer than a
- * delegation that got no answer, it clears that 응답 없음, as on the 지금 tab (seatLive).
+ * delegation that got no answer, it clears that 응답 없음, as on the 지금 tab (seatLive); with no delegation it is 대기.
  */
 function bot(
   b: BotCard,
@@ -163,8 +164,14 @@ function bot(
     kind: "bot",
     name: b.label,
     sub: `${b.role || "봇"} · 오늘: ${b.today ?? "배정 기록 없음"}`,
-    state: stopped ? "stopped" : state === "silent" && at !== recorded ? "waiting" : state,
-    line: run ? `지시: ${one(run.text)} · 답 기다리는 중` : last ? `지시: ${one(last.text)} · ${answered}` : null,
+    state: stopped ? "stopped" : (state === "silent" || state === null) && at !== recorded ? "waiting" : state,
+    line: run
+      ? `지시: ${one(run.text)} · 답 기다리는 중`
+      : last
+        ? `지시: ${one(last.text)} · ${answered}`
+        : seen === null
+          ? null
+          : "지시 기록 없음",
     detail: [
       `오늘 배정: ${b.today ?? "기록 없음"}`,
       ...(b.result ? [`오늘 결과: ${b.result}`] : []),
@@ -202,7 +209,7 @@ function muse(home: string, now: number, rule: BotRule): AgentActivity[] {
       kind: "muse",
       name: "Muse",
       sub: `외부 협업 · ${!last ? "요청 기록 없음" : reply !== undefined ? "회신 받음" : "회신 대기"}`,
-      state: here.stopped ? "stopped" : answer,
+      state: here.state ?? answer,
       line: last ? `요청: ${one(last.text)}` : null,
       detail: [...(last ? [`마지막 요청: ${decodeEscapes(last.text).trim()}`] : []), scopeFrom(rule)],
       at: here.at ?? reply ?? last?.at ?? null,

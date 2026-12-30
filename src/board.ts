@@ -59,7 +59,7 @@ export function serveBoard(store: Store, o: BoardOptions): Server<undefined> {
   };
 
   const sources = o.sources ?? [];
-  const versions = boardVersions(store, o.now, sources);
+  const versions = boardVersions(store, o.now, sources, o.office?.gateway);
   async function write(req: Request, kind: (typeof WRITES)[number] | "opened" | "pin", app = false): Promise<Response> {
     const w = await auth.writer(req);
     if ("code" in w) return reject(kind, w.code, w.why, 403);

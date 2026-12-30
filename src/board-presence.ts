@@ -15,29 +15,55 @@ export const SCOPE_WORD: Record<Scope, string> = {
 export type BotRule = { scope: Scope | null; from: string | null; quietHours: number | null };
 const NO_RULE: BotRule = { scope: null, from: null, quietHours: null };
 
-/** Muse asks for its messages about once a minute; its longest gap in the 14 days to 2026-12-23 was 18 minutes. */
-const MUSE_QUIET_MS = 30 * 60_000;
+/**
+ * Muse comes by every 15 minutes or sooner (753 visits, 2026-12-29 to 30; longest gap 20.6 minutes), so one missed visit
+ * is a gap of 30 to 36 minutes and two are 45.
+ */
+export const MUSE_QUIET_MS = 40 * 60_000;
 
-/** DORI_HOME/bot-rules.json, keyed by agents.json name (and `muse`); a bot it does not list has no known rule. */
+/**
+ * DORI_HOME/bot-rules.json, keyed by agents.json name (and `muse`): `{ scope, from, quietHours }`. A bot it does not
+ * list, a value it cannot use or a malformed file is no known rule: it never fails the board.
+ */
 export function botRules(home: string): (name: string) => BotRule {
-  const path = join(home, "bot-rules.json");
-  const all = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as Record<string, Partial<BotRule>>) : {};
-  return (name) => ({ ...NO_RULE, ...all[name] });
+  let all: Record<string, Record<string, unknown> | undefined> = {};
+  try {
+    all = Object(JSON.parse(readFileSync(join(home, "bot-rules.json"), "utf8")));
+  } catch {
+    return () => NO_RULE;
+  }
+  return (name) => {
+    const { scope, from, quietHours } = all[name] ?? {};
+    return {
+      scope: typeof scope === "string" && Object.hasOwn(SCOPE_WORD, scope) ? (scope as Scope) : null,
+      from: typeof from === "string" ? from : null,
+      quietHours: typeof quietHours === "number" ? quietHours : null,
+    };
+  };
 }
 
-/** Muse's last visit to its inbox, how many messages it has not read, and whether it stopped coming. */
-export function musePresence(home: string, now: number): { at: number | null; unread: number; stopped: boolean } {
+export type MusePresence = { at: number | null; unread: number | null; state: "stopped" | "blocked" | null };
+
+/**
+ * Muse's last visit to its inbox, how many messages it has not read (null when its read mark is unreadable), and whether
+ * it stopped coming or DORI_HOME/muse/BLOCKED keeps it out on purpose.
+ */
+export function musePresence(home: string, now: number): MusePresence {
   const dir = join(home, "muse");
-  const visit = tailJson(join(dir, "audit.jsonl")).findLast((v) => Array.isArray(v["cmd"]) && v["cmd"][0] === "inbox");
-  const at = visit ? auditTime(visit["at"]) : null;
+  const visits = tailJson(join(dir, "audit.jsonl"))
+    .filter((v) => Array.isArray(v["cmd"]) && v["cmd"][0] === "inbox")
+    .map((v) => auditTime(v["at"]));
+  const at = visits.findLast((t) => !Number.isNaN(t)) ?? null;
   const read = (name: string): string =>
     existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8").trim() : "";
   const inbox = read("inbox.jsonl");
   const sent = inbox === "" ? 0 : inbox.split("\n").length;
+  const seen = Number(read("inbox.seen"));
+  const stopped = at !== null && now - at > MUSE_QUIET_MS;
   return {
     at,
-    unread: Math.max(0, sent - Number(read("inbox.seen"))),
-    stopped: at !== null && now - at > MUSE_QUIET_MS,
+    unread: Number.isInteger(seen) ? Math.max(0, sent - seen) : null,
+    state: existsSync(join(dir, "BLOCKED")) ? "blocked" : stopped ? "stopped" : null,
   };
 }
 

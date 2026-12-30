@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { GatewayLookup } from "./board-gateway.ts";
 import type { View } from "./board-list-html.ts";
 import { type BoardState, boardState } from "./board-state.ts";
 import type { ChannelSource } from "./channel-source.ts";
@@ -23,13 +24,17 @@ function scopeVersion(home: string, scope: string): string | null {
 }
 
 /**
- * The page's version: what it shows, without the clock. The page polls it and reloads when it changes. Every open tab
+ * The page's version: what it shows, without the clock and without when a bot or Muse last came by (Muse does every few
+ * minutes; what it did or missed changes the version by itself). `gateway` is the page's own, so both read one state. The page polls it and reloads when it changes. Every open tab
  * polls /api/version, so `polled` reuses its answer for a moment and polling cannot make the board re-read its files.
  * `fresh` is the version after a background write (board-inline.ts): the page takes it and the next poll answers the
  * same, so the page does not reload for its own write. A 문서 tab page shows and polls its own scope instead.
  */
-export function boardVersions(store: Store, now: () => number, sources: ChannelSource[]) {
-  const of = (s: BoardState): string => hash({ ...s, generatedAt: 0, chans: sources.map((x) => x.stamp()) });
+export function boardVersions(store: Store, now: () => number, sources: ChannelSource[], gateway?: GatewayLookup) {
+  const of = (s: BoardState): string => {
+    const agents = s.agents.map((a) => (a.presence ? { ...a, at: null } : a));
+    return hash({ ...s, agents, generatedAt: 0, chans: sources.map((x) => x.stamp()) });
+  };
   let last = { at: Number.NEGATIVE_INFINITY, v: "" };
   const scoped = new Map<string, { at: number; v: string | null }>();
   // The page's own read refreshes the scope (`renew`), so the next poll does not answer an older version than it shows.
@@ -44,7 +49,7 @@ export function boardVersions(store: Store, now: () => number, sources: ChannelS
   };
   const fresh = (): string => {
     const at = now();
-    last = { at, v: of(boardState(store, at)) };
+    last = { at, v: of(boardState(store, at, gateway)) };
     return last.v;
   };
   return {
