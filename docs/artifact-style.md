@@ -1,6 +1,10 @@
 # 문서(아티팩트) 쓰는 규칙
 
-보드의 문서 탭(`/?tab=docs&d=<id>`)에 올리는 글은 이 규칙을 따른다. `dori doc add <file.md> --title T --project P --summary S` 로 올리고, 렌더러는 `src/docs-md.ts`, 화면은 `src/board-docs-html.ts` 다. 읽는 사람은 주로 폰(약 390px 폭)으로 본다.
+보드의 문서 탭(`/?tab=docs&d=<id>`)에 올리는 글은 이 규칙을 따른다. `dori doc add <file.md> --title T --area A --project P --summary S` 로 올리고, 렌더러는 `src/docs-md.ts`, 화면은 `src/board-docs-html.ts` 다. 읽는 사람은 주로 폰(약 390px 폭)으로 본다.
+
+## 갈래(`--area`)
+
+새 보드의 문서 목록은 갈래 단추로 나눠 본다. 문서마다 하나, 꼭 필요하면 `--area` 를 두 번 써서 둘까지. 모르는 값은 여덟 갈래와 뜻을 보여 주며 거절한다. 같은 id 로 새 판을 올릴 때 `--area` 를 빼면 옛 갈래를 잇는다. 모든 문서에 갈래가 있으면 갈래 없는 새 문서도 거절한다. 하나라도 비어 있는 동안은 받고 `DOC_NO_AREA` 로 알린다. 갈래의 이름과 뜻은 `src/doc-areas.ts` 한 곳에 있다.
 
 ## 순서: 정할 것 → 세 줄 결론 → 근거
 
@@ -71,11 +75,11 @@ flowchart LR
 
 ## 그림
 
-그림은 문서와 함께 올린 것만 보인다. `dori doc add plan.md --title T --id 2026-12-03-plan --image lane-flow.png --image arch.webp` 처럼 `--image`(png·jpg·webp, 한 장 10MB 까지, 여러 번)를 붙이면 `DORI_HOME/docs/assets/<id>/` 로 복사되고, 본문에는 `![레인 흐름](assets/lane-flow.png)` 처럼 파일 이름만 적는다. 그림은 글 폭에 맞게 줄어 폰에서도 넘치지 않고, 누르면 원본이 새 탭으로 열린다. 대체 글(`[...]` 안)은 그림이 말하는 바를 한 줄로 쓴다. 같은 id 로 다시 올리면 그림도 새 판으로 바뀌니(옛 판은 `docs/.history/<id>/` 에 남는다) 그대로 쓸 그림도 매번 함께 넘긴다. 바깥 주소(`https://…`), 다른 폴더, `..` 로 가리킨 그림은 `[그림: …]` 글자로만 보인다. 바깥 그림은 링크로 건다.
+그림은 문서와 함께 올린 것만 보인다. `dori doc add plan.md --title T --area work --id 2026-12-03-plan --image lane-flow.png --image arch.webp` 처럼 `--image`(png·jpg·webp, 한 장 10MB 까지, 여러 번)를 붙이면 `DORI_HOME/docs/assets/<id>/` 로 복사되고, 본문에는 `![레인 흐름](assets/lane-flow.png)` 처럼 파일 이름만 적는다. 그림은 글 폭에 맞게 줄어 폰에서도 넘치지 않고, 누르면 원본이 새 탭으로 열린다. 대체 글(`[...]` 안)은 그림이 말하는 바를 한 줄로 쓴다. 같은 id 로 다시 올리면 그림도 새 판으로 바뀌니(옛 판은 `docs/.history/<id>/` 에 남는다) 그대로 쓸 그림도 매번 함께 넘긴다. 바깥 주소(`https://…`), 다른 폴더, `..` 로 가리킨 그림은 `[그림: …]` 글자로만 보인다. 바깥 그림은 링크로 건다.
 
 ## HTML 아티팩트 판
 
-글·표·상자로 모자랄 때는 문서를 한 장짜리 HTML 로 짠다. `dori doc add plan.html --title T --project P --summary S [--image F]` 로 올리면(메타·id·그림·옛 판 `.history` 는 .md 와 같다) 보드가 요약 카드 아래에 그 페이지를 따로 떼어 둔 틀(sandbox iframe)로 보여 준다. 틀의 높이는 내용에 맞게 늘고, 인쇄(PDF)도 틀 안 내용 그대로 나온다. 보기 → [docs/examples/practice-board.html](examples/practice-board.html).
+글·표·상자로 모자랄 때는 문서를 한 장짜리 HTML 로 짠다. `dori doc add plan.html --title T --area A --project P --summary S [--image F]` 로 올리면(메타·id·그림·옛 판 `.history` 는 .md 와 같다) 보드가 요약 카드 아래에 그 페이지를 따로 떼어 둔 틀(sandbox iframe)로 보여 준다. 틀의 높이는 내용에 맞게 늘고, 인쇄(PDF)도 틀 안 내용 그대로 나온다. 보기 → [docs/examples/practice-board.html](examples/practice-board.html).
 
 **언제 쓰나.** 마크다운이 기본이다. HTML 은 구조가 글보다 많이 말할 때만:
 

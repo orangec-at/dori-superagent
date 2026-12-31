@@ -18,7 +18,7 @@ import { discordCall, loadDiscordEnv } from "./discord-api.ts";
 import { discordSync, TICK_MS } from "./discord-sync.ts";
 import type { Deps } from "./harness.ts";
 import { readPictures } from "./doc-assets.ts";
-import { addDoc, docUrl, listDocs } from "./docs.ts";
+import { addDoc, docUrl, listDocs, readDoc } from "./docs.ts";
 import { send } from "./inbox.ts";
 import { Refusal } from "./refusal.ts";
 import { slackCall, slackReply, slackReplyPath } from "./slack-api.ts";
@@ -32,8 +32,10 @@ export const runBoardCommand = (d: Deps, a: Args, cmd: "ask" | "board" | "doc", 
   cmd === "ask" ? runAsk(d, a, x) : cmd === "board" ? runBoard(d, a) : runDoc(d, a, x);
 
 /**
- * `dori doc add <file.md|file.html> --title T [--project P] [--summary S] [--id ID] [--image F ...]` puts a document (and
- * its pictures) on the board's 문서 tab, an .html one as a sandboxed HTML artifact, and prints `DOC <id> <link>`; `dori doc list` prints one line per document, newest first.
+ * `dori doc add <file.md|file.html> --title T --area A [--area B] [--project P] [--summary S] [--id ID] [--image F ...]`
+ * puts a document (and its pictures) on the board's 문서 tab, an .html one as a sandboxed HTML artifact, and prints
+ * `DOC <id> <link>`; one taken without an area (docs.ts areasFor) says so on stderr. `dori doc list` prints one line per
+ * document, newest first.
  */
 export function runDoc(d: Deps, a: Args, x: string | undefined): number {
   const home = d.store.root;
@@ -41,7 +43,9 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
     const all = listDocs(home);
     if (all.length === 0) console.log("NO_DOCS");
     for (const m of all)
-      console.log(`${m.id} ${m.date}${m.project ? ` project=${m.project.replace(/\s+/g, "_")}` : ""} ${m.title}`);
+      console.log(
+        `${m.id} ${m.date}${m.project ? ` project=${m.project.replace(/\s+/g, "_")}` : ""}${m.areas ? ` area=${m.areas.join(",")}` : ""} ${m.title}`,
+      );
     return 0;
   }
   if (x !== "add") throw new Refusal(`unknown doc command ${x ?? ""}\n\n${USAGE}`);
@@ -60,6 +64,7 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
     {
       title: need(one(a, "title"), "--title"),
       name: basename(file),
+      areas: a.flags.get("area") ?? [],
       ...(project !== undefined ? { project } : {}),
       ...(summary !== undefined ? { summary } : {}),
       ...(id !== undefined ? { id } : {}),
@@ -68,6 +73,8 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
     d.now(),
   );
   console.log(`DOC ${doc} ${docUrl(home, doc)}`);
+  if (!readDoc(home, doc)?.areas)
+    console.error(`DOC_NO_AREA ${doc}: give --area; it is refused without one once every document has an area`);
   return 0;
 }
 

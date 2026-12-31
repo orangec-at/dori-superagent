@@ -3,6 +3,8 @@ import { AppShell, BottomSheet, Button, IconButton, SideNav, SideNavItem } from 
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { TopBar } from "./chrome.tsx";
+import { AreaChips, useDocArea } from "./doc-areas.tsx";
+import { type Area, filedAs, filterDocs } from "./doc-filter.ts";
 import { Icon, tabIcon } from "./icons.tsx";
 import { failed, go, type Loaded, Split, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
@@ -15,9 +17,17 @@ import { ListTab, MissionTab, ProjTab } from "./tabs-run.tsx";
 import { SianTab } from "./tabs-sian.tsx";
 import { AsksTab, WorkTab } from "./tabs-talk.tsx";
 
-type DocMeta = { id: string; title: string; date: string; project?: string; summary?: string; pinned?: boolean };
+type DocMeta = {
+  id: string;
+  title: string;
+  date: string;
+  project?: string;
+  areas?: string[];
+  summary?: string;
+  pinned?: boolean;
+};
 /** The list arrives pinned documents first (src/doc-pins.ts); `rev` and `csrf` go with a pin. */
-type DocList = { list: DocMeta[]; projects: string[]; rev: number; csrf: string };
+type DocList = { list: DocMeta[]; areas: Area[]; projects: string[]; rev: number; csrf: string };
 type DocOpen = DocMeta & { scripts: string[] } & ({ html: string } | { frame: string });
 declare global {
   var boardDoc: { mount?: (root: ParentNode) => Promise<void> } | undefined;
@@ -222,6 +232,8 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
   const { open, folded } = view;
   const { got, data, note, pin } = view.pins;
   const doc = open && "data" in open ? open.data : null;
+  const areas = data?.areas ?? [];
+  const [savedArea, pickArea] = useDocArea();
   const article = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
@@ -231,38 +243,44 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
       {note}
     </p>
   ) : null;
-  const row = (d: DocMeta): ReactNode => (
-    <div key={d.id} className="dpin">
-      <a
-        href={pathOf("log", "docs", d.id)}
-        className={d.id === route.item ? "drow on" : "drow"}
-        onClick={(e) => {
-          e.preventDefault();
-          go(pathOf("log", "docs", d.id));
-        }}
-      >
-        <b>{d.title}</b>
-        <span className="dd">
-          {d.date.slice(0, 10)}
-          {d.project ? ` · ${d.project}` : ""}
+  const row = (d: DocMeta): ReactNode => {
+    const filed = filedAs(areas, d);
+    return (
+      <div key={d.id} className="dpin">
+        <a
+          href={pathOf("log", "docs", d.id)}
+          className={d.id === route.item ? "drow on" : "drow"}
+          onClick={(e) => {
+            e.preventDefault();
+            go(pathOf("log", "docs", d.id));
+          }}
+        >
+          <b>{d.title}</b>
+          <span className="dd">
+            {d.date.slice(0, 10)}
+            {filed ? ` · ${filed}` : ""}
+          </span>
+          {d.summary ? <em>{d.summary}</em> : null}
+        </a>
+        <span className={d.pinned ? "pinb on" : "pinb"}>
+          <IconButton
+            label={d.pinned ? "고정 해제" : "맨 위에 고정"}
+            tooltip={d.pinned ? "고정 해제" : "맨 위에 고정"}
+            icon={<Icon name="pin" size={16} filled={Boolean(d.pinned)} />}
+            variant="ghost"
+            size="sm"
+            clickAction={() => pin(d.id, !d.pinned)}
+          />
         </span>
-        {d.summary ? <em>{d.summary}</em> : null}
-      </a>
-      <span className={d.pinned ? "pinb on" : "pinb"}>
-        <IconButton
-          label={d.pinned ? "고정 해제" : "맨 위에 고정"}
-          tooltip={d.pinned ? "고정 해제" : "맨 위에 고정"}
-          icon={<Icon name="pin" size={16} filled={Boolean(d.pinned)} />}
-          variant="ghost"
-          size="sm"
-          clickAction={() => pin(d.id, !d.pinned)}
-        />
-      </span>
-    </div>
-  );
-  const pinned = data?.list.filter((d) => d.pinned) ?? [];
+      </div>
+    );
+  };
+  const { chips: filed, area, shown } = filterDocs(data?.list ?? [], areas, savedArea);
+  const chips = filed && data ? <AreaChips areas={areas} list={data.list} at={area} onPick={pickArea} /> : null;
+  const pinned = shown.filter((d) => d.pinned);
   const list = (
     <div className="dlist">
+      {wide ? chips : null}
       {notice}
       {data ? (
         <>
@@ -276,7 +294,8 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
               <hr className="dpinr" />
             </>
           ) : null}
-          {data.list.filter((d) => !d.pinned).map(row)}
+          {shown.filter((d) => !d.pinned).map(row)}
+          {area && !shown.length ? <p className="muted pad">이 갈래에는 아직 문서가 없어요.</p> : null}
         </>
       ) : (
         failed(got)
@@ -310,7 +329,13 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
         {body}
       </>
     );
-  if (!wide) return list;
+  if (!wide)
+    return (
+      <>
+        {chips}
+        {list}
+      </>
+    );
   return (
     <Split className="docs" side={folded ? null : list}>
       <div className="reader">{body}</div>

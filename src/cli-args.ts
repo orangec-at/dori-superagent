@@ -1,3 +1,4 @@
+import { AREAS } from "./doc-areas.ts";
 import { Refusal } from "./refusal.ts";
 
 export const USAGE = `dori - a proactive multi-session harness on herdr or hc + omo
@@ -104,10 +105,14 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
                  [--link L] [--at HH:MM]       one line on the board's 장부 tab (DORI_HOME/ledger/<day>.jsonl), prints
                                               LEDGER <id> rev=1; ledger set <id> [--rev N] [same flags] changes it (a stale
                                               --rev is refused); ledger list; a --lane or --bot line follows its records
-  dori doc add <file.md|file.html> --title T [--project P] [--summary S] [--id YYYY-MM-DD-name] [--image F.png ...]
+  dori doc add <file.md|file.html> --title T --area A [--area B] [--project P] [--summary S] [--id YYYY-MM-DD-name]
+               [--image F.png ...]
                                               put a markdown document on the board's 문서 tab (DORI_HOME/docs/<id>.md; the
                                               same id again keeps the old one in docs/.history/<id>/) and print
                                               DOC <id> <link> (board.json "publicUrl" in front, else the path alone);
+                                              --area files it under one or two of
+                                              ${AREAS.map((a) => a.key).join(", ")}
+                                              (the same id again keeps its areas without it);
                                               doc list shows them, newest first; --image (png/jpg/webp, 10 MB, repeatable)
                                               goes to docs/assets/<id>/ and shows where the text says ![alt](assets/F.png)
   dori worktree add <repo> <key> [--branch B] [--base REF]

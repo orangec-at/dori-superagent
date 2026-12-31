@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readBody } from "../src/board-idea-body.ts";
 import { readIdeas, tagsOf } from "../src/board-ideas.ts";
+import { addDoc, readDoc } from "../src/docs.ts";
 import { NOW, post, start, tailnet, tokenOf } from "./board-setup.ts";
 
 const page = async (url: string, q = ""): Promise<string> =>
@@ -72,6 +73,11 @@ test("a card opens to its note, moves, refuses a stale edit with 409, and only f
   const text = readFileSync(join(s.home, "docs", `${doc}.md`), "utf8");
   expect(text).toContain('title: "명상 타이머 <글>"');
   expect(text).toContain("# 명상 타이머 <글>\n\n첫 줄\n둘째 줄\n\n#글감 #X\n");
+  expect(text).toContain('area: "x"');
+  // Filed elsewhere since: handing the card over again leaves it there.
+  addDoc(s.home, text, { title: "타이머", name: "a.md", id: doc, areas: ["drawhatha"] }, NOW);
+  expect((await send({ action: "todoc" })).status).toBe(303);
+  expect(readDoc(s.home, doc)?.areas).toEqual(["drawhatha"]);
   expect(readIdeas(s.home)[0]?.doc).toBe(doc);
   expect(await page(s.url, `&d=${id}`)).toContain("문서 다시 넘기기");
 });
