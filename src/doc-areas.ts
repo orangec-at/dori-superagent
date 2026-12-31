@@ -23,10 +23,9 @@ export const AREAS = [
 const AREAS_MAX = 2;
 const isArea = (v: string): boolean => AREAS.some((a) => a.key === v);
 
-/** The keys a front matter's `area` names; one that is not an area is left out. */
-export const areasIn = (v: string | undefined): string[] => [
-  ...new Set((v ?? "").split(",").flatMap((k) => (isArea(k.trim()) ? [k.trim()] : []))),
-];
+/** The first two areas a front matter's `area` names; a key that is not an area is left out. */
+export const areasIn = (v: string | undefined): string[] =>
+  [...new Set((v ?? "").split(",").map((k) => k.trim()))].filter(isArea).slice(0, AREAS_MAX);
 
 /** A refusal that shows every area with its meaning, for the caller to pick from. */
 export const areaRefusal = (why: string): Refusal =>

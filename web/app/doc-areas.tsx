@@ -1,28 +1,17 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { Area, Filed } from "./doc-filter.ts";
 
-export type Area = { key: string; label: string };
-type Filed = { areas?: string[] };
-
-/** The area picked in the 문서 list, kept on this device; one the board no longer has counts as 전체 (null). */
+/** The area picked in the 문서 list (null: 전체), kept on this device. */
 const AREA_KEY = "board-app-doc-area";
-export function useDocArea(areas: Area[]): [string | null, (area: string | null) => void] {
+export function useDocArea(): [string | null, (area: string | null) => void] {
   const [saved, setSaved] = useState(() => localStorage.getItem(AREA_KEY));
   const pick = (area: string | null): void => {
     if (area) localStorage.setItem(AREA_KEY, area);
     else localStorage.removeItem(AREA_KEY);
     setSaved(area);
   };
-  return [areas.some((a) => a.key === saved) ? saved : null, pick];
+  return [saved, pick];
 }
-
-/** What a row says after its date: its areas' names, or its project while it has none. */
-export const filedAs = (areas: Area[], d: Filed & { project?: string }): string | undefined =>
-  d.areas
-    ? areas
-        .filter((a) => d.areas?.includes(a.key))
-        .map((a) => a.label)
-        .join(", ")
-    : d.project;
 
 /**
  * The chips over the 문서 list: 전체, then each area with how many documents it has. One row that slides sideways where

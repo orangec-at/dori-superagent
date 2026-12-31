@@ -26,8 +26,8 @@ const docOf = (d: Doc): object =>
 
 /**
  * The 문서 list (`/api/v1/docs?p=`), its pinned documents first (doc-pins.ts) with the pins' `rev` and the writer's
- * `csrf` a pin is sent with and the `areas` its chips are drawn from, and one document (`/api/v1/docs/<id>`); null for any other path. An unreadable pins file
- * shows no pins and `rev` -1, which every pin is refused against.
+ * `csrf` a pin is sent with and the `areas` its chips are drawn from, and one document (`/api/v1/docs/<id>`); null for
+ * any other path. An unreadable pins file shows no pins and `rev` -1, which every pin is refused against.
  */
 export function docsApi(home: string, url: URL, csrf: string): Response | null {
   if (url.pathname === "/api/v1/docs") {

@@ -3,7 +3,8 @@ import { AppShell, BottomSheet, Button, IconButton, SideNav, SideNavItem } from 
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { TopBar } from "./chrome.tsx";
-import { type Area, AreaChips, filedAs, useDocArea } from "./doc-areas.tsx";
+import { AreaChips, useDocArea } from "./doc-areas.tsx";
+import { type Area, filedAs, filterDocs } from "./doc-filter.ts";
 import { Icon, tabIcon } from "./icons.tsx";
 import { failed, go, type Loaded, Split, useJson, useWide } from "./lib.tsx";
 import { GROUPS, type Group, pathOf, type Route, routeOf } from "./nav.ts";
@@ -232,7 +233,7 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
   const { got, data, note, pin } = view.pins;
   const doc = open && "data" in open ? open.data : null;
   const areas = data?.areas ?? [];
-  const [area, pickArea] = useDocArea(areas);
+  const [savedArea, pickArea] = useDocArea();
   const article = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (doc) void loadScripts(doc.scripts).then(() => article.current && globalThis.boardDoc?.mount?.(article.current));
@@ -274,11 +275,8 @@ function DocsTab({ route, wide, view }: { route: Route; wide: boolean; view: Doc
       </div>
     );
   };
-  // No chips on a board whose documents have no areas: there every one but 전체 would be empty.
-  const chips = data?.list.some((d) => d.areas) ? (
-    <AreaChips areas={areas} list={data.list} at={area} onPick={pickArea} />
-  ) : null;
-  const shown = data?.list.filter((d) => !chips || !area || d.areas?.includes(area)) ?? [];
+  const { chips: filed, area, shown } = filterDocs(data?.list ?? [], areas, savedArea);
+  const chips = filed && data ? <AreaChips areas={areas} list={data.list} at={area} onPick={pickArea} /> : null;
   const pinned = shown.filter((d) => d.pinned);
   const list = (
     <div className="dlist">

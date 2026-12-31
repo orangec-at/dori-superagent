@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { main } from "../src/cli.ts";
 import { AREAS } from "../src/doc-areas.ts";
 import { addDoc, readDoc } from "../src/docs.ts";
+import { filedAs, filterDocs } from "../web/app/doc-filter.ts";
 import { NOW, start, tailnet } from "./board-setup.ts";
 import { setup } from "./harness-setup.ts";
 
@@ -77,14 +78,31 @@ test("dori doc add takes --area twice, says when a document has none, and doc li
   expect(said[0]).toEndWith(" area=study,x 계획");
 });
 
-test("the 문서 list names the areas in chip order and each row's own; a key that is not an area is left out", async () => {
+test("the 문서 list names the areas in chip order and each row's own; an unknown key or a third is left out", async () => {
   const s = start();
   addDoc(s.home, "x", { title: "t", name: "a.md", id: A, areas: ["yogaday"] }, NOW);
-  writeFileSync(join(s.home, "docs", `${B}.md`), "---\ntitle: b\narea: gone\n---\nx");
+  writeFileSync(join(s.home, "docs", `${B}.md`), "---\ntitle: b\narea: gone, x, me, work\n---\nx");
   const got = (await (await fetch(`${s.url}/api/v1/docs`, { headers: tailnet() })).json()) as {
     list: { id: string; areas?: string[] }[];
     areas: unknown[];
   };
   expect(got.areas).toEqual(AREAS.map(({ key, label }) => ({ key, label })));
-  expect(Object.fromEntries(got.list.map((x) => [x.id, x.areas]))).toEqual({ [A]: ["yogaday"], [B]: undefined });
+  expect(Object.fromEntries(got.list.map((x) => [x.id, x.areas]))).toEqual({ [A]: ["yogaday"], [B]: ["x", "me"] });
+});
+
+test("the kept area filters the list; one the board does not have, or a board with no areas, shows every document", () => {
+  const areas = [
+    { key: "work", label: "업무용" },
+    { key: "x", label: "X와 글쓰기" },
+    { key: "me", label: "나" },
+  ];
+  const [a, b, c] = [{ areas: ["x", "work"] }, { areas: ["x"] }, { project: "dori" }];
+  const list = [a, b, c];
+  expect(filterDocs(list, areas, null)).toEqual({ chips: true, area: null, shown: list });
+  expect(filterDocs(list, areas, "work")).toEqual({ chips: true, area: "work", shown: [a] });
+  expect(filterDocs(list, areas, "me")).toEqual({ chips: true, area: "me", shown: [] });
+  expect(filterDocs(list, areas, "gone")).toEqual({ chips: true, area: null, shown: list });
+  expect(filterDocs([c], areas, "work")).toEqual({ chips: false, area: null, shown: [c] });
+  expect(filterDocs([], areas, "work")).toEqual({ chips: false, area: null, shown: [] });
+  expect(list.map((d) => filedAs(areas, d))).toEqual(["업무용, X와 글쓰기", "X와 글쓰기", "dori"]);
 });
