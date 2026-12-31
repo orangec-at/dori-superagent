@@ -902,3 +902,43 @@ header.top .hb {
 .sboxpic.full img {
   max-width: none;
 }
+/* The area chips (doc-areas.tsx): a row that slides sideways and stays under the top bar where the list has the screen
+   (a phone scrolls the page, a fold the box below the bar); wrapped at the head of the list's column on a desktop. */
+.dcats {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  scrollbar-width: none;
+}
+.phone .dcats {
+  top: max(56px, calc(41px + env(safe-area-inset-top)));
+  margin: 0 -4px;
+}
+.split .dcats {
+  position: static;
+  flex: none;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  padding: 0 4px 10px;
+  background: none;
+}
+.dcats .schip {
+  min-height: 36px;
+  white-space: nowrap;
+}
+.split .dcats .schip {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.dcats small {
+  margin-left: 5px;
+  font-size: 12px;
+  opacity: 0.65;
+}

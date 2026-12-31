@@ -2,17 +2,27 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { View } from "./board-list-html.ts";
+import { areaRefusal, areasIn, askedAreas } from "./doc-areas.ts";
 import { type Picture, stageAssets, swapAssets } from "./doc-assets.ts";
 import { Refusal } from "./refusal.ts";
 
 /**
  * DORI_HOME/docs/<id>.md (or <id>.html for an HTML artifact, shown in a sandboxed frame by doc-frame.ts), one per
- * document of the board's 문서 tab: a YAML front matter (`title`, `date` ISO, optional `project` and one-line `summary`)
- * over the body. `dori doc add` writes them; the board only reads them. A new version of an id moves the one before it
- * (of either kind) to docs/.history/<id>/<time>.md|.html, and its pictures (doc-assets.ts) to <time>.assets/ beside it.
+ * document of the board's 문서 tab: a YAML front matter (`title`, `date` ISO, optional `project`, `area` (doc-areas.ts)
+ * and one-line `summary`) over the body. `dori doc add` writes them; the board only reads them. A new version of an id
+ * moves the one before it (of either kind) to docs/.history/<id>/<time>.md|.html, and its pictures (doc-assets.ts) to
+ * <time>.assets/ beside it.
  */
 export type DocKind = "md" | "html";
-export type DocMeta = { id: string; title: string; date: string; kind: DocKind; project?: string; summary?: string };
+export type DocMeta = {
+  id: string;
+  title: string;
+  date: string;
+  kind: DocKind;
+  project?: string;
+  areas?: string[];
+  summary?: string;
+};
 export type Doc = DocMeta & { body: string };
 /** The 문서 tab's data: the documents newest first (only project `p`'s when set), every project named, the one `d` opened. */
 export type DocsView = { list: DocMeta[]; projects: string[]; p: string | null; open: Doc | null; missing: boolean };
@@ -76,12 +86,14 @@ export function readDoc(home: string, id: string): Doc | null {
   if (text === null) return null;
   const { meta, body } = parseDoc(text);
   const { project, summary } = meta;
+  const areas = areasIn(meta["area"]);
   return {
     id,
     title: meta["title"] || id,
     date: meta["date"] ?? "",
     kind,
     ...(project ? { project } : {}),
+    ...(areas.length ? { areas } : {}),
     ...(summary ? { summary } : {}),
     body,
   };
@@ -147,10 +159,24 @@ export type DocAdd = {
   title: string;
   name: string;
   project?: string;
+  areas?: string[];
   summary?: string;
   id?: string;
   pictures?: Picture[];
 };
+
+/**
+ * The areas a document is written with: the ones asked for, else the ones its last version had. A document left with none
+ * is refused once every document has an area, and taken until then, so callers from before the areas keep working while
+ * the documents written before them are still being filed.
+ */
+function areasFor(home: string, asked: string[], prev: Doc | null): string[] {
+  if (asked.length) return askedAreas(asked);
+  if (prev?.areas) return prev.areas;
+  const all = listDocs(home);
+  if (all.length && all.every((d) => d.areas)) throw areaRefusal("a new document needs an area");
+  return [];
+}
 
 /** Writes the document (the source's own front matter dropped) and answers its id; an older version goes to .history. */
 export function addDoc(home: string, source: string, o: DocAdd, now: number): string {
@@ -159,11 +185,14 @@ export function addDoc(home: string, source: string, o: DocAdd, now: number): st
   const title = oneLine(o.title);
   if (!title) throw new Refusal("--title must not be empty");
   if (title.length > TITLE_MAX) throw new Refusal(`--title longer than ${TITLE_MAX} characters`);
+  const prev = readDoc(home, id);
+  const areas = areasFor(home, o.areas ?? [], prev);
   const at = new Date(now).toISOString();
   const head = [
     ["title", title],
     ["date", at],
     ["project", oneLine(o.project ?? "")],
+    ["area", areas.join(", ")],
     ["summary", oneLine(o.summary ?? "")],
   ]
     .filter(([, v]) => v)
@@ -174,7 +203,6 @@ export function addDoc(home: string, source: string, o: DocAdd, now: number): st
   // The new version is written in full before the old one moves, so the link never answers "not found" in between.
   writeFileSync(`${path}.tmp`, `---\n${head.join("\n")}\n---\n${body}`);
   const stage = stageAssets(home, id, o.pictures ?? []);
-  const prev = readDoc(home, id);
   const old = prev ? historyPath(home, id, prev.kind, prev.date, at) : null;
   if (prev && old) renameSync(join(dir(home), `${id}.${prev.kind}`), old);
   swapAssets(home, id, stage, old);

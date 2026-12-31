@@ -5,7 +5,7 @@ import { bodyPost, type IdeaBody, readBody } from "./board-idea-body.ts";
 import { blocksMarkdown } from "./board-idea-blocks.ts";
 
 export { IDEA_BODY_MAX } from "./board-idea-body.ts";
-import { addDoc } from "./docs.ts";
+import { addDoc, readDoc } from "./docs.ts";
 
 /**
  * DORI_HOME/ideas/board.json, the 아이디어 tab: one card per thought, in one of four columns. A quick memo lands in
@@ -125,7 +125,8 @@ const docText = (c: Idea, body: string): string =>
  * `add` jots a quick memo into 보류함 (its `#words` become tags); `move` puts a card in another column, taking a
  * 끝 기준 `goal` and 날짜 `due` when it leaves 보류함; `edit` rewrites
  * the title, tags and (when sent) note while `v` is still the card's version, else 409; `body` saves the modal editor's
- * blocks (board-idea-body.ts); `todoc` hands a 쓸 준비 card to the 문서 tab.
+ * blocks (board-idea-body.ts); `todoc` hands a 쓸 준비 card to the 문서 tab, under X와 글쓰기 (the board collects things to
+ * write) unless the document it became before was filed elsewhere.
  */
 export function ideasPost(home: string, now: number, form: URLSearchParams, o: Out): Response {
   const action = form.get("action") ?? "";
@@ -194,7 +195,13 @@ export function ideasPost(home: string, now: number, form: URLSearchParams, o: O
   addDoc(
     home,
     docText(card, saved ? blocksMarkdown(saved.blocks) : card.note),
-    { name: `${doc}.md`, id: doc, title: card.title, project: "아이디어" },
+    {
+      name: `${doc}.md`,
+      id: doc,
+      title: card.title,
+      project: "아이디어",
+      areas: readDoc(home, doc)?.areas ?? ["x"],
+    },
     now,
   );
   put({ ...card, doc, savedAt });

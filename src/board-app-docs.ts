@@ -1,5 +1,6 @@
 import { docArticle } from "./board-docs-html.ts";
 import { SECURITY_HEADERS, text } from "./board-static.ts";
+import { AREAS } from "./doc-areas.ts";
 import { pinnedFirst, readPins, setPin } from "./doc-pins.ts";
 import { type Doc, type DocMeta, docsView, isDocId, readDoc } from "./docs.ts";
 
@@ -10,6 +11,7 @@ const metaOf = (d: DocMeta): DocMeta => ({
   date: d.date,
   kind: d.kind,
   ...(d.project ? { project: d.project } : {}),
+  ...(d.areas ? { areas: d.areas } : {}),
   ...(d.summary ? { summary: d.summary } : {}),
 });
 
@@ -24,7 +26,7 @@ const docOf = (d: Doc): object =>
 
 /**
  * The 문서 list (`/api/v1/docs?p=`), its pinned documents first (doc-pins.ts) with the pins' `rev` and the writer's
- * `csrf` a pin is sent with, and one document (`/api/v1/docs/<id>`); null for any other path. An unreadable pins file
+ * `csrf` a pin is sent with and the `areas` its chips are drawn from, and one document (`/api/v1/docs/<id>`); null for any other path. An unreadable pins file
  * shows no pins and `rev` -1, which every pin is refused against.
  */
 export function docsApi(home: string, url: URL, csrf: string): Response | null {
@@ -32,7 +34,8 @@ export function docsApi(home: string, url: URL, csrf: string): Response | null {
     const { list, projects, p } = docsView(home, url.searchParams.get("p"), null);
     const { rev, ids } = readPins(home) ?? { rev: -1, ids: [] };
     const rows = pinnedFirst(list.map(metaOf), ids);
-    return Response.json({ list: rows, projects, p, rev, csrf }, { headers: SECURITY_HEADERS });
+    const areas = AREAS.map(({ key, label }) => ({ key, label }));
+    return Response.json({ list: rows, areas, projects, p, rev, csrf }, { headers: SECURITY_HEADERS });
   }
   const one = /^\/api\/v1\/docs\/([^/]+)$/.exec(url.pathname);
   if (!one) return null;
