@@ -46,6 +46,20 @@ async function pushedAt(d: Deps, view: unknown, sha: string): Promise<number> {
   return at;
 }
 
+/**
+ * Whether the rule names this repo. GitHub still answers to a renamed repo's old name, on the command line and in the
+ * config alike, so the name given, the name in the PR's URL and each entry's present name all count.
+ */
+async function listed(d: Deps, entries: readonly string[], names: readonly string[]): Promise<boolean> {
+  if (entries.some((e) => names.includes(e))) return true;
+  for (const entry of entries) {
+    const present = str(await ghJson(d, ["repo", "view", entry, "--json", "nameWithOwner"]), "nameWithOwner");
+    if (!present) throw new Error(`gh gave no name for ${entry}`);
+    if (names.includes(present.toLowerCase())) return true;
+  }
+  return false;
+}
+
 async function readMessage(call: DiscordCall, channel: string, message: string): Promise<unknown> {
   const r = await call(`/channels/${channel}/messages/${message}`);
   if (r.status !== 200) throw new Error(`Discord answered ${r.status}`);
@@ -79,13 +93,16 @@ export async function checkApproval(
   try {
     const fields = "url,headRefName,headRepository,headRepositoryOwner";
     view = await ghJson(d, ["pr", "view", String(pr.number), "--repo", pr.repo, "--json", fields]);
-    // GitHub still answers to a renamed repo's old name, so the name is taken from the PR's own URL.
     repo = /^https:\/\/[^/]+\/([^/]+\/[^/]+)\/pull\/\d+$/.exec(str(view, "url"))?.[1]?.toLowerCase();
     if (!repo) throw new Error("gh gave no PR url");
   } catch (e) {
     return refuse(`the PR could not be read: ${why(e)}`);
   }
-  if (!rules.requireApproval.includes(repo)) return {};
+  try {
+    if (!(await listed(d, rules.requireApproval, [pr.repo.toLowerCase(), repo]))) return {};
+  } catch (e) {
+    return refuse(`a repo in config merge.requireApproval could not be read: ${why(e)}`);
+  }
   if (given === undefined) return refuse(`${repo} merges only with a person's approval (config merge.requireApproval)`);
   const [, channel, id] = SOURCE.exec(given) ?? [];
   if (!channel || !id) return refuse(`${given} is not discord:<channel id>/<message id>`);

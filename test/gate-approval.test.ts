@@ -22,10 +22,16 @@ describe("merge gate: a repo in merge.requireApproval", () => {
     const { w, d } = setup();
     const gh = {
       url: "https://github.com/acme/app/pull/7",
+      /** What the config's acme/app is called now; "" when it cannot be read. */
+      present: "acme/app",
       activity: JSON.stringify([push(head, PUSHED), push("b".repeat(40), "2027-01-02T04:00:00Z")]),
     };
     w.gh = (argv) => {
       const ok = (v: unknown) => ({ code: 0, stdout: JSON.stringify(v) });
+      if (argv[0] === "repo") {
+        expect(argv).toEqual(["repo", "view", "acme/app", "--json", "nameWithOwner"]);
+        return gh.present ? ok({ nameWithOwner: gh.present }) : { code: 1, stdout: "", stderr: "HTTP 502" };
+      }
       if (argv[1] === "view" && argv.includes("headRefOid")) return ok({ headRefOid: head });
       if (argv[1] === "view")
         return ok({
@@ -142,11 +148,20 @@ describe("merge gate: a repo in merge.requireApproval", () => {
     );
   });
 
-  test("the repo is the one the PR lives in, so a renamed repo's old name is held to the rule too", async () => {
-    const { d, gh } = await world();
-    await expect(mergeGate(d, "acme/old-app#7", { dryRun: true })).rejects.toThrow("MERGE_REFUSED approval");
-    gh.url = "https://github.com/acme/other/pull/7";
-    expect(await mergeGate(d, "acme/app#7", { dryRun: true })).toBe(`MERGE_OK acme/app#7 head=${head} (dry run)`);
+  test("a renamed repo is held to the rule by its old and its new name, whichever the config has", async () => {
+    const { w, d, gh } = await world();
+    const dry = (pr: string) => mergeGate(d, pr, { dryRun: true });
+    await expect(dry("acme/old-app#7")).rejects.toThrow("MERGE_REFUSED approval: acme/app merges only");
+    gh.url = "https://github.com/acme/New-App/pull/7";
+    gh.present = "acme/New-App";
+    for (const pr of ["acme/app#7", "acme/new-app#7"])
+      await expect(dry(pr)).rejects.toThrow("MERGE_REFUSED approval: acme/new-app merges only");
+    gh.url = "https://github.com/acme/tool/pull/7";
+    await review(d, "acme/tool#7");
+    expect(await dry("acme/tool#7")).toBe(`MERGE_OK acme/tool#7 head=${head} (dry run)`);
+    gh.present = "";
+    await expect(dry("acme/tool#7")).rejects.toThrow("merge.requireApproval could not be read: HTTP 502");
+    expect(w.calls.some((c) => c.argv[1] === "merge")).toBe(false);
   });
 
   test("a rule that could never hold is a config error, and no approvers means nobody can approve", async () => {
