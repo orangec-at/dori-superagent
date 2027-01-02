@@ -31,7 +31,9 @@ const DATABASE_URL =
 /** A path with a `<someone>-private` name in it, also with more after it (`sam-private-old`): a private repository. */
 const PRIVATE_PATH = /[/\\][\w.-]*-private(?![A-Za-z0-9])|(?<![\w.-])[\w.-]+-private(?:[_.-][\w.-]*)?[/\\]/i;
 
-const ASSIGNMENT = /(?<![A-Za-z0-9_])([A-Za-z][\w-]{0,80})(\s*=(?![=>])\s*)("[^"]*"|'[^']*'|<[^>]*>|[^\s"'`]+)/g;
+/** The value is only looked at, not consumed: `--env=DB_PASSWORD=x` and `?a=1&access_token=x` hold a name in a value. */
+const ASSIGNMENT =
+  /(?<![A-Za-z0-9_])([A-Za-z][\w-]{0,80})(\s*=(?![=>])\s*)(?=("[^"]*"|'[^']*'|<[^>]*>|[^\s"'`]{1,300}))/g;
 
 const SECRET_WORDS = new Set("TOKEN SECRET PASSWORD PASSWD PASSPHRASE CREDENTIAL CREDENTIALS COOKIE APIKEY".split(" "));
 /** Before KEY in a lower-case name; an upper-case one (an env name) is secret after any word. */
