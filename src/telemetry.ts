@@ -13,6 +13,7 @@ const HOUR_MS = 3_600_000;
 
 export type MergeOutcome =
   | "merged"
+  | "approval_refused"
   | "no_receipt"
   | "review_block"
   | "review_in_progress"

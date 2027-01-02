@@ -6,6 +6,7 @@ import { runLinks } from "./cli-board.ts";
 import { type Args, need, one, textOf } from "./cli-args.ts";
 import { botActivity, delegateRuns } from "./autopilot-store.ts";
 import { hostPath } from "./grokbot.ts";
+import { refuseSecrets } from "./guard.ts";
 import type { Deps } from "./harness.ts";
 import { Refusal } from "./refusal.ts";
 import { KEY_RE } from "./store-types.ts";
@@ -104,10 +105,13 @@ async function detach(
   const given = one(a, "text-file");
   // The unit runs in DORI_HOME, so a relative path is made absolute against this cwd.
   const file = given === undefined ? join(home, "delegate-texts", `${unit}.txt`) : resolve(given);
+  const text = await instruction(a);
+  // delegate checks it again right before sending; here a refusal is seen at once and not only in the unit's log.
+  refuseSecrets(home, { text });
   if (given === undefined) {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, await textOf(a), { mode: 0o600 });
-  } else await instruction(a);
+    writeFileSync(file, text, { mode: 0o600 });
+  }
   const log = join(home, "delegate-logs", `${unit}.log`);
   mkdirSync(dirname(log), { recursive: true });
   const inner = ["delegate", name, "--text-file", file, "--timeout", String(timeoutMs(a) / 1000)];

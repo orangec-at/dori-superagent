@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { appendChat } from "./board-chat.ts";
 import { loadBoardConfig } from "./board-config.ts";
 import { shq } from "./delivery.ts";
+import { refuseSecrets } from "./guard.ts";
 import { Refusal } from "./refusal.ts";
 import type { Exec } from "./runtime/exec.ts";
 
@@ -98,6 +99,7 @@ async function replyBoard(exec: Exec, text: string, o: ReplyOptions): Promise<st
 export async function reply(exec: Exec, address: string, text: string, o: ReplyOptions): Promise<string | undefined> {
   const to = parseAddress(address);
   if (!text.trim() && (o.files ?? []).length === 0) throw new Refusal("the reply is empty: give --text or --file");
+  refuseSecrets(o.home, { text });
   if (to.kind === "board") return replyBoard(exec, text, o);
   const { cmd, argv } = replyCommand(to, text, o);
   let result: Awaited<ReturnType<Exec>>;

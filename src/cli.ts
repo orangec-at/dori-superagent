@@ -6,9 +6,10 @@ import { status, up } from "./cli-up.ts";
 import { hold, ready, report, startLane } from "./lanes.ts";
 import { doneThenStart } from "./autostart.ts";
 import { adoptLane } from "./adopt.ts";
-import { mergeGate, parsePr, review } from "./gate.ts";
+import { runMerge } from "./cli-merge.ts";
+import { review } from "./gate.ts";
+import { runGuard } from "./guard.ts";
 import { runSelfUpdate } from "./cli-self-update.ts";
-import { afterMerge } from "./self-update-run.ts";
 import { need, one, parse, textOf, USAGE } from "./cli-args.ts";
 import { defaultDeps, ROLES, type Deps } from "./harness.ts";
 import { ConfigError, hooksSettled } from "./hooks.ts";
@@ -160,14 +161,10 @@ export async function main(argv: readonly string[], d: Deps = defaultDeps()): Pr
       console.log(`REVIEW ${x} head=${r.sha} verdict=${r.verdict}`);
       return r.verdict === "CLEAR" ? 0 : 1;
     }
-    case "merge": {
-      const dryRun = one(a, "dry-run") === "true";
-      console.log(await mergeGate(d, need(x, "PR"), { dryRun }));
-      // A merge into dori's own repo is new code for this checkout: start the self-update in the background.
-      const started = dryRun ? undefined : await afterMerge(d, parsePr(x!).repo);
-      if (started !== undefined) console.log(started);
-      return 0;
-    }
+    case "merge":
+      return runMerge(d, a, x);
+    case "guard":
+      return runGuard(d.store.root, x);
     case "self-update":
       return runSelfUpdate(d, a);
     case "lead":

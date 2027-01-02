@@ -19,6 +19,7 @@ import { discordSync, TICK_MS } from "./discord-sync.ts";
 import type { Deps } from "./harness.ts";
 import { readPictures } from "./doc-assets.ts";
 import { addDoc, docUrl, listDocs, readDoc } from "./docs.ts";
+import { refuseSecrets } from "./guard.ts";
 import { send } from "./inbox.ts";
 import { Refusal } from "./refusal.ts";
 import { slackCall, slackReply, slackReplyPath } from "./slack-api.ts";
@@ -57,6 +58,7 @@ export function runDoc(d: Deps, a: Args, x: string | undefined): number {
     throw new Refusal(`cannot read ${file}`);
   }
   const [project, summary, id] = [one(a, "project"), one(a, "summary"), one(a, "id")];
+  refuseSecrets(home, { file: source, "--title": one(a, "title"), "--project": project, "--summary": summary });
   const pictures = readPictures(a.flags.get("image") ?? []);
   const doc = addDoc(
     home,

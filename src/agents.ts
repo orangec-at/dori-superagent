@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { shq } from "./delivery.ts";
 import { classifyFailure, type Failure, type FailureKind, RETRY_DELAYS_MS, RETRY_WITHIN_MS } from "./failure.ts";
 import { grokPollMs, grokRun } from "./grokbot.ts";
+import { refuseSecrets } from "./guard.ts";
 import { Refusal } from "./refusal.ts";
 import type { Exec, ExecResult } from "./runtime/exec.ts";
 import { procStart } from "./self-update-restart.ts";
@@ -91,6 +92,7 @@ export async function delegate(exec: Exec, name: string, text: string, o: Delega
     );
   if (!text.trim()) throw new Refusal("the instruction is empty: give --text or pipe it on stdin");
   if (o.mission !== undefined && !KEY_RE.test(o.mission)) throw new Refusal(`--mission must match ${KEY_RE}`);
+  refuseSecrets(o.home, { text });
   const at = o.now();
   // The start, for the board's 에이전트 tab: the delegations.jsonl line with the same at and agent below ends it.
   const start = { at: new Date(at).toISOString(), agent: name, text: text.slice(0, 200) };
