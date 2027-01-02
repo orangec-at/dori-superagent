@@ -54,6 +54,11 @@ export const USAGE = `dori - a proactive multi-session harness on herdr or hc + 
   dori review <owner/repo#N> [--model M]      fresh omo reviewer at the exact head -> receipt
   dori merge <owner/repo#N> [--dry-run]       CLEAR receipt at head + green checks and pull_request workflows
                                               (refused while workflow status cannot be verified)
+     [--approval discord:<channel>/<message>] a person's approval, needed for a repo in config merge.requireApproval:
+                                              written by one of merge.approvers after the current head was pushed
+  dori guard text                             check the text on stdin for secrets: GUARD_OK, or GUARD_BLOCKED with the
+                                              kind and line of each (never the value) and exit 1; reply, doc add and
+                                              delegate do the same check; own words in DORI_HOME/secrets/guard-words
   dori done <key>                             lead closes a READY lane
   dori hold <key> --reason R [--ask ID] | --clear   keep a READY or WAITING lane quiet on purpose (loop stops flagging it)
   dori self-update [--check] [--now]          prove origin's default branch in a throwaway worktree (install,

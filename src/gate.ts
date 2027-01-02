@@ -3,7 +3,10 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prompt, type Deps } from "./harness.ts";
 import { Refusal } from "./refusal.ts";
-import { ConfigError, loadHooks, readConfig, substitute } from "./hooks.ts";
+import { loadHooks, substitute } from "./hooks.ts";
+import type { DiscordCall } from "./discord-api.ts";
+import { approvalLine, checkApproval, recordApproval } from "./merge-approval.ts";
+import { loadMergeRules } from "./merge-config.ts";
 import { scanVerdicts } from "./verdict.ts";
 import type { MergeOutcome } from "./telemetry.ts";
 
@@ -79,30 +82,21 @@ export async function review(
 
 type Check = { name: string; bucket: string };
 
-/** `merge.allowNoChecks` in `$DORI_HOME/config.json`: repos (owner/repo) whose PRs may merge with no checks at all. */
-export function loadAllowNoChecks(root: string): readonly string[] {
-  const merge: unknown = Reflect.get(readConfig(root) ?? {}, "merge");
-  if (merge === undefined) return [];
-  if (typeof merge !== "object" || merge === null || Array.isArray(merge))
-    throw new ConfigError("config.json: merge must be an object");
-  const repos: unknown = Reflect.get(merge, "allowNoChecks");
-  if (repos === undefined) return [];
-  if (!Array.isArray(repos) || !repos.every((r) => typeof r === "string"))
-    throw new ConfigError("config.json: merge.allowNoChecks must be an array of strings (owner/repo)");
-  return repos;
-}
-
 const NO_CHECKS_ALLOWED = "no checks: allowed by config merge.allowNoChecks";
 
 /**
  * Merge only when the exact current head has a CLEAR review receipt and every check passed. An empty check list is
- * never green, except for a repo listed in `merge.allowNoChecks`, and then only when gh reports no checks at all.
+ * never green, except for a repo listed in `merge.allowNoChecks`, and then only when gh reports no checks at all. A
+ * repo in `merge.requireApproval` also needs `approval`, a person's message (merge-approval.ts).
  */
-export async function mergeGate(d: Deps, prId: string, opts: { dryRun?: boolean } = {}): Promise<string> {
+export async function mergeGate(
+  d: Deps,
+  prId: string,
+  opts: { dryRun?: boolean; approval?: string | undefined; discord?: DiscordCall } = {},
+): Promise<string> {
   const pr = parsePr(prId);
-  // GitHub's owner/repo is case-insensitive, so the list is too.
-  const repo = pr.repo.toLowerCase();
-  const allowNoChecks = loadAllowNoChecks(d.store.root).some((r) => r.toLowerCase() === repo);
+  const rules = loadMergeRules(d.store.root);
+  const allowNoChecks = rules.allowNoChecks.includes(pr.repo.toLowerCase());
   const sha = await headSha(d, pr);
   const release = d.store.lockReceipt(pr.id, sha, d.now());
   if (!release) {
@@ -112,13 +106,15 @@ export async function mergeGate(d: Deps, prId: string, opts: { dryRun?: boolean 
     );
   }
   try {
-    const gate = await gateRefusal(d, pr, sha, allowNoChecks);
+    const { refused, approval } = await checkApproval(d, pr, sha, rules, opts.approval, opts.discord);
+    const gate: Gate = refused ? ["approval_refused", refused] : await gateRefusal(d, pr, sha, allowNoChecks);
     if (Array.isArray(gate)) {
       if (!opts.dryRun) d.usage.record({ name: "dori.merge_decided", outcome: gate[0] });
       throw new Refusal(`MERGE_REFUSED ${gate[1]}`);
     }
-    const note = gate === "no_checks_allowed" ? ` (${NO_CHECKS_ALLOWED})` : "";
+    const note = `${gate === "no_checks_allowed" ? ` (${NO_CHECKS_ALLOWED})` : ""}${approval ? `\n${approvalLine(approval)}` : ""}`;
     if (opts.dryRun) return `MERGE_OK ${pr.id} head=${sha} (dry run)${note}`;
+    if (approval) recordApproval(d, pr, sha, approval);
     await gh(d, ["pr", "merge", String(pr.number), "--repo", pr.repo, "--squash", "--match-head-commit", sha]);
     d.usage.record({ name: "dori.merge_decided", outcome: "merged" });
     return `MERGED ${pr.id} head=${sha}${note}`;
@@ -131,12 +127,9 @@ export async function mergeGate(d: Deps, prId: string, opts: { dryRun?: boolean 
 const reportedNone = (r: { code: number; stdout: string; stderr: string }): boolean =>
   r.code === 0 ? r.stdout.trim() === "[]" : /no checks reported/.test(r.stderr);
 
-async function gateRefusal(
-  d: Deps,
-  pr: PrRef,
-  sha: string,
-  allowNoChecks: boolean,
-): Promise<[MergeOutcome, string] | "no_checks_allowed" | undefined> {
+type Gate = [MergeOutcome, string] | "no_checks_allowed" | undefined;
+
+async function gateRefusal(d: Deps, pr: PrRef, sha: string, allowNoChecks: boolean): Promise<Gate> {
   const receipt = d.store.receipt(pr.id, sha);
   if (!receipt) return ["no_receipt", `no review receipt at head ${sha.slice(0, 12)} (run: dori review ${pr.id})`];
   if (receipt.verdict !== "CLEAR") return ["review_block", `review at ${sha.slice(0, 12)} is ${receipt.verdict}`];
